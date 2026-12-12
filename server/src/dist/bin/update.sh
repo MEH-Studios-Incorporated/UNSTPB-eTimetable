@@ -246,12 +246,15 @@ main() {
 		fi
 	fi
 
-	# the updater of the new release, for the next update
+	# the updater and the reset of the new release, for the next time
 	if [ "$mode" = docker ]; then
 		mkdir -p "$dir/bin"
-		cp "$work/source/server/src/dist/bin/update.sh" "$dir/bin/update.sh.new"
-		chmod +x "$dir/bin/update.sh.new"
-		mv "$dir/bin/update.sh.new" "$dir/bin/update.sh"
+		local script
+		for script in update.sh reset-admin.sh; do
+			cp "$work/source/server/src/dist/bin/$script" "$dir/bin/$script.new"
+			chmod +x "$dir/bin/$script.new"
+			mv "$dir/bin/$script.new" "$dir/bin/$script"
+		done
 	fi
 	rm -rf "$work"
 	say "Updated from $installed to $version."

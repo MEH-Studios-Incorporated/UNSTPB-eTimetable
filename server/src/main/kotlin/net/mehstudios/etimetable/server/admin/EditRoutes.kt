@@ -1356,7 +1356,7 @@ private fun Route.roomRoutes(services: Services) {
 // ---- students ---------------------------------------------------------------------------
 
 private fun Route.studentRoutes(services: Services) {
-    page("/students", services, AdminRole.ADMIN) { admin ->
+    page("/students", services, Access.ADMINS) { admin ->
         val query = call.parameters["q"].orEmpty()
         val (msg, err) = message()
         val paging = call.parameters.paging(services.accounts.count(query))
@@ -1467,7 +1467,7 @@ private fun Route.studentRoutes(services: Services) {
         }
     }
 
-    action("/students/{student}/password", services, AdminRole.ADMIN) { admin ->
+    action("/students/{student}/password", services, Access.ADMINS) { admin ->
         val id = runCatching { UUID.fromString(call.parameters["student"]) }.getOrNull()
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val result = try {
@@ -1484,7 +1484,7 @@ private fun Route.studentRoutes(services: Services) {
         call.respondRedirect("/admin/students?$result")
     }
 
-    action("/students/{student}/delete", services, AdminRole.ADMIN) { admin ->
+    action("/students/{student}/delete", services, Access.ADMINS) { admin ->
         val id = runCatching { UUID.fromString(call.parameters["student"]) }.getOrNull()
             ?: return@action call.respond(HttpStatusCode.NotFound)
         services.audit.record(

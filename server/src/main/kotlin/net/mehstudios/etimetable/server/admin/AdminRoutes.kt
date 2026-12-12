@@ -65,6 +65,8 @@ fun Route.adminRoutes(services: Services) {
         get {
             val admin = currentAdmin(services) ?: return@get call.respondRedirect("/admin/login")
             setupFirst(admin)?.let { return@get call.respondRedirect(it) }
+            // IT has no overview of the faculty's work; its first page is the server's
+            if (!Access.STAFF.allows(admin.role)) return@get call.respondRedirect("/admin/server")
             overview(services, admin)
         }
 
@@ -78,6 +80,7 @@ fun Route.adminRoutes(services: Services) {
         scheduleRoutes(services)
         importRoutes(services)
         apiTokenRoutes(services)
+        serverRoutes(services)
     }
 }
 
@@ -309,7 +312,8 @@ private fun Route.semesterRoutes(services: Services) {
     }
 
     get("/semesters/{id}/export.csv") {
-        currentAdmin(services) ?: return@get call.respondRedirect("/admin/login")
+        val admin = currentAdmin(services) ?: return@get call.respondRedirect("/admin/login")
+        if (!Access.STAFF.allows(admin.role)) return@get call.respond(HttpStatusCode.Forbidden)
         val dataset =
             services.datasets.dataset(call.parameters["id"].orEmpty())
                 ?: return@get call.respond(HttpStatusCode.NotFound)
@@ -602,27 +606,45 @@ internal fun RoutingContext.setupFirst(admin: Admin): String? {
     }
 }
 
+/** Which roles may open a dashboard page. */
+enum class Access(private val roles: Set<AdminRole>) {
+    /** Anyone signed in: their own account. */
+    ANYONE(AdminRole.entries.toSet()),
+
+    /** The faculty's work: semesters, timetable, announcements, events, problem reports. */
+    STAFF(setOf(AdminRole.ADMIN, AdminRole.EDITOR)),
+
+    /** Accounts, API tokens and the students' personal data. */
+    ADMINS(setOf(AdminRole.ADMIN)),
+
+    /** The server's state and the system part of the log, for the university's IT. */
+    SERVER(setOf(AdminRole.ADMIN, AdminRole.IT)),
+    ;
+
+    fun allows(role: AdminRole) = role in roles
+}
+
 internal fun Route.page(
     path: String,
     services: Services,
-    role: AdminRole = AdminRole.EDITOR,
+    access: Access = Access.STAFF,
     body: suspend RoutingContext.(Admin) -> Unit,
 ) = get(path) {
     val admin = currentAdmin(services) ?: return@get call.respondRedirect("/admin/login")
     setupFirst(admin)?.let { return@get call.respondRedirect(it) }
-    if (role == AdminRole.ADMIN && admin.role != AdminRole.ADMIN) return@get call.respond(HttpStatusCode.Forbidden)
+    if (!access.allows(admin.role)) return@get call.respond(HttpStatusCode.Forbidden)
     body(admin)
 }
 
 internal fun Route.action(
     path: String,
     services: Services,
-    role: AdminRole = AdminRole.EDITOR,
+    access: Access = Access.STAFF,
     body: suspend RoutingContext.(Admin) -> Unit,
 ) = post(path) {
     if (!sameOrigin()) return@post call.respond(HttpStatusCode.Forbidden)
     val admin = currentAdmin(services) ?: return@post call.respondRedirect("/admin/login")
     setupFirst(admin)?.let { return@post call.respondRedirect(it) }
-    if (role == AdminRole.ADMIN && admin.role != AdminRole.ADMIN) return@post call.respond(HttpStatusCode.Forbidden)
+    if (!access.allows(admin.role)) return@post call.respond(HttpStatusCode.Forbidden)
     body(admin)
 }

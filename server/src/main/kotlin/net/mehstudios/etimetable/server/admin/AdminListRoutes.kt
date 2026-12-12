@@ -13,11 +13,9 @@ import io.ktor.server.routing.Route
 import kotlinx.html.*
 import net.mehstudios.etimetable.server.Services
 
-private fun roleName(role: AdminRole) = if (role == AdminRole.ADMIN) "Administrator" else "Editor"
-
 /** The dashboard accounts, for administrators. */
 internal fun Route.adminListRoutes(services: Services) {
-    page("/admins", services, AdminRole.ADMIN) { admin ->
+    page("/admins", services, Access.ADMINS) { admin ->
         val accounts = services.admins.list()
         val policyOn = services.admins.twoStepRequired()
         val selfHasTwoStep = accounts.firstOrNull { it.id == admin.id }?.twoStep == true
@@ -90,6 +88,10 @@ internal fun Route.adminListRoutes(services: Services) {
                                     value = "admin"
                                     +"Administrator: tot, inclusiv conturile"
                                 }
+                                option {
+                                    value = "it"
+                                    +"IT: starea serverului și jurnalul sistemului"
+                                }
                             }
                         }
                     }
@@ -103,7 +105,7 @@ internal fun Route.adminListRoutes(services: Services) {
         }
     }
 
-    action("/admins/two-step-policy", services, AdminRole.ADMIN) { admin ->
+    action("/admins/two-step-policy", services, Access.ADMINS) { admin ->
         val required = call.receiveParameters()["required"] == "true"
         val result = try {
             services.admins.requireTwoStep(required, admin)
@@ -128,9 +130,9 @@ internal fun Route.adminListRoutes(services: Services) {
         call.respondRedirect("/admin/admins?$result")
     }
 
-    action("/admins", services, AdminRole.ADMIN) { admin ->
+    action("/admins", services, Access.ADMINS) { admin ->
         val form = call.receiveParameters()
-        val role = if (form["role"] == "admin") AdminRole.ADMIN else AdminRole.EDITOR
+        val role = roleFrom(form["role"])
         try {
             val (created, password) = services.admins.createWithTemporaryPassword(form["email"].orEmpty(), role)
             services.audit.record(
@@ -144,7 +146,7 @@ internal fun Route.adminListRoutes(services: Services) {
         }
     }
 
-    page("/admins/{id}", services, AdminRole.ADMIN) { admin ->
+    page("/admins/{id}", services, Access.ADMINS) { admin ->
         val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
             ?: return@page call.respond(HttpStatusCode.NotFound)
         val sessions = services.admins.sessions(account.id)
@@ -287,7 +289,7 @@ internal fun Route.adminListRoutes(services: Services) {
         path: String,
         change: suspend io.ktor.server.routing.RoutingContext.(Admin, AdminAccount) -> String,
     ) {
-        action("/admins/{id}$path", services, AdminRole.ADMIN) { admin ->
+        action("/admins/{id}$path", services, Access.ADMINS) { admin ->
             val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
                 ?: return@action call.respond(HttpStatusCode.NotFound)
             if (account.id == admin.id) return@action call.respond(HttpStatusCode.Forbidden)
@@ -308,7 +310,7 @@ internal fun Route.adminListRoutes(services: Services) {
     }
 
     manage("/role") { admin, account ->
-        val role = if (call.receiveParameters()["role"] == "admin") AdminRole.ADMIN else AdminRole.EDITOR
+        val role = roleFrom(call.receiveParameters()["role"])
         services.admins.setRole(account.id, role)
         services.audit.record(
             admin,
@@ -346,7 +348,7 @@ internal fun Route.adminListRoutes(services: Services) {
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a șters contul ${account.email}")
         "Contul ${account.email} a fost șters."
     }
-    action("/admins/{id}/password", services, AdminRole.ADMIN) { admin ->
+    action("/admins/{id}/password", services, Access.ADMINS) { admin ->
         val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
             ?: return@action call.respond(HttpStatusCode.NotFound)
         if (account.id == admin.id) return@action call.respond(HttpStatusCode.Forbidden)
@@ -391,13 +393,21 @@ private fun HTML.temporaryPasswordPage(admin: Admin, email: String, password: St
 
 /** The log of changes, for administrators. */
 internal fun Route.auditRoutes(services: Services) {
-    page("/audit", services, AdminRole.ADMIN) { admin ->
-        val category = AuditCategory.entries.firstOrNull { it.name.lowercase() == call.parameters["category"] }
-        val filter =
-            AuditFilter(category, call.parameters["who"]?.takeIf { it.isNotBlank() }, call.parameters["q"].orEmpty())
+    page("/audit", services, Access.SERVER) { admin ->
+        // IT sees only what the server itself wrote: versions and updates
+        val systemOnly = !Access.ADMINS.allows(admin.role)
+        val categories = if (systemOnly) listOf(AuditCategory.SYSTEM) else AuditCategory.entries
+        val category =
+            if (systemOnly) {
+                AuditCategory.SYSTEM
+            } else {
+                AuditCategory.entries.firstOrNull { it.name.lowercase() == call.parameters["category"] }
+            }
+        val who = call.parameters["who"]?.takeIf { it.isNotBlank() && !systemOnly }
+        val filter = AuditFilter(category, who, call.parameters["q"].orEmpty())
         val paging = call.parameters.paging(services.audit.count(filter), defaultSize = 25)
         val entries = services.audit.page(filter, paging.offset, paging.size)
-        val authors = services.audit.authors()
+        val authors = if (systemOnly) emptyList() else services.audit.authors()
         call.respondHtml {
             adminPage(
                 "Jurnal",
@@ -416,11 +426,13 @@ internal fun Route.auditRoutes(services: Services) {
                             select {
                                 name = "category"
                                 attributes["aria-label"] = "Categorie"
-                                option {
-                                    value = ""
-                                    +"Toate categoriile"
+                                if (!systemOnly) {
+                                    option {
+                                        value = ""
+                                        +"Toate categoriile"
+                                    }
                                 }
-                                AuditCategory.entries.forEach { c ->
+                                categories.forEach { c ->
                                     option {
                                         value = c.name.lowercase()
                                         selected = c == category
@@ -428,18 +440,20 @@ internal fun Route.auditRoutes(services: Services) {
                                     }
                                 }
                             }
-                            select {
-                                name = "who"
-                                attributes["aria-label"] = "Cine"
-                                option {
-                                    value = ""
-                                    +"Toți"
-                                }
-                                authors.forEach { e ->
+                            if (!systemOnly) {
+                                select {
+                                    name = "who"
+                                    attributes["aria-label"] = "Cine"
                                     option {
-                                        value = e
-                                        selected = e == filter.adminEmail
-                                        +e
+                                        value = ""
+                                        +"Toți"
+                                    }
+                                    authors.forEach { e ->
+                                        option {
+                                            value = e
+                                            selected = e == filter.adminEmail
+                                            +e
+                                        }
                                     }
                                 }
                             }
@@ -514,3 +528,7 @@ private fun FlowContent.twoStepPolicy(policyOn: Boolean, selfHasTwoStep: Boolean
         }
     }
 }
+
+/** A role from a form; anything unknown is the least, editor. */
+private fun roleFrom(value: String?) =
+    AdminRole.entries.firstOrNull { it.name.lowercase() == value } ?: AdminRole.EDITOR
