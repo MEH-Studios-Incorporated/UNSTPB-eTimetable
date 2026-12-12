@@ -5,6 +5,7 @@ package net.mehstudios.etimetable.server.admin
 
 import io.ktor.http.Parameters
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import net.mehstudios.etimetable.model.Break
 import net.mehstudios.etimetable.model.LocalizedText
 import net.mehstudios.etimetable.model.Parity
@@ -29,6 +30,10 @@ object CalendarForm {
         val first = date("first_day", "Prima zi")
         val last = date("last_day", "Ultima zi")
         if (last < first) throw AdminFormError("Ultima zi este înaintea primei zile.")
+        // a typo in the year would otherwise number weeks across years without a word
+        if (first.daysUntil(last) > 366) {
+            throw AdminFormError("Un semestru ține cel mult un an. Verifică anul primei și ultimei zile.")
+        }
 
         val breaks = field("breaks").lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
             val parts = line.split(Regex("\\s+"), limit = 3)

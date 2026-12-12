@@ -93,3 +93,32 @@ once the app exists.
 - A5, documentation: #47.
 - A6, the IT role, the Server page and the reset from the machine: #48.
 - A7, the support account we operate: #51.
+
+## B4 findings
+
+First round, 2026-12-13: every dashboard page (123 of them, crawled with
+the administrator's session) answers 200 with no leaked `null` or error
+text, and 26 of them were looked at in Firefox at 1440 px. The import
+wizard was run end to end with the exported CSV (no changes found, as it
+should), the forms were sent bad dates, times, groups, weeks and links
+(each answers with a message saying what is wrong), and two-step sign-in
+was turned on and off, with a wrong code, a backup code and a reused one.
+
+Fixed in this round:
+
+- The dashboard saved a semester of any length; it now refuses one over a
+  year. The development seed keeps its 17 months.
+- Eight search boxes and the timetable file input had no label for screen
+  readers.
+- The Students page counted an Erasmus student's picks as "ore".
+- An activity's Grupe field shows a series course as the series code
+  (`iedeee-4-e`) with nothing saying what that is; the hint now does.
+- The development server left out the support account and showed push as
+  off even when it was on.
+
+Open:
+
+- Sessions and sign-ins show a local IPv6 address in its long form
+  (`0:0:0:0:0:0:0:1`). Only a browser on the server's own machine gets
+  there over IPv6 loopback, so it shows up mostly in development.
+- The review with a non-technical eye that the B4 row asks for.

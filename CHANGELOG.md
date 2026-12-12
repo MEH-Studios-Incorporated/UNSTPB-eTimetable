@@ -84,6 +84,11 @@ Each section is also the text of the matching GitHub release.
 
 ### Changed
 
+- The dashboard refuses a semester longer than a year, which until now it
+  saved without a word when the year of the first or last day was mistyped.
+- The Students page counts an Erasmus student's picks as chosen classes
+  ("Erasmus, 3 clase alese") instead of "3 ore", and an activity's Grupe
+  field says that a course for the whole series takes the series code.
 - A group's page in the dashboard holds its settings; its week opens in
   Gestionare orar, the one week view with the editing panel.
 - The Android app tells you when the faculty changes one of your classes:

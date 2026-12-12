@@ -170,8 +170,9 @@ Cu `dry_run=true` primește doar diferențele și erorile; fără el, orarul se
 1. **Semestre → Semestru nou.** Codul (de exemplu `2026-2`) rămâne același
    tot semestrul. Bifează "Copiază grupele, materiile și orarul semestrului
    curent" dacă orarul seamănă cu cel de acum; altfel semestrul pornește gol.
-2. **Calendarul.** Prima și ultima zi de cursuri, apoi vacanțele, câte una pe
-   rând:
+2. **Calendarul.** Prima și ultima zi de cursuri (un semestru ține cel mult
+   un an; panoul refuză altfel, ca să prindă un an greșit), apoi vacanțele,
+   câte una pe rând:
 
    ```
    2026-12-21 2027-01-03 Vacanța de iarnă | Winter break
@@ -215,7 +216,9 @@ descarcă orarul actual înainte de a-l modifica în Excel.
   ziua, orele, săptămânile (`toate`, `pare`, `impare` sau numere ca în
   fișier), profesorul, sala, grupele și dacă e deschisă studenților Erasmus.
   Grupele se scriu cu codul lor, despărțite prin spațiu: `1521A 1522A` sau
-  `1521A/A` pentru o semigrupă. O sală nouă se adaugă singură.
+  `1521A/A` pentru o semigrupă. Un curs ținut întregii serii are codul
+  seriei, de exemplu `iedeee-4-e`; formularul arată codul unei serii din
+  semestru. O sală nouă se adaugă singură.
 - **Profesori.** Lista arată cine nu are email. Pe pagina unui profesor se
   schimbă titlul, numele, emailul, biroul și consultațiile, câte una pe rând:
 

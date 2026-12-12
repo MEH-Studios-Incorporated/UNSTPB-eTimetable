@@ -418,6 +418,7 @@ private fun Route.professorRoutes(services: Services) {
                             searchInput(name = "q") {
                                 value = query
                                 placeholder = "Caută după nume sau email"
+                                attributes["aria-label"] = "Caută după nume sau email"
                             }
                             label("check") {
                                 checkBoxInput(name = "no_email") { checked = noEmail }
@@ -985,7 +986,10 @@ internal fun FlowContent.activityForm(
                         ?: form["group"].orEmpty()
                     placeholder = "1521A 1522A sau 1521A/A"
                 }
-                p("hint") { +"Grupele sau semigrupele, despărțite prin spațiu." }
+                p("hint") {
+                    +"Grupele sau semigrupele, despărțite prin spațiu."
+                    dataset.series.firstOrNull()?.let { +" Pentru toată seria, codul ei, de exemplu ${it.id}." }
+                }
             }
         }
         label("check") {
@@ -1387,6 +1391,7 @@ private fun Route.studentRoutes(services: Services) {
                             searchInput(name = "q") {
                                 value = query
                                 placeholder = "Caută după email sau nume"
+                                attributes["aria-label"] = "Caută după email sau nume"
                             }
                             button(classes = "secondary") { +"Caută" }
                         }
@@ -1424,7 +1429,9 @@ private fun Route.studentRoutes(services: Services) {
                                         td {
                                             +when (val e = s.profile.enrollment) {
                                                 is Enrollment.National -> listOfNotNull(e.groupId, e.halfGroupId).last()
-                                                is Enrollment.Erasmus -> "Erasmus, ${e.activityIds.size} ore"
+                                                is Enrollment.Erasmus ->
+                                                    "Erasmus, ${e.activityIds.size} " +
+                                                        plural(e.activityIds.size, "clasă aleasă", "clase alese")
                                                 null -> "nu a ales"
                                             }
                                         }
@@ -1502,6 +1509,7 @@ private fun FlowContent.subjectFilters(dataset: Dataset, query: String, programm
         searchInput(name = "q") {
             value = query
             placeholder = "Caută după nume sau cod"
+            attributes["aria-label"] = "Caută după nume sau cod"
         }
         select {
             name = "programme"
