@@ -14,6 +14,8 @@
     <string name="offline_since">Offline. Datele sunt din %1$s.</string>
     <string name="update_needed">Versiunea aceasta a aplicației nu mai funcționează cu serverul. Actualizeaz-o ca să ai orarul la zi.</string>
     <string name="update_action">Actualizează</string>
+    <string name="server_down_since">Serverul nu răspunde. Datele sunt din %1$s.</string>
+    <string name="server_down">Serverul nu răspunde. Încearcă mai târziu.</string>
     <string name="offline_never">Offline. Conectează-te o dată ca să descarci orarul.</string>
     <string name="no_semester">Facultatea nu a publicat încă orarul acestui semestru.</string>
 

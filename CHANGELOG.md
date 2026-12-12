@@ -316,6 +316,17 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- The offline bar in the Android app was drawn over the status bar, on top
+  of the clock, and could not be read. It now sits under it.
+- The offline bar wrote the weekday with a capital in mid-sentence
+  ("Datele sunt din Sâmbătă"); so did "Actualizat:" in the profile.
+- When the phone was online but the faculty's server did not answer, the
+  app said nothing, and a pull to refresh failed without a word. The bar
+  now says "Serverul nu răspunde" and how old the data is, until a sync
+  works.
+- The phone's Back button on "Schimbă grupa sau materiile" closed the app
+  instead of going back. It now returns to the profile without saving, as
+  the back arrow at the top does, which until now went to the timetable.
 - The limit of 10 sign-ups and logins a minute was meant per device but
   counted all students together, so at the start of a semester the 11th
   student to sign in within a minute was refused. It now counts each

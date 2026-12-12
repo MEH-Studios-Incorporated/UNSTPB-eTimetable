@@ -108,7 +108,9 @@ Merge și fără internet.
 
 După prima sincronizare, totul merge fără conexiune: orarul, materiile,
 profesorii și anunțurile descărcate. O bară subțire îți spune de când sunt
-datele. Ce schimbi offline (de exemplu o oră adăugată) se trimite când
+datele. Aceeași bară scrie "Serverul nu răspunde" când ai internet, dar
+serverul facultății nu răspunde; orarul de pe telefon merge în continuare.
+Ce schimbi offline (de exemplu o oră adăugată) se trimite când
 revii online.
 
 Dacă apare o bară roșie că "versiunea aceasta a aplicației nu mai
