@@ -65,10 +65,12 @@ tools/faima-timetable/update.sh
 # PostgreSQL port, or the two share and break one database:
 ETT_PORT=18080 ETT_DEV_DB_DIR=build/dev-postgres-2 ETT_DEV_DB_PORT=54330 ./gradlew :server:runDev
 
-# Server and PostgreSQL in Docker
+# Server and PostgreSQL in Docker, the server built from this source
 cp deploy/.env.example deploy/.env
-./gradlew :server:installDist
 docker compose -f deploy/docker-compose.yml up --build
+
+# The install without Docker, as a zip in server/build/distributions/
+./gradlew :server:distZip
 
 # iOS (macOS)
 cd iosApp && xcodegen generate && open iosApp.xcodeproj

@@ -65,7 +65,8 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 fun main() {
-    val config = ServerConfig.fromEnvironment()
+    val (config, source) = ServerConfig.load()
+    LoggerFactory.getLogger("eTimetable").info("eTimetable {}, settings from {}", ServerConfig.version, source)
     val db = createDataSource(config.database)
     migrate(db)
     val services = Services(db, pushSenders(config.fcmServiceAccount), googleClockCheck())

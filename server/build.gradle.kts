@@ -44,6 +44,18 @@ dependencies {
     testImplementation(platform(libs.embedded.postgres.binaries.bom))
 }
 
+// The install without Docker: bin/, lib/, and conf/ and service/ from src/dist.
+// It unpacks to etimetable-server-<version>/ and works on Linux and Windows.
+distributions {
+    main {
+        distributionBaseName = "etimetable-server"
+    }
+}
+
+tasks.distTar {
+    enabled = false
+}
+
 tasks.jar {
     manifest {
         attributes("Implementation-Version" to project.version)

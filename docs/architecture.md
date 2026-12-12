@@ -32,7 +32,7 @@ framework `shared/` produces.
 | Server database | PostgreSQL through JDBC and HikariCP, Flyway for migrations |
 | Admin dashboard | HTML rendered by the server (kotlinx.html), plain forms; one small optional script (`admin.js`) |
 | Push | Firebase Cloud Messaging HTTP v1 for Android, APNs for iOS |
-| Packaging | One Docker image for the server, `docker compose` with PostgreSQL |
+| Packaging | Two installs per release: a Docker image with `docker compose` and PostgreSQL, or a zip for Java 21 on Linux or Windows (`docs/deploy.md`) |
 
 Why:
 
@@ -88,13 +88,19 @@ admin bootstrap account, push credentials. During development each of us
 runs it locally with the same compose file. Nothing runs on MS:NET
 infrastructure.
 
-The Gradle build runs outside the image (`./gradlew :server:installDist`),
-because configuring the project also configures the Android modules, which
-need the Android SDK. `server/Dockerfile` only copies the result onto a
-distroless Java 21 base.
+`server/Dockerfile` builds the server from source in a JDK stage and copies
+it onto a distroless Java 21 base, so any machine with Docker builds its own
+image. Building only the server needs no Android SDK: the Android Gradle
+plugin asks for one only when an Android task runs. The compile stage runs
+on the builder's platform, since the jars are the same on x86 and ARM. The
+install without Docker is `:server:distZip`: `bin/`, `lib/`, and `conf/`
+and `service/` from `server/src/dist/`. It finds its folder from the
+location of its own jar and reads `conf/etimetable.env` there
+(`SettingsFile`), with environment variables winning over the file.
 
 Release builds publish the image as
-`ghcr.io/meh-studios-incorporated/unstpb-etimetable-server:vX.Y.Z`.
+`ghcr.io/meh-studios-incorporated/unstpb-etimetable-server` with the tags
+`X.Y.Z`, `X.Y` and `latest`, for x86 and ARM, and attach the zip.
 
 ## Sync and offline use
 
