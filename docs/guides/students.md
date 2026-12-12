@@ -141,8 +141,9 @@ password itself), your name, phone number, group or picked subjects,
 language and, while you are signed in, the phone's notification token. New
 announcements and events reach your phone through Google's Firebase Cloud
 Messaging, which carries their title and first lines. No location, no
-contacts, no tracking of what you do in the app. The same is in "Profile",
-"About the app".
+contacts, no tracking of what you do in the app. You can delete your
+account at any time from the profile, with everything you picked and your
+reports. The same is in "Profile", "About the app".
 
 ## Help
 

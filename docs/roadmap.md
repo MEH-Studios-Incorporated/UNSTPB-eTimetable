@@ -50,8 +50,7 @@ Open:
 - About the app lacks the terms of use, the open source licenses (the
   Apache-licensed libraries and Libre Franklin's OFL ask for their notices
   to ship with the app), "report a problem" and the last sync, all listed
-  in `docs/screens.md`. The privacy text does not say the account can be
-  deleted from the profile.
+  in `docs/screens.md`.
 - The tab bar: "Announcements" is cut to "Announcement" and drawn smaller;
   "Evenimente" reaches the screen edge and will clip with a larger font.
 - Sign-up and sign-in keep the button disabled until every field is

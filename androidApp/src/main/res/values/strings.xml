@@ -172,7 +172,7 @@
     <string name="about">About the app</string>
     <string name="version">Version %1$s</string>
     <string name="privacy_title">Privacy</string>
-    <string name="privacy_text">The server keeps your email, a hash of your password, your name, your phone number, your group or picked subjects, your language and, while you are signed in, this phone\'s notification token. New announcements and events reach your phone through Google\'s Firebase Cloud Messaging, which carries their title and first lines. If you report a timetable problem, authorized timetable staff can see your name, email, description and the class details. It keeps no location, contacts or usage tracking. Deleting your account also removes your reports.</string>
+    <string name="privacy_text">The server keeps your email, a hash of your password, your name, your phone number, your group or picked subjects, your language and, while you are signed in, this phone\'s notification token. New announcements and events reach your phone through Google\'s Firebase Cloud Messaging, which carries their title and first lines. If you report a timetable problem, authorized timetable staff can see your name, email, description and the class details. It keeps no location, contacts or usage tracking. You can delete your account at any time from the profile; that also removes your reports.</string>
     <string name="faima_site">FAIMA website</string>
     <string name="meh_site">mehstudios.net</string>
     <string name="copyright_owner" translatable="false">Multimedia Entertainment Hub LLC</string>
