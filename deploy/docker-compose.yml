@@ -11,8 +11,9 @@ name: etimetable
 services:
   server:
     image: ${ETT_IMAGE:-ghcr.io/meh-studios-incorporated/unstpb-etimetable-server:${ETT_VERSION:-latest}}
-    # Builds from source when asked to (`--build`), or when the image is missing
     build:
+      # from source when asked to (`--build`), or when the image is missing;
+      # bin/install.sh leaves this section out
       context: ..
       dockerfile: server/Dockerfile
       args:
