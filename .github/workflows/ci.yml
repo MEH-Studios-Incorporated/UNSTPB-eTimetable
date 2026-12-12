@@ -156,6 +156,16 @@ jobs:
           for _ in $(seq 1 60); do curl -sf localhost:8091/api/v1/health >/dev/null && break; sleep 2; done
           curl -sf localhost:8091/api/v1/health | jq -e --arg id "$serverId" '.status == "ok" and .serverId == $id'
           sudo -u postgres psql -tAc "SELECT to_regclass('restore_marker') IS NULL" etimetable | grep -qx t
+          # IT's way back into the dashboard, then a sign-in with the password it printed
+          sudo /opt/etimetable-server/bin/reset-admin.sh ci@example.test | tee "$RUNNER_TEMP/reset.txt"
+          password=$(sed -n 's/^Temporary password, shown only now: //p' "$RUNNER_TEMP/reset.txt")
+          test -n "$password"
+          signin=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Origin: http://localhost:8091' \
+            --data-urlencode email=ci@example.test --data-urlencode "password=$password" localhost:8091/admin/login)
+          echo "$signin"
+          test "$signin" = "302 http://localhost:8091/admin"
+          sudo -u postgres psql -tAc "SELECT summary FROM audit_log WHERE category = 'system'" etimetable |
+            grep -q 'Contul ci@example.test a primit din nou acces de administrator'
           sudo systemctl stop etimetable
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -204,6 +214,7 @@ jobs:
             curl -sf localhost:8092/api/v1/health | jq -e --arg id "$serverId" '.status == "ok" and .serverId == $id'
             docker compose exec -T db sh -c 'psql -tA -U "$POSTGRES_USER" -c "SELECT to_regclass('"'restore_marker'"') IS NULL" "$POSTGRES_DB"' | grep -qx t
           )
+          "$dir/bin/reset-admin.sh" ci@example.test | grep -q '^Temporary password, shown only now: '
           docker compose -f "$dir/docker-compose.yml" down -v
 
   # The install without Docker on Windows: built from source with gradlew.bat and
@@ -283,6 +294,10 @@ jobs:
           if ($third.version -ne '0.0.2' -or $third.serverId -ne $first.serverId) { throw "after the update: $($third.version)" }
           $backup = (Get-ChildItem C:\eTimetable\backups\etimetable-0.0.1-*.dump | Select-Object -First 1).FullName
           if (-not $backup) { throw 'no backup before the update' }
+          # IT's way back into the dashboard
+          $reset = & C:\eTimetable\bin\service.bat --reset-admin ci@example.test
+          $reset
+          if (-not ($reset -match '^Temporary password, shown only now: ')) { throw 'no temporary password from --reset-admin' }
           # the restore in docs/deploy.md; the marker made after the backup must be gone
           $pg = $env:PGBIN
           & "$pg\psql.exe" -U postgres -d etimetable -c 'CREATE TABLE restore_marker ()'

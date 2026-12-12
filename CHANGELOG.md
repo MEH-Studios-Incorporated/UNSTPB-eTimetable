@@ -6,6 +6,15 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- A dashboard role for the university's IT. An IT account sees only the new
+  Server page and the system part of the log: the version and its updates,
+  the settings the server runs with (passwords and keys hidden), the
+  database, push, the machine and the backups. Administrators see the page
+  too.
+- When nobody can sign in to the dashboard as an administrator, IT can give
+  an account back from the server's machine with `bin/reset-admin.sh EMAIL`
+  (Windows: `bin\service.bat --reset-admin EMAIL`). It is written to the
+  log.
 - Guides for everyone who uses eTimetable, listed in `docs/README.md`: for
   students in Romanian and English, for the faculty's staff on the
   dashboard (now also the Students page), and a short overview for the

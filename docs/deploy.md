@@ -397,7 +397,8 @@ lists them); it keeps the rest and the old file. By hand: edit
 `conf/etimetable.env` or `.env`, then restart (with Docker, `up -d`, since a
 restart alone keeps the old values).
 
-For monitoring, `GET /api/v1/health` answers 200 with `"status":"ok"` while
+The dashboard's "Server" page shows the same facts without a shell (see
+"An account for IT" below). For monitoring, `GET /api/v1/health` answers 200 with `"status":"ok"` while
 the server and its database work, and 503 with
 `"status":"database_unavailable"` when the database does not answer. It
 needs no account. The dashboard's audit log, category "Sistem și
@@ -418,6 +419,17 @@ the proxy's 443 needs to be open). Out:
 The apps talk only to the server. The server sends nothing else anywhere:
 no analytics and no reports to MEH.
 
+## An account for IT
+
+The dashboard has a role for the university's IT. An administrator creates
+the account on the "Administratori" page with the role IT. It opens only the
+"Server" page and the system part of the audit log: the running version and
+the last updates, failed updates, the settings the server started with
+(passwords and keys only as "set"), PostgreSQL's version and the database's
+size, push, the machine (Java, memory, free disk) and the backups the
+updater made. Nothing changes from there: settings change by running the
+installer again. Administrators see the same page.
+
 ## Lost access to the dashboard
 
 An administrator who forgot their password, or lost the phone with the
@@ -425,8 +437,27 @@ two-step codes, gets a new temporary password (or two-step sign-in turned
 off) from another administrator, on the "Administratori" page. Keep at
 least two administrator accounts for that reason. `ETT_ADMIN_EMAIL` and
 `ETT_ADMIN_PASSWORD` create an account only while the database has none, so
-they do not help once the server is in use, and there is no command to
-reset a password from the machine yet (roadmap, A6).
+they do not help once the server is in use.
+
+When no administrator can sign in, give an account back from the server's
+machine:
+
+```sh
+sudo /opt/etimetable-server/bin/reset-admin.sh it@upb.ro     # without Docker
+sudo /opt/etimetable/bin/reset-admin.sh it@upb.ro            # with Docker
+```
+
+```powershell
+C:\eTimetable\bin\service.bat --reset-admin it@upb.ro      # Windows, as administrator
+```
+
+The account becomes an active administrator with a new temporary password,
+printed once, and without two-step sign-in; it is signed out everywhere, and
+created if it did not exist. The dashboard asks for a new password at the
+first sign-in. The audit log records it under "Sistem și actualizări". An
+account locked by five wrong passwords stays locked for the rest of its 15
+minutes. CI runs the command on all three installs and signs in with the
+password it prints.
 
 ## Removing it
 

@@ -51,6 +51,8 @@ Din universitate ies doar două lucruri:
 - Administrator: tot, inclusiv conturile, conturile studenților și
   jurnalul.
 - Editor: semestre, orar, anunțuri, evenimente și problemele de orar.
+- IT: starea serverului și partea de sistem a jurnalului; nu vede datele
+  facultății sau ale studenților.
 
 Fiecare persoană are contul ei. Se poate cere autentificarea în doi pași
 pentru toți. Jurnalul arată cine a schimbat ce și când, iar intrările lui
@@ -74,7 +76,8 @@ aplicația le cere studenților să o actualizeze.
 - O adresă pentru el, cu certificat HTTPS.
 - Backupuri regulate ale bazei de date, păstrate pe alt calculator.
 - Cel puțin doi administratori în panou, ca unul să-l poată ajuta pe
-  celălalt dacă își pierde parola.
+  celălalt dacă își pierde parola. Dacă niciunul nu se mai poate conecta,
+  IT-ul dă accesul înapoi de pe calculatorul serverului.
 
 ## Toate ghidurile
 

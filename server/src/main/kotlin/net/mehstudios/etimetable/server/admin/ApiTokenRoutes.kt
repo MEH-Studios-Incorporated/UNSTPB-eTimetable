@@ -37,7 +37,7 @@ private const val MAX_TOKEN_NAME = 100
 
 /** The Tokenuri API page, for administrators: make a token for a program, see when it was used, revoke it. */
 internal fun Route.apiTokenRoutes(services: Services) {
-    page("/api-tokens", services, AdminRole.ADMIN) { admin ->
+    page("/api-tokens", services, Access.ADMINS) { admin ->
         val tokens = services.apiTokens.list()
         call.respondHtml {
             adminPage(
@@ -159,7 +159,7 @@ internal fun Route.apiTokenRoutes(services: Services) {
         }
     }
 
-    action("/api-tokens", services, AdminRole.ADMIN) { admin ->
+    action("/api-tokens", services, Access.ADMINS) { admin ->
         val form = call.receiveParameters()
         val name = form["name"].orEmpty().trim()
         val scope = form["scope"].orEmpty()
@@ -197,7 +197,7 @@ internal fun Route.apiTokenRoutes(services: Services) {
         }
     }
 
-    action("/api-tokens/{id}/revoke", services, AdminRole.ADMIN) { admin ->
+    action("/api-tokens/{id}/revoke", services, Access.ADMINS) { admin ->
         val token = uuid(call.parameters["id"])?.let { services.apiTokens.revoke(it) }
             ?: return@action call.respondRedirect("/admin/api-tokens")
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a revocat tokenul API ${token.name}")

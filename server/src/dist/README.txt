@@ -10,6 +10,9 @@ Needs Java 21 and PostgreSQL 13 or newer, on Linux or Windows.
                                -ExecutionPolicy Bypass -File bin\install.ps1
   bin/update.sh, update.ps1    update to MEH's newest release; the
                                installers run them every hour
+  bin/reset-admin.sh EMAIL     back into the dashboard when no administrator
+                               can sign in; on Windows:
+                               bin\service.bat --reset-admin EMAIL
   bin/server, bin/server.bat   start the server
   lib/                         the server and its libraries
   conf/etimetable.env.example  copy to conf/etimetable.env and fill in

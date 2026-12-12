@@ -43,6 +43,8 @@ Din pagina **Administratori** acesta adaugă celelalte conturi:
 
 - Administrator: tot, inclusiv conturile și jurnalul.
 - Editor: semestre, orar, anunțuri, evenimente și problemele de orar.
+- IT: doar pagina **Server** și partea de sistem a jurnalului, pentru
+  IT-ul universității. Nu vede orarul, anunțurile, studenții sau conturile.
 
 Un cont nou primește o parolă temporară, afișată o singură dată celui care
 îl creează. Dă-o persoanei în persoană sau la telefon. La prima conectare,
@@ -102,12 +104,26 @@ când: conturi, orar, anunțuri, evenimente, probleme de orar și conturi de
 studenți. Se poate filtra după categorie și persoană și se poate căuta în
 text. Intrările nu se pot modifica sau șterge din panou.
 
+Un cont IT vede în jurnal doar categoria **Sistem și actualizări**.
 Categoria **Sistem și actualizări** o scrie serverul, sub numele
 "eTimetable": fiecare versiune nouă cu care a pornit ("Serverul a fost
 actualizat de la versiunea 0.4.0 la 0.4.1") și fiecare actualizare care nu
 a reușit. Actualizările le face serverul singur, în cel mult o oră și
 ceva de la publicarea lor; cât serverul repornește, panoul și aplicațiile
 nu îl pot accesa pentru scurt timp.
+
+### Server
+
+Pagina **Server** (pentru administratori și IT) arată starea serverului:
+versiunea și ultimele actualizări, setările cu care a pornit (parolele și
+cheile doar ca "setată"), baza de date, notificările, calculatorul și
+copiile bazei de date făcute la actualizări. Nimic nu se schimbă de aici:
+setările le schimbă IT-ul rulând din nou instalatorul. Un cont IT ajunge
+aici direct după conectare.
+
+Dacă niciun administrator nu se mai poate conecta, IT-ul poate da înapoi
+accesul unui cont de pe calculatorul serverului (vezi `docs/deploy.md`,
+"Lost access to the dashboard"). Fapta apare în jurnal.
 
 ### Tokenuri API
 

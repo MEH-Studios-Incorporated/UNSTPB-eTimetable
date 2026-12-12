@@ -24,7 +24,11 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
-enum class AdminRole { ADMIN, EDITOR }
+/** What `--reset-admin` did: the account's [email] as stored, whether it is new, and its temporary password. */
+data class MachineReset(val email: String, val created: Boolean, val password: String)
+
+/** Administrators can do everything; editors the faculty's work; IT only the server's state. */
+enum class AdminRole { ADMIN, EDITOR, IT }
 
 data class Admin(
     val id: UUID,
@@ -444,6 +448,38 @@ class AdminAccounts(
         }
     }
 
+    /**
+     * IT's way back in when nobody can sign in as an administrator, run on the server's machine
+     * (`--reset-admin`): [email] becomes an active administrator with a new temporary password
+     * and without two-step sign-in, signed out everywhere. A missing account is created. The
+     * password is shown once.
+     */
+    suspend fun resetFromMachine(email: String): MachineReset {
+        val clean = email.trim()
+        val (existing, stored) = db.transaction { c ->
+            c.query("SELECT id, email FROM admin WHERE lower(email) = lower(?)", clean) {
+                it.getObject(1, UUID::class.java) to it.getString(2)
+            }
+        }.firstOrNull() ?: return createWithTemporaryPassword(clean, AdminRole.ADMIN).let { (admin, password) ->
+            MachineReset(admin.email, created = true, password = password)
+        }
+        val password = temporaryPassword()
+        db.transaction { c ->
+            c.update(
+                """
+                UPDATE admin SET password_hash = ?, must_change_password = true, role = 'admin', disabled_at = NULL,
+                    totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL
+                WHERE id = ?
+                """.trimIndent(),
+                Passwords.hash(password),
+                existing,
+            )
+            c.update("DELETE FROM admin_recovery_code WHERE admin_id = ?", existing)
+            c.update("DELETE FROM admin_session WHERE admin_id = ?", existing)
+        }
+        return MachineReset(stored, created = false, password = password)
+    }
+
     /** An admin gives [id] a new temporary password; the person is signed out everywhere. */
     suspend fun resetPassword(id: UUID): String {
         val password = temporaryPassword()
@@ -460,10 +496,8 @@ class AdminAccounts(
 
     suspend fun setRole(id: UUID, role: AdminRole) {
         db.transaction { c ->
-            if (role ==
-                AdminRole.EDITOR
-            ) {
-                requireAnotherAdmin(c, id, "Ultimul administrator activ nu poate deveni editor.")
+            if (role != AdminRole.ADMIN) {
+                requireAnotherAdmin(c, id, "Ultimul administrator activ nu își poate pierde rolul.")
             }
             c.update("UPDATE admin SET role = ? WHERE id = ?", role.name.lowercase(), id)
         }

@@ -496,6 +496,7 @@ ul.ov-list.reports .what > strong { display: inline; }
 ul.ov-list.reports .text { display: block; margin-top: 2px; }
 ul.ov-list .what .hint { display: inline; margin: 0; }
 ul.ov-list .text { color: var(--muted); font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
+ul.ov-list .value { flex: none; max-width: 60%; color: var(--muted); font-size: 13px; line-height: 20px; text-align: right; overflow-wrap: anywhere; }
 ul.ov-list .when { flex: none; color: var(--muted); font-size: 13px; white-space: nowrap; }
 ul.ov-list.audit > li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 12px; }
 ul.ov-list.audit .who { grid-column: 2; color: var(--muted); font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }

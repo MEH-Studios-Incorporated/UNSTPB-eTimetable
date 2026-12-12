@@ -146,10 +146,13 @@ background (WorkManager on Android, background refresh on iOS).
 Students sign up with an email address and a password. Nothing is verified
 beyond that: enrollment, group and Erasmus picks are whatever the student
 chooses. Passwords are hashed with Argon2id, and the app keeps a session
-token. Admin accounts are separate, with two roles: admin (everything) and
-editor (timetables, announcements and events). If the deployment sets SMTP
-variables, students can reset a forgotten password by email; otherwise an
-admin resets it from the dashboard.
+token. Admin accounts are separate, with three roles: admin (everything),
+editor (timetables, announcements, events and problem reports) and IT (the
+Server page and the system part of the log, nothing of the faculty's data).
+Which role opens which page is the `Access` of each route. The app has no
+password reset of its own yet: an admin sets a new password on the
+dashboard's Studenți page. When no admin can sign in, `--reset-admin EMAIL`
+on the server's machine (`bin/reset-admin.sh`) gives an account back.
 
 ## Push notifications
 
