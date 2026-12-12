@@ -129,9 +129,10 @@ class. It is not sent offline: try again when you have a connection.
 - Forgot your password: the app has no button for it yet. Go to the
   faculty's secretariat from your account's email address; they give you a
   new one.
-- To delete your account: the secretariat deletes it too, with everything
-  you picked and your reports.
-- "Sign out" is at the bottom of the profile.
+- "Sign out" and "Delete account" are at the bottom of the profile.
+  Deleting asks once more, then removes your account from the faculty's
+  server with everything you picked and your reports, and signs the phone
+  out. It needs a connection. You can make a new account at any time.
 
 ## What data is kept
 

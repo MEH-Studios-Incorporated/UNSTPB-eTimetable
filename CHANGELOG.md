@@ -14,6 +14,10 @@ Each section is also the text of the matching GitHub release.
   problem reports drop the student's name and email. Everything it does is in
   the log. The Server page gains a diagnostics download (the server's state,
   the settings without secrets, and recent log lines).
+- "Delete account" at the bottom of the profile in the Android app. It
+  asks once more, then deletes the account on the faculty's server, with
+  the picked classes and the timetable reports, and signs the phone out.
+  Until now only the secretariat could delete an account.
 - A dashboard role for the university's IT. An IT account sees only the new
   Server page and the system part of the log: the version and its updates,
   the settings the server runs with (passwords and keys hidden), the

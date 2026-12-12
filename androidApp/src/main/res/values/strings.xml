@@ -126,6 +126,12 @@
     <string name="sync_now">Update now</string>
     <string name="unsent_changes">Your last change is saved on this phone and will be sent when you are online.</string>
     <string name="sign_out">Sign out</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_title">Delete your account?</string>
+    <string name="delete_account_text">This deletes your account from the faculty\'s server: your name, email, phone number, group or picked subjects and your timetable reports. It cannot be undone. This phone signs out; you can make a new account at any time.</string>
+    <string name="delete_account_confirm">Delete account</string>
+    <string name="delete_account_sign_in">Your session has ended. Sign in again, then delete the account.</string>
+    <string name="cancel">Cancel</string>
     <string name="language">Language</string>
     <string name="language_phone">Same as phone</string>
     <string name="theme">Theme</string>

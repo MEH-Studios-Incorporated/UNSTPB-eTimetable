@@ -192,7 +192,12 @@ their current value and open the next step:
   of Erasmus picks), update now (with the time of the last update, or that
   a change waits to be sent).
 - Aplicația: Setări and Despre aplicație, each its own page.
-- Sign out, in red, on its own.
+- Sign out and Delete account, in red, in their own group. Delete account
+  opens a sheet that says what is deleted and that it cannot be undone,
+  with Anulează and a red "Șterge contul". It works online only; while the
+  server is asked, the sheet cannot be closed. Once the server confirms,
+  the phone signs out as for Sign out. An ended session asks the student
+  to sign in again first.
 
 Setări has two groups. General: language (same as the phone, Română or
 English; on Android 13 and newer this is the same setting as the phone's

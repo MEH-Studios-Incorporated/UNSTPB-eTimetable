@@ -220,6 +220,7 @@ fun EtRoot(
                         onSyncNow = { scope.launch { repository.refresh() } },
                         refresh = { repository.refresh() },
                         onSignOut = { scope.launch { repository.signOut() } },
+                        deleteAccount = repository::deleteAccount,
                         markRead = { id -> scope.launch { repository.markRead(id) } },
                         markAllRead = { scope.launch { repository.markAllRead() } },
                         saveProfile = repository::saveProfile,
@@ -280,6 +281,7 @@ private fun MainScreen(
     /** A sync the screen waits for, from pull-to-refresh. */
     refresh: suspend () -> Unit,
     onSignOut: () -> Unit,
+    deleteAccount: suspend () -> ActionResult,
     markRead: (String) -> Unit,
     markAllRead: () -> Unit,
     saveProfile: suspend (Profile) -> ActionResult,
@@ -530,7 +532,7 @@ private fun MainScreen(
                         }
                         target.profile -> ProfileScreen(state, onBack = {
                             showProfile = false
-                        }, onChangeEnrollment, onSyncNow, onSignOut)
+                        }, onChangeEnrollment, onSyncNow, onSignOut, deleteAccount)
                         else -> tabs.SaveableStateProvider(target.tab.name) {
                             when (target.tab) {
                                 Tab.TIMETABLE -> TimetableScreen(
