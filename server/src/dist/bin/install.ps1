@@ -170,7 +170,8 @@ function StopServer {
 	}
 	if ($task) { Stop-ScheduledTask -TaskName "eTimetable" }
 	if ($svc -and $svc.Status -ne "Stopped") { Stop-Service -Name "etimetable" }
-	$running = ServerProcesses
+	# @() because a function returns nothing, not an empty list, when no server runs
+	$running = @(ServerProcesses)
 	foreach ($p in $running) { Stop-Process -Id $p.ProcessId -Force }
 	if ($task -or $svc -or $running.Count -gt 0) { Say "  stopped the running server"; Start-Sleep 3 }
 }
@@ -216,7 +217,7 @@ function HealthOk([string]$Want) {
 		Start-Sleep 2
 		if ($i % 10 -eq 0) { Say "  still starting..." }
 		# a server that already stopped will not answer: no need to wait the 3 minutes
-		if ($i -ge 8 -and (ServerProcesses).Count -eq 0) { Say "  the server stopped; see the logs in $logs"; return $false }
+		if ($i -ge 8 -and @(ServerProcesses).Count -eq 0) { Say "  the server stopped; see the logs in $logs"; return $false }
 	}
 	return $false
 }
