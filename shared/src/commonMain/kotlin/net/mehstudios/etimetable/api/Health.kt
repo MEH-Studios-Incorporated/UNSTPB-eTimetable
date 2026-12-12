@@ -7,6 +7,17 @@ import kotlinx.serialization.Serializable
 
 const val API_VERSION = 1
 
-/** Answer of `GET /api/v1/health`. */
+/**
+ * Answer of `GET /api/v1/health`. [address] is where the server wants the apps to reach it
+ * (ETT_PUBLIC_URL), and [serverId] the installation's permanent id: the apps follow a new
+ * [address] only when it answers with the same [serverId] (`ServerAddress`). Both are missing
+ * on servers older than the first release that has them, and [address] when it is not set.
+ */
 @Serializable
-data class Health(val status: String, val version: String, val apiVersion: Int = API_VERSION)
+data class Health(
+    val status: String,
+    val version: String,
+    val apiVersion: Int = API_VERSION,
+    val address: String? = null,
+    val serverId: String? = null,
+)

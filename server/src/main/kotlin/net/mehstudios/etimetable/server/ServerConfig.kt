@@ -10,8 +10,16 @@ package net.mehstudios.etimetable.server
 data class ServerConfig(
     val port: Int,
     val database: DatabaseConfig,
-    /** Address the server is reached at; an https:// one makes the dashboard cookie Secure. */
+    /** The address to listen on: every interface, or 127.0.0.1 when only a proxy on this machine may connect. */
+    val host: String = "0.0.0.0",
+    /**
+     * Address the server is reached at, as the apps should use it: scheme, name or IP address and
+     * port, no path. An https:// one makes the dashboard cookie Secure, and the apps follow it when
+     * it changes (`/api/v1/health`).
+     */
     val publicUrl: String? = null,
+    /** A reverse proxy forwards the requests: trust its X-Forwarded-* headers for the client's address. */
+    val behindProxy: Boolean = false,
     /** First admin account, created only while there is none. */
     val firstAdminEmail: String? = null,
     val firstAdminPassword: String? = null,
@@ -39,12 +47,18 @@ data class ServerConfig(
                 ?: error("$name is not set; see deploy/.env.example, or conf/etimetable.env.example without Docker")
             return ServerConfig(
                 port = env["ETT_PORT"]?.toIntOrNull() ?: 8080,
+                host = env["ETT_HOST"]?.takeIf { it.isNotBlank() } ?: "0.0.0.0",
                 database = DatabaseConfig(
                     url = required("ETT_DB_URL"),
                     user = required("ETT_DB_USER"),
                     password = required("ETT_DB_PASSWORD"),
                 ),
-                publicUrl = env["ETT_PUBLIC_URL"]?.takeIf { it.isNotBlank() },
+                publicUrl = env["ETT_PUBLIC_URL"]?.takeIf { it.isNotBlank() }?.let(::publicAddress),
+                behindProxy = when (val v = env["ETT_BEHIND_PROXY"]?.trim()?.lowercase()) {
+                    null, "", "false", "no", "0" -> false
+                    "true", "yes", "1" -> true
+                    else -> error("ETT_BEHIND_PROXY must be true or false, not \"$v\"")
+                },
                 firstAdminEmail = env["ETT_ADMIN_EMAIL"],
                 firstAdminPassword = env["ETT_ADMIN_PASSWORD"],
                 downloads = Downloads(
@@ -55,6 +69,21 @@ data class ServerConfig(
             )
         }
     }
+}
+
+/**
+ * ETT_PUBLIC_URL as the apps will use it, without a trailing slash. The server answers at the root
+ * of its address, so a path (a proxy under /etimetable) is refused at start rather than half working.
+ */
+internal fun publicAddress(value: String): String {
+    val url = runCatching { java.net.URI(value.trim().trimEnd('/')) }.getOrNull()
+    require(url != null && url.scheme in setOf("http", "https") && !url.host.isNullOrBlank()) {
+        "ETT_PUBLIC_URL must be an address like https://etimetable.example.ro, not \"$value\""
+    }
+    require(url.rawPath.isNullOrEmpty() && url.rawQuery == null && url.rawFragment == null) {
+        "ETT_PUBLIC_URL must not have a path (\"$value\"): give the server a name or a port of its own"
+    }
+    return "${url.scheme}://${url.rawAuthority}"
 }
 
 data class DatabaseConfig(val url: String, val user: String, val password: String)
