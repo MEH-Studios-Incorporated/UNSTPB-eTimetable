@@ -27,12 +27,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,9 +52,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kotlinx.datetime.toLocalDateTime
 import net.mehstudios.etimetable.android.BuildConfig
 import net.mehstudios.etimetable.android.R
+import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.android.data.AppState
 import net.mehstudios.etimetable.android.data.StartView
 import net.mehstudios.etimetable.android.data.ThemeMode
@@ -53,12 +64,15 @@ import net.mehstudios.etimetable.android.data.TimetableLayout
 import net.mehstudios.etimetable.android.ui.components.MehCredit
 import net.mehstudios.etimetable.android.ui.components.PageBar
 import net.mehstudios.etimetable.android.ui.components.longLabel
+import net.mehstudios.etimetable.android.ui.components.message
 import net.mehstudios.etimetable.android.ui.components.pickedLanguage
 import net.mehstudios.etimetable.android.ui.components.rememberLanguageSwitch
 import net.mehstudios.etimetable.android.ui.signin.invertInDark
+import net.mehstudios.etimetable.android.ui.theme.ButtonShape
 import net.mehstudios.etimetable.android.ui.theme.LocalDarkTheme
 import net.mehstudios.etimetable.android.ui.theme.LocalThemeChoice
 import net.mehstudios.etimetable.android.ui.theme.LocalTimetableChoice
+import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.model.Enrollment
 import net.mehstudios.etimetable.schedule.FacultyTimeZone
 
@@ -74,6 +88,7 @@ fun ProfileScreen(
     onChangeEnrollment: () -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
+    deleteAccount: suspend () -> ActionResult,
 ) {
     var page by rememberSaveable { mutableStateOf(ProfilePage.MENU) }
     BackHandler(enabled = page != ProfilePage.MENU) { page = ProfilePage.MENU }
@@ -87,7 +102,9 @@ fun ProfileScreen(
         label = "profile",
     ) { current ->
         when (current) {
-            ProfilePage.MENU -> ProfileMenu(state, onBack, onChangeEnrollment, onSyncNow, onSignOut) { page = it }
+            ProfilePage.MENU -> ProfileMenu(state, onBack, onChangeEnrollment, onSyncNow, onSignOut, deleteAccount) {
+                page = it
+            }
             ProfilePage.SETTINGS -> SettingsPage { page = ProfilePage.MENU }
             ProfilePage.ABOUT -> AboutPage { page = ProfilePage.MENU }
         }
@@ -101,9 +118,12 @@ private fun ProfileMenu(
     onChangeEnrollment: () -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
+    deleteAccount: suspend () -> ActionResult,
     open: (ProfilePage) -> Unit,
 ) {
     val profile = state.profile
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    if (deleting) DeleteAccountSheet(deleteAccount) { deleting = false }
     Column(Modifier.fillMaxSize()) {
         PageBar(stringResource(R.string.profile), onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
@@ -183,6 +203,70 @@ private fun ProfileMenu(
                     chevron = false,
                     onClick = onSignOut,
                 )
+                MenuRow(
+                    stringResource(R.string.delete_account),
+                    danger = true,
+                    chevron = false,
+                ) { deleting = true }
+            }
+        }
+    }
+}
+
+/** Asks once more; while the server is asked the sheet cannot be closed. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeleteAccountSheet(deleteAccount: suspend () -> ActionResult, onDismiss: () -> Unit) {
+    var working by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<ActionResult?>(null) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !working })
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = { if (!working) onDismiss() }, sheetState = sheet) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.delete_account_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.delete_account_text), style = MaterialTheme.typography.bodyMedium)
+            val error = when ((result as? ActionResult.Refused)?.code) {
+                ErrorCodes.UNAUTHORIZED -> stringResource(R.string.delete_account_sign_in)
+                else -> result?.message()
+            }
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(
+                    onClick = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } },
+                    enabled = !working,
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+                Button(
+                    enabled = !working,
+                    shape = ButtonShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    onClick = {
+                        working = true
+                        scope.launch {
+                            try {
+                                result = deleteAccount()
+                            } finally {
+                                working = false
+                            }
+                        }
+                    },
+                ) {
+                    if (working) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(R.string.delete_account_confirm))
+                    }
+                }
             }
         }
     }

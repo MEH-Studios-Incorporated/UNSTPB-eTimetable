@@ -243,6 +243,26 @@ class AppRepository(
         readStore(signedIn = false, email = null)
     }
 
+    /** Online only: the phone signs out once the server confirms; its push tokens go with the sessions. */
+    suspend fun deleteAccount(): ActionResult {
+        val token = session.token() ?: return ActionResult.Refused(ErrorCodes.UNAUTHORIZED)
+        val result = withContext(Dispatchers.IO) {
+            try {
+                api.deleteAccount(token)
+                signOutLocally()
+                ActionResult.Done
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ResponseException) {
+                if (e.response.status.value == 401) ActionResult.Refused(ErrorCodes.UNAUTHORIZED) else e.toRefused()
+            } catch (e: Exception) {
+                ActionResult.NoConnection
+            }
+        }
+        if (result == ActionResult.Done) readStore(signedIn = false, email = null)
+        return result
+    }
+
     /** Reports need a server receipt; a failed submission stays in the form for retry. */
     suspend fun reportTimetableProblem(request: TimetableReportRequest): ActionResult {
         val token = session.token() ?: return ActionResult.Refused(ErrorCodes.UNAUTHORIZED)

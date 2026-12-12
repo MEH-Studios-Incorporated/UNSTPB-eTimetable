@@ -128,9 +128,10 @@ când ai conexiune.
 
 - Ai uitat parola: aplicația nu are încă un buton pentru asta. Mergi la
   secretariat, de la adresa de email a contului; ți se dă o parolă nouă.
-- Vrei să ștergi contul: tot secretariatul îl șterge, cu tot ce ai ales și
-  cu sesizările tale.
-- "Deconectează-te" e jos în profil.
+- "Deconectează-te" și "Șterge contul" sunt jos în profil. Ștergerea mai
+  întreabă o dată, apoi scoate contul de pe serverul facultății, cu tot ce
+  ai ales și cu sesizările tale, și deconectează telefonul. Are nevoie de
+  internet. Poți face oricând un cont nou.
 
 ## Ce date păstrează
 

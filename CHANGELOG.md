@@ -6,6 +6,10 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- "Delete account" at the bottom of the profile in the Android app. It
+  asks once more, then deletes the account on the faculty's server, with
+  the picked classes and the timetable reports, and signs the phone out.
+  Until now only the secretariat could delete an account.
 - Guides for everyone who uses eTimetable, listed in `docs/README.md`: for
   students in Romanian and English, for the faculty's staff on the
   dashboard (now also the Students page), and a short overview for the

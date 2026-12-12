@@ -125,6 +125,12 @@
     <string name="sync_now">Actualizează acum</string>
     <string name="unsent_changes">Ultima modificare e salvată pe telefon și se trimite când ai internet.</string>
     <string name="sign_out">Deconectează-te</string>
+    <string name="delete_account">Șterge contul</string>
+    <string name="delete_account_title">Ștergi contul?</string>
+    <string name="delete_account_text">Contul tău se șterge de pe serverul facultății: numele, emailul, numărul de telefon, grupa sau orele alese și sesizările despre orar. Nu poate fi anulat. Telefonul se deconectează; poți face oricând un cont nou.</string>
+    <string name="delete_account_confirm">Șterge contul</string>
+    <string name="delete_account_sign_in">Sesiunea ta a expirat. Conectează-te din nou, apoi șterge contul.</string>
+    <string name="cancel">Anulează</string>
     <string name="language">Limbă</string>
     <string name="language_phone">Ca telefonul</string>
     <string name="theme">Temă</string>
