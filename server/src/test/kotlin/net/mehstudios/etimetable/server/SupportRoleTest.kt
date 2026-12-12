@@ -140,6 +140,16 @@ class SupportRoleTest {
     }
 
     @Test
+    fun theFirstAdministratorIsMadeEvenWhenSupportCameFirst() = kotlinx.coroutines.runBlocking {
+        // a first start without ETT_ADMIN_* provisions only support; the next start still makes the admin
+        val services = Services(TestPostgres.freshDatabase(), setup = setup)
+        services.admins.ensureSupportAccount()
+        assertTrue(services.admins.bootstrap("admin@faima.test", "parola-admin"))
+        assertFalse(services.admins.bootstrap("altul@faima.test", "parola-admin"))
+        assertEquals(AdminRole.ADMIN, services.admins.list().single { it.email == "admin@faima.test" }.role)
+    }
+
+    @Test
     fun supportSkipsForcedTwoStep() = withDashboard { services ->
         requireTwoStepInDatabase(services.db)
         // an editor is sent to set up two-step; support is not

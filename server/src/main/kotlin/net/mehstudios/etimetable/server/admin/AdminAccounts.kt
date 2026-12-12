@@ -128,7 +128,7 @@ class AdminAccounts(
      */
     suspend fun bootstrap(email: String?, password: String?): Boolean {
         if (email.isNullOrBlank() || password.isNullOrBlank()) return false
-        if (list().isNotEmpty()) return false
+        if (list().any { !it.isSupport }) return false
         val admin =
             insert(
                 email,
