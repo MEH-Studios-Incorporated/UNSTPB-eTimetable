@@ -187,7 +187,10 @@ private fun NationalPicker(
 ) {
     val currentGroup = current?.let { dataset.groupsById[it.groupId] }
     val currentSeries = currentGroup?.let { g -> dataset.series.firstOrNull { it.id == g.seriesId } }
-    var programmeId by rememberSaveable { mutableStateOf(currentSeries?.programmeId) }
+    // a faculty with one programme needs no tap for it
+    var programmeId by rememberSaveable {
+        mutableStateOf(currentSeries?.programmeId ?: dataset.programmes.singleOrNull()?.id)
+    }
     var year by rememberSaveable { mutableStateOf(currentSeries?.year) }
     var groupId by rememberSaveable { mutableStateOf(current?.groupId) }
     var halfId by rememberSaveable { mutableStateOf(current?.halfGroupId) }
@@ -213,7 +216,7 @@ private fun NationalPicker(
                             groupId = null
                             halfId = null
                         },
-                        label = { Text(p.code) },
+                        label = { Text(p.name.get(appLanguage())) },
                     )
                 }
             }
@@ -349,6 +352,14 @@ private fun ErasmusPicker(dataset: Dataset, current: Enrollment.Erasmus?, busy: 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (open && activities.isEmpty()) {
+                    Text(
+                        stringResource(R.string.onb_no_classes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 36.dp, end = 16.dp, bottom = 12.dp),
+                    )
+                }
                 if (open) {
                     activities.forEach { activity ->
                         SlotRow(dataset, activity, activity.id in picked, clashes[activity.id]) { toggle(activity) }
@@ -456,16 +467,22 @@ fun slotText(activity: Activity): String {
     return "$day ${activity.slot.start}-${activity.slot.end}"
 }
 
-/** "1541E/A", "1541E 1542E" or "Seria E" */
+/** "1541E/A", "1541E, 1542E" or "Seria E"; every half of a group reads as the group. */
 @Composable
 fun audienceText(dataset: Dataset, activity: Activity): String? {
     val resources = LocalResources.current
     val a = activity.audience
     val series = a.seriesIds.mapNotNull { id -> dataset.series.firstOrNull { it.id == id } }
-    if (series.isNotEmpty()) return series.joinToString(" ") { resources.getString(R.string.whole_series, it.name) }
+    if (series.isNotEmpty()) return series.joinToString(", ") { resources.getString(R.string.whole_series, it.name) }
     val groups = a.groupIds.mapNotNull { dataset.groupsById[it]?.code }
-    val halves = a.halfGroupIds.mapNotNull { id ->
-        dataset.halfGroupsById[id]?.let { h -> "${dataset.groupsById[h.groupId]?.code ?: h.groupId}/${h.suffix}" }
+    val byGroup = a.halfGroupIds.mapNotNull { dataset.halfGroupsById[it] }.groupBy { it.groupId }
+    val halves = byGroup.flatMap { (groupId, picked) ->
+        val code = dataset.groupsById[groupId]?.code ?: groupId
+        if (picked.size == dataset.halfGroups.count { it.groupId == groupId }) {
+            listOf(code)
+        } else {
+            picked.map { "$code/${it.suffix}" }
+        }
     }
-    return (groups + halves).sorted().joinToString(" ").ifEmpty { null }
+    return (groups + halves).distinct().sorted().joinToString(", ").ifEmpty { null }
 }

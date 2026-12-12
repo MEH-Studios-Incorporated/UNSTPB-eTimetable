@@ -260,6 +260,11 @@ Each section is also the text of the matching GitHub release.
 
 ### Changed
 
+- Choosing a group shows the programme's name instead of its code
+  ("Inginerie economică în domeniul electric", not "IEDEEE"), and a
+  faculty with one programme has it chosen already.
+- The searches in Announcements and Professors have the magnifier icon,
+  like the one in Subjects.
 - Past events are folded under "Trecute" until you tap it, and event
   pictures fade in once loaded. List animations follow the phone's
   setting: with animations turned off nothing moves.
@@ -338,6 +343,22 @@ Each section is also the text of the matching GitHub release.
   app said nothing, and a pull to refresh failed without a word. The bar
   now says "Serverul nu răspunde" and how old the data is, until a sync
   works.
+- The class sheet left out the room without a word when the timetable
+  had none; it now says "Nu apare încă în orar", as it does for a missing
+  professor.
+- A class for both half-groups of a group read "1541E/A 1541E/B"; it now
+  reads "1541E", and lists of groups are separated by commas.
+- In Romanian a subject's page counted its slots as hours ("Proiect · 4
+  ore" for four two-hour slots); it now says "4 intervale".
+- In the Erasmus picker a subject without classes opened to nothing; it
+  now says it has no classes in the timetable yet.
+- On Saturday and Sunday the dashboard showed the week that had just
+  ended, in the sidebar and on its start page, while the apps and the
+  public page already showed the coming one. All of them now show the
+  coming week.
+- With a large font, the table layout's day view broke the class's time
+  in the middle ("10:00-12:0" and "0" on the next line). The time now
+  stays on one line and the subject's name gives way.
 - The phone's Back button on "Schimbă grupa sau materiile" closed the app
   instead of going back. It now returns to the profile without saving, as
   the back arrow at the top does, which until now went to the timetable.

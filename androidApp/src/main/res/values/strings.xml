@@ -59,6 +59,7 @@
     <string name="onb_half">Half-group for labs</string>
     <string name="onb_both_halves">I don\'t know yet</string>
     <string name="onb_search">Search subjects</string>
+    <string name="onb_no_classes">No classes in the timetable yet.</string>
     <plurals name="onb_subjects_picked">
         <item quantity="one">%1$d slot picked</item>
         <item quantity="other">%1$d slots picked</item>

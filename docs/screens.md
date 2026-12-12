@@ -30,7 +30,8 @@ the width as they do on a wide phone.
    configured, otherwise by an admin from the dashboard.
 3. Enrollment: national or Erasmus.
 4. National: programme, year, group, half-group if the group has halves.
-   The programmes at FAIMA today are IMA, BEM, IEDEEE, IEICM and IBM.
+   The programmes at FAIMA today are IMA, BEM, IEDEEE, IEICM and IBM; the
+   chips show their full names. With one programme it is already chosen.
 5. Erasmus: search subjects across all programmes and years and add them,
    then pick a course and a lab slot for each one. A slot that overlaps one
    already picked is refused, naming the clash.
@@ -309,7 +310,7 @@ professor on an hour grid. Clicking a class opens a panel beside the grid
 activity form; a save returns to the same view with the class selected.
 
 A dark sidebar with the sections, each page with a title, a context line and
-its main actions on the right: an overview (today's week, counts, a list of
+its main actions on the right: an overview (the current week, the coming one on Saturday and Sunday, counts, a list of
 what still needs doing), semesters with their calendar, CSV export and a
 four-step import (upload, columns matched by name with a select per column
 and the first rows, a preview of the classes added, changed and removed
