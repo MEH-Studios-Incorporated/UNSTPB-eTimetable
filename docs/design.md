@@ -14,7 +14,12 @@ neutral surfaces, ink-coloured text, and colour only where it carries
 information (the current time, the subject, a change, something to tap).
 Two of FAIMA's own colours are used on purpose: its near-black `#292929`
 is the text colour in the light theme, and its yellow `#F5C753` marks
-changes to the timetable. Nothing else of the website's look is copied.
+changes to the timetable. The public page goes further and also uses
+FAIMA's red `#ED5B52` and lilac `#CED4F8` and a laurel drawn after the
+seal's (see "Public page"); the app and the dashboard do not. The colours
+are the ones faima.upb.ro declares in its stylesheet (`--color-primary`,
+`--color-secondary`, `--color-accent1`, `--color-accent2`), read on 12
+December 2026.
 
 Things we do not do: gradients (except the event page's fade into the
 background), glows, glass effects, emoji, oversized
@@ -106,13 +111,15 @@ the student is not touching the screen, apart from the current-time line.
 - The Multimedia Entertainment Hub mark appears next to the copyright on
   the About screen (34 dp, with the site and support links) and, smaller and
   without links, in the sign-in footer (20 dp).
-- The public page (`/`) shows the seal in its top bar (black, white in the
-  dark theme) and ends on FAIMA's near-black (`#292929`, `#141414` in the
-  dark theme) with the white seal, the faculty's and the university's names
+- The public page (`/`) shows the seal in its top bar (black) and ends on
+  FAIMA's near-black (`#292929`) with the white seal, the faculty's and the university's names
   and the Multimedia Entertainment Hub mark beside "Dezvoltată de".
 - The launcher icon is the white seal on `#292929`, 60 dp wide inside the
   108 dp adaptive icon, so launchers that cut a circle keep the lettering.
   The same image is the monochrome (themed) icon.
+- The laurel wreath and sprig on the public page are our own drawing after
+  the seal's wreath (generated leaf by leaf, not traced), so the seal itself
+  is never cut apart.
 - Files are in `design/brand/`: `faima-seal.png` (250 x 191, black) and
   `faima-seal-white.png` (512 x 505, cut from the 1267 px white logo on
   faima.upb.ro, without the faculty name under the seal). We still need a
@@ -131,16 +138,25 @@ itself. Its layout was chosen on 10 November 2026 from three drawn options
 brand colours):
 
 - A page frame on every page: the ink sidebar (`#292929`, `#141414` in the
-  dark theme) with the sections grouped under Orar, Comunicare and Conturi,
-  each with a stroke icon, and a count of open problem reports; a top bar
+  dark theme) with the sections grouped under Orar, Comunicare and Conturi
+  (group names in sentence case over a hairline), each with a stroke icon,
+  and a count of open problem reports; a top bar
   with the teaching week as the app shows it ("7 · Săptămâna impară"), the
   current semester and the theme switch.
 - One table component (`tableCard` in `admin/Components.kt`): a filter bar,
-  uppercase hairline headers, row hover, and a footer with "11-20 din 243",
+  sentence-case headers over a hairline, row hover, and a footer with "11-20 din 243",
   10, 25 or 50 rows per page and the page links. Every list with more than
   a handful of rows uses it; the paging happens in the database where the
   list comes from there.
-- Empty tables say what is missing and what to do, never just "nimic".
+- Empty tables say what is missing and what to do, never just "nimic", in
+  one left-aligned row where the rows would be.
+- The overview is a page of lists, not of cards: each part is a heading
+  over a 2 px rule in the text colour, then rows divided by hairlines. On
+  top, the teaching week's number at 72 px with a ruler of the semester's
+  weeks (past ones grey, this one in `now`) beside "De făcut"; under them
+  today's classes, the open problem reports and the log on the left, the
+  coming events and the security facts on the right. Under 1100 px it is
+  one column.
 - One week grid (`weekGrid` in `admin/WeekGrid.kt`) wherever the dashboard
   shows a week: Gestionare orar's "Săptămână" view and the group, room and
   professor pages. An hour axis from 08:00 to 20:00 (stretched when a class
@@ -176,26 +192,68 @@ brand colours):
 
 ## Public page
 
-The page at `/` uses the same tokens and the same direction ("Evoluție"):
-a top bar with the seal, links to the sections, the RO / EN switch and
-"Descarcă"; the hero with the teaching week as the app's ticket ("7 ·
-Săptămâna impară · 9 - 13 noiembrie"), the headline, the store buttons and
-three short facts; one app screenshot in a 28 px rounded frame (the light
-one, the dark one under `prefers-color-scheme: dark`); "Cum funcționează"
-in four numbered steps on a `surface` band; "Ce face aplicația" as rows
-with a stroke icon and a hairline under each; "Pentru secretariat" as one
-bordered panel with the link to `/admin`; the privacy note; the footer.
+The page at `/` uses the same tokens, always in the light theme, with more
+of FAIMA's identity than the app has. It was laid out again on 12 December
+2026 so that the app's own screens and type carry it, without cards, icon
+tiles or numbered steps:
 
-- It follows the system theme, with the dark column of the colour table.
-- A store button without a link is a grey dashed block with "în curând".
+- A top bar with the seal, links to the sections, the RO / EN switch and
+  "Descarcă".
+- The hero is split. On the left: the teaching week as a ribbon in FAIMA's
+  yellow with its tail cut in a V, the week number on ink
+  ("7 · Săptămâna impară · 9 - 13 noiembrie"), the headline at 56 px (44 px
+  under 1100 px, 36 px under 520 px), the lead, the store buttons and three
+  short facts, one per line. On the right: a block in FAIMA's near-black
+  (`#292929`) that runs to the edge of the window, with its lower left
+  corner cut at 45 degrees as on the Multimedia Entertainment Hub mark.
+  Behind the phones, a laurel wreath open at the top, as on the seal, in
+  FAIMA's lilac at 30 % (`site/laurel.svg`, used as a CSS mask so the
+  colour stays in the styles).
+- Two phones stand on that block: a larger one (62 % of the pair's width)
+  and a smaller one (45 %) in front of it, to the left and 15 % down. The
+  frames are drawn in CSS; the screens are screenshots of the Android app
+  (`site/app-<screen>-<lang>-light.webp`, 720 x 1616): a Tuesday with
+  five classes, the week and the announcements, in Romanian or English as
+  the page is, always the light theme.
+- The screens change: each phone holds all three and fades to the next
+  every 8 seconds over 1 second (the larger one day, week, announcements;
+  the smaller one a step ahead, so the pair never shows a screen twice).
+  With `prefers-reduced-motion` nothing fades and the pair stays on the day
+  and the week.
+- "Cum funcționează" on a band of FAIMA's lilac, its heading led by a
+  laurel sprig in FAIMA's red (`site/laurel-sprig.svg`): running text at
+  21 px, four sentences that each open with the step in bold.
+- "Ce face aplicația" on a `surface` band: the two things the app is for
+  (the group's timetable, odd and even weeks) set larger on the left, the
+  other seven as a list of terms and descriptions under a 2 px rule in
+  FAIMA's red on the right.
+- "Pentru secretariat", with the link to `/admin`, and the privacy note
+  share the last row, 5 to 7; then the footer.
+
+- It is always light (`color-scheme: light`), whatever the browser's
+  theme: the dark column of the colour table is for the app and the
+  dashboard only.
+- The favicon, here and in the dashboard, is the white seal on `#292929`
+  in a rounded square (`site/faima-icon.png`, 192 px), like the launcher
+  icon.
+- A store button without a link is a dashed outline with "în curând".
 - Motion: 150 ms for hover and focus colour changes and the buttons' 1 px
-  lift; smooth scrolling to the sections only without
-  `prefers-reduced-motion`, which also turns the transitions off.
-- From 720 px down the section links move to a second row of the top bar;
-  from 520 px down the gutters are 16 px and the store buttons full width.
-  Nothing scrolls sideways at 390 px.
+  lift; the fade between screens; smooth scrolling to the sections only
+  without `prefers-reduced-motion`, which also turns the transitions off.
+- From 860 px down the page is one column, the phones come under the copy
+  and the section links move to a second row of the top bar; from 520 px
+  down the gutters are 16 px and the store buttons full width. Nothing
+  scrolls sideways at 390 px.
 - Everything comes from the server: Libre Franklin from
   `/admin/static`, the pictures from `/static`, no scripts.
+
+To make the screenshots again: start the development server with a
+timetable in which a group has four or five classes a day, sign in to the
+debug app on the `Pixel_9` emulator, set the clock to a teaching day with
+`adb shell cmd alarm set-time`, switch the status bar to demo mode, and for
+each language (`cmd locale set-app-locales`), in the light theme, take
+`adb exec-out screencap -p` of the day, the week and the announcements.
+Resize to 720 px wide and save as WebP at quality 80.
 
 ## Platform behaviour
 

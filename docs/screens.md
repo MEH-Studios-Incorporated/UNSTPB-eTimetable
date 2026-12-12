@@ -267,10 +267,14 @@ today's teaching week from the current semester as the app's ticket ("7 ·
 Săptămâna impară · 9 - 13 noiembrie", the break and its days during one,
 the coming week on Saturday and Sunday, nothing without a current
 semester); the download buttons from `ETT_ANDROID_URL` and `ETT_IOS_URL`
-("în curând" while one is not set); a screenshot of the app, light or dark
-as the browser is; "Cum funcționează" in four steps; "Ce face aplicația";
-"Pentru secretariat" with the way to the dashboard; the privacy note from
-the app; and a footer with the faculty and the university, "Dezvoltată de
+("în curând" while one is not set); two phones, a larger one and a smaller
+one in front of it, with screenshots of the app's day, week and
+announcements that change every 8 seconds, in the page's language, on a
+near-black block with a laurel wreath after FAIMA's seal; the page is always
+light and uses FAIMA's red, lilac and yellow; "Cum funcționează" as four sentences;
+"Ce face aplicația" as the two main uses and a list of the rest;
+"Pentru secretariat" with the way to the dashboard next to the privacy note
+from the app; and a footer with the faculty and the university, "Dezvoltată de
 Multimedia Entertainment Hub LLC", the copyright, privacy, support and the
 other language.
 

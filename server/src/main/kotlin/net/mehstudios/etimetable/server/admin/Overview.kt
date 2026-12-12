@@ -80,7 +80,13 @@ internal suspend fun RoutingContext.overview(services: Services, admin: Admin) {
                 }
                 return@adminPage
             }
-            weekStrip(dataset, now.date, lastTimetableChange, students.total)
+            div("ov-top") {
+                weekStrip(dataset, now.date, lastTimetableChange, students.total)
+                section("ov-card") {
+                    div("ov-head") { h2 { +"De făcut" } }
+                    todo(dataset)
+                }
+            }
             div("overview") {
                 div("ov-main") {
                     nowCard(dataset, now)
@@ -88,10 +94,6 @@ internal suspend fun RoutingContext.overview(services: Services, admin: Admin) {
                     if (isAdmin) auditCard(audit)
                 }
                 div("ov-side") {
-                    div("ov-card") {
-                        div("ov-head") { h2 { +"De făcut" } }
-                        todo(dataset)
-                    }
                     eventsCard(events)
                     if (security != null) securityCard(security)
                 }
@@ -130,16 +132,31 @@ private fun FlowContent.weekStrip(dataset: Dataset, today: LocalDate, lastChange
                     },
                 ).joinToString(" · ")
             }
+            // the semester's teaching weeks as a ruler: the ones behind, this one, the ones ahead
+            if (week != null) {
+                div("weeks") {
+                    attributes["aria-hidden"] = "true"
+                    calendar.weeks.forEach {
+                        span(
+                            when {
+                                it.number < week.number -> "past"
+                                it.number == week.number -> "this"
+                                else -> null
+                            },
+                        )
+                    }
+                }
+            }
         }
-        div("part") {
-            strong {
-                span("dot ok")
-                +dataset.semester.name.ro
-            }
-            span {
-                +"${dataset.activities.size} clase · ${dataset.groups.size} grupe · $students conturi de studenți"
-                if (lastChange != null) +" · ultima modificare ${shortTime(lastChange.at)}, ${lastChange.adminEmail}"
-            }
+        p("semester") {
+            strong { +dataset.semester.name.ro }
+            +" · ${dataset.activities.size} ${plural(
+                dataset.activities.size,
+                "clasă",
+                "clase",
+            )} · ${dataset.groups.size} ${plural(dataset.groups.size, "grupă", "grupe")}"
+            +" · $students ${plural(students, "cont de student", "conturi de studenți")}"
+            if (lastChange != null) +" · ultima modificare ${shortTime(lastChange.at)}, ${lastChange.adminEmail}"
         }
     }
 }
@@ -242,7 +259,7 @@ private fun FlowContent.reportsCard(reports: List<TimetableReport>, open: Int) {
             emptyState("Nicio problemă deschisă", "Studenții raportează din aplicație, de pe pagina unei clase.")
             return@section
         }
-        ul("ov-list") {
+        ul("ov-list reports") {
             reports.forEach { r ->
                 li {
                     a(href = "/admin/reports?selected=${r.id}") {
@@ -331,10 +348,7 @@ private class SecurityFacts(
 private fun FlowContent.securityCard(facts: SecurityFacts) {
     section("ov-card") {
         div("ov-head") {
-            h2 {
-                unsafe { +svgIcon("M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z", 18) }
-                +"Securitate"
-            }
+            h2 { +"Securitate" }
         }
         if (facts.signIns.isNotEmpty()) {
             div("ov-sub") { +"Ultimele autentificări" }
@@ -357,7 +371,11 @@ private fun FlowContent.securityCard(facts: SecurityFacts) {
                 a(href = "/admin/account", classes = "more") { +"Vezi și închide" }
             }
             li {
-                span("what") { +"Autentificare în doi pași: ${active.count { it.twoStep }} din ${active.size} conturi" }
+                span("what") {
+                    +"Autentificare în doi pași: ${active.count {
+                        it.twoStep
+                    }} din ${active.size} ${plural(active.size, "cont", "conturi")}"
+                }
                 a(href = "/admin/admins", classes = "more") { +"Conturi" }
             }
         }
@@ -375,7 +393,7 @@ private fun FlowContent.todo(dataset: Dataset) {
     val clashes = TimetableSheet.doubleBookings(dataset).size
     val noEmail = dataset.professors.count { it.email == null }
     val semester = "/admin/semesters/${dataset.semester.id.encodeURLParameter()}"
-    ul("ov-list todo") {
+    ul("ov-list tasks") {
         if (dataset.activities.isEmpty()) {
             todoItem("bad", "Semestrul nu are încă orar", "Importă fișierul cu orarul.", "$semester#import")
         }
@@ -435,48 +453,59 @@ private fun audienceOf(dataset: Dataset, a: Activity): String = (
     ).joinToString(", ").ifBlank { "-" }
 
 internal val OVERVIEW_STYLES = """
-.weekstrip { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--surface); border: 1px solid var(--border);
-  border-radius: 8px; overflow: hidden; margin-bottom: 24px; }
-.weekstrip .num { display: flex; align-items: center; justify-content: center; min-width: 76px; background: var(--alt);
-  border-right: 1px solid var(--border); font-size: 32px; line-height: 40px; font-weight: 700; }
-.weekstrip .part { flex: 1 1 320px; padding: 14px 18px; display: flex; flex-direction: column; gap: 2px; }
-.weekstrip .part + .part { border-left: 1px solid var(--border); }
-.weekstrip strong { font-size: 17px; line-height: 22px; font-weight: 600; }
-.weekstrip span { color: var(--muted); }
-.overview { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-.ov-main { flex: 2 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-.ov-side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-.ov-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.ov-card table { border: 0; border-radius: 0; }
-.ov-card thead tr:first-child th { border-radius: 0; }
-.ov-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.ov-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px 48px; align-items: start; margin-bottom: 40px; }
+.weekstrip { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 20px; align-items: center; }
+.weekstrip .num { font-size: 72px; line-height: 72px; font-weight: 700; letter-spacing: -0.04em; }
+.weekstrip .part { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.weekstrip .part strong { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.weekstrip .part > span { color: var(--muted); }
+.weekstrip .weeks { display: flex; gap: 3px; max-width: 420px; margin-top: 10px; }
+.weekstrip .weeks span { flex: 1; height: 6px; border-radius: 1px; background: var(--border); }
+.weekstrip .weeks .past { background: var(--muted); }
+.weekstrip .weeks .this { background: var(--now); }
+.weekstrip .semester { grid-column: 1 / -1; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border);
+  font-size: 14px; line-height: 20px; color: var(--muted); }
+.weekstrip .semester strong { color: var(--text); font-weight: 600; }
+.overview { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px 48px; align-items: start; }
+.ov-main, .ov-side { min-width: 0; display: flex; flex-direction: column; gap: 40px; }
+.ov-card { min-width: 0; }
+.ov-card table { border: 0; border-radius: 0; background: none; }
+.ov-card th:first-child, .ov-card td:first-child { padding-left: 0; }
+.ov-card th:last-child, .ov-card td:last-child { padding-right: 0; }
+.ov-card tr:last-child td { border-bottom: 1px solid var(--border); }
+.ov-card .empty { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.ov-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding-bottom: 8px; border-bottom: 2px solid var(--text); }
 .ov-head h2 { margin: 0; font-size: 17px; line-height: 22px; display: flex; align-items: center; gap: 8px; }
 .ov-head h2 .dot { margin: 0; }
 .ov-head .hint { margin: 0; }
 .ov-card a.more, .ov-head .more { margin-left: auto; font-size: 13px; line-height: 18px; font-weight: 500; text-decoration: none; }
-.ov-sub { padding: 10px 18px 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted);
-  letter-spacing: 0.04em; text-transform: uppercase; }
-.ov-foot { margin: 0; padding: 10px 18px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.ov-card a.more:hover { text-decoration: underline; }
+.ov-sub { padding: 12px 0 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted); }
+.ov-foot { margin: 0; padding: 10px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 .ov-card .bar { display: inline-block; width: 4px; height: 18px; border-radius: 2px; margin-right: 10px; vertical-align: -4px; }
 .ov-card .missing { color: var(--now); font-weight: 600; }
 ul.ov-list { list-style: none; margin: 0; padding: 0; }
-ul.ov-list > li { display: flex; gap: 12px; align-items: flex-start; padding: 11px 18px; border-bottom: 1px solid var(--border);
-  font-size: 14px; line-height: 20px; transition: background-color 150ms; }
-ul.ov-list > li:last-child { border-bottom: 0; }
-ul.ov-list > li:hover { background: var(--row-hover); }
+ul.ov-list > li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border);
+  font-size: 14px; line-height: 20px; }
 ul.ov-list > li > a:not(.more), ul.ov-list > li > div { display: flex; gap: 12px; flex: 1; min-width: 0; color: var(--text); text-decoration: none; }
-ul.ov-list .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+ul.ov-list > li > a:not(.more):hover strong { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+ul.ov-list .what { flex: 1; min-width: 0; }
+ul.ov-list .what > strong, ul.ov-list .what > .text { display: block; }
+ul.ov-list.reports > li > a { display: block; }
+ul.ov-list.reports .what > strong { display: inline; }
+ul.ov-list.reports .text { display: block; margin-top: 2px; }
 ul.ov-list .what .hint { display: inline; margin: 0; }
 ul.ov-list .text { color: var(--muted); font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
 ul.ov-list .when { flex: none; color: var(--muted); font-size: 13px; white-space: nowrap; }
-ul.ov-list.audit > li { display: grid; grid-template-columns: 110px 190px minmax(0, 1fr); }
-ul.ov-list.audit .who { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-ul.ov-list.audit .text { color: var(--text); font-size: 14px; }
+ul.ov-list.audit > li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 12px; }
+ul.ov-list.audit .who { grid-column: 2; color: var(--muted); font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
+ul.ov-list.audit .text { grid-column: 2; grid-row: 1; color: var(--text); font-size: 14px; line-height: 20px; }
+ul.ov-list.audit .when { grid-row: 1; }
 ul.ov-list .mark { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--change); }
 ul.ov-list .mark.bad { background: var(--now); } ul.ov-list .mark.ok { background: var(--ok); }
-ul.ov-list .date { flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; border: 1px solid var(--border);
-  border-radius: 6px; padding: 3px 0; background: var(--bg); }
-ul.ov-list .date .d { font-size: 17px; line-height: 22px; font-weight: 600; }
-ul.ov-list .date .m { font-size: 11px; line-height: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-@media (max-width: 700px) { ul.ov-list.audit > li { grid-template-columns: 1fr; gap: 2px; } }
+ul.ov-list .date { flex: none; width: 40px; display: flex; flex-direction: column; }
+ul.ov-list .date .d { font-size: 22px; line-height: 24px; font-weight: 700; letter-spacing: -0.02em; }
+ul.ov-list .date .m { font-size: 12px; line-height: 16px; color: var(--muted); }
+@media (max-width: 1100px) { .ov-top, .overview { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .weekstrip .num { font-size: 56px; line-height: 56px; } }
 """

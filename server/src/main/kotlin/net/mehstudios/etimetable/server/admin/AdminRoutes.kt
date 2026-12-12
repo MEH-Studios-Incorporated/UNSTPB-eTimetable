@@ -209,8 +209,16 @@ private fun Route.semesterRoutes(services: Services) {
                 Section.SEMESTERS,
                 context = {
                     if (isCurrent) span("tag current") { +"Curent" } else span("tag") { +"Nu este în aplicație" }
-                    +"  ${dataset.activities.size} activități, ${dataset.groups.size} grupe, "
-                    +"${dataset.subjects.size} materii, ${dataset.professors.size} profesori"
+                    +"  ${dataset.activities.size} ${plural(
+                        dataset.activities.size,
+                        "activitate",
+                        "activități",
+                    )}, ${dataset.groups.size} ${plural(dataset.groups.size, "grupă", "grupe")}, "
+                    +"${dataset.subjects.size} ${plural(
+                        dataset.subjects.size,
+                        "materie",
+                        "materii",
+                    )}, ${dataset.professors.size} ${plural(dataset.professors.size, "profesor", "profesori")}"
                 },
                 actions = {
                     a(href = "/admin/semesters/${semester.id}/export.csv", classes = "btn secondary") {

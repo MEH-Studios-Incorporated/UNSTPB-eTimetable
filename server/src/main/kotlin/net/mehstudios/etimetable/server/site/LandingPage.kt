@@ -17,7 +17,10 @@ import kotlinx.html.FlowContent
 import kotlinx.html.HTML
 import kotlinx.html.a
 import kotlinx.html.body
+import kotlinx.html.dd
 import kotlinx.html.div
+import kotlinx.html.dl
+import kotlinx.html.dt
 import kotlinx.html.footer
 import kotlinx.html.h1
 import kotlinx.html.h2
@@ -36,7 +39,6 @@ import kotlinx.html.ol
 import kotlinx.html.p
 import kotlinx.html.picture
 import kotlinx.html.section
-import kotlinx.html.source
 import kotlinx.html.span
 import kotlinx.html.strong
 import kotlinx.html.style
@@ -51,7 +53,6 @@ import net.mehstudios.etimetable.schedule.mondayOfWeek
 import net.mehstudios.etimetable.server.Downloads
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.admin.BASE_STYLES
-import net.mehstudios.etimetable.server.admin.Section
 import net.mehstudios.etimetable.server.admin.svgIcon
 import kotlin.time.Clock
 
@@ -93,10 +94,11 @@ private fun HTML.landing(t: Texts, ticket: WeekTicket?, semesterName: String?, d
     head {
         meta(charset = "utf-8")
         meta(name = "viewport", content = "width=device-width, initial-scale=1")
-        meta(name = "color-scheme", content = "light dark")
+        meta(name = "color-scheme", content = "light")
         meta(name = "description", content = t.lead)
         title("eTimetable · FAIMA")
-        link(rel = "icon", href = "/static/faima-seal.png")
+        link(rel = "icon", href = "/static/faima-icon.png") { attributes["type"] = "image/png" }
+        link(rel = "apple-touch-icon", href = "/static/faima-icon.png")
         link(rel = "alternate", href = "/?lang=${t.other}") { attributes["hreflang"] = t.other }
         style { unsafe { +(BASE_STYLES + SITE_STYLES) } }
     }
@@ -127,7 +129,7 @@ private fun HTML.landing(t: Texts, ticket: WeekTicket?, semesterName: String?, d
             }
         }
         main {
-            section("hero wrap") {
+            section("hero") {
                 id = "descarca"
                 div("copy") {
                     if (ticket != null) {
@@ -153,66 +155,60 @@ private fun HTML.landing(t: Texts, ticket: WeekTicket?, semesterName: String?, d
                     }
                     ul("facts") { t.facts.forEach { li { +it } } }
                 }
-                div("shot") {
-                    picture {
-                        source {
-                            attributes["srcset"] = "/static/app-dark.webp"
-                            attributes["media"] = "(prefers-color-scheme: dark)"
-                        }
-                        img(src = "/static/app-light.webp", alt = t.shot) {
-                            attributes["width"] = "540"
-                            attributes["height"] = "1212"
-                        }
+                div("stage") {
+                    span("wreath") { attributes["aria-hidden"] = "true" }
+                    div("pair") {
+                        phone("big", t, SCREENS, described = true)
+                        // the same three screens one step ahead, so the pair never shows one screen twice
+                        phone("small", t, SCREENS.drop(1) + SCREENS.take(1), described = false)
                     }
                 }
             }
-            section("band") {
+            section("wrap how") {
                 id = "cum"
-                div("wrap") {
-                    h2 { +t.howTitle }
-                    ol("steps") {
-                        t.steps.forEachIndexed { index, (title, text) ->
-                            li {
-                                span("step tnum") {
-                                    attributes["aria-hidden"] = "true"
-                                    +(index + 1).toString()
-                                }
-                                h3 { +title }
-                                p { +text }
-                            }
+                h2 {
+                    span("sprig") { attributes["aria-hidden"] = "true" }
+                    +t.howTitle
+                }
+                ol {
+                    t.steps.forEach { (lead, rest) ->
+                        li {
+                            strong { +lead }
+                            +rest
                         }
                     }
                 }
             }
-            section("wrap features") {
+            section("what") {
                 id = "ce"
-                h2 { +t.whatTitle }
-                div("grid") {
-                    t.features.forEach { feature ->
-                        div("feature") {
-                            unsafe { +svgIcon(feature.icon, 22) }
-                            div {
-                                h3 { +feature.title }
-                                p { +feature.text }
-                            }
+                div("wrap") {
+                    div("main") {
+                        h2 { +t.whatTitle }
+                        t.mainFeatures.forEach { (title, text) ->
+                            h3 { +title }
+                            p { +text }
+                        }
+                    }
+                    dl {
+                        t.features.forEach { (title, text) ->
+                            dt { +title }
+                            dd { +text }
                         }
                     }
                 }
             }
-            section("wrap staff") {
-                id = "secretariat"
-                div("panel") {
-                    div {
-                        h2 { +t.staffTitle }
-                        p { +t.staffText }
-                    }
+            div("wrap notes") {
+                section("staff") {
+                    id = "secretariat"
+                    h2 { +t.staffTitle }
+                    p { +t.staffText }
                     a(href = "/admin", classes = "plain") { +t.staffButton }
                 }
-            }
-            section("wrap privacy") {
-                id = "confidentialitate"
-                h2 { +t.privacyTitle }
-                p { +t.privacyText }
+                section("privacy") {
+                    id = "confidentialitate"
+                    h2 { +t.privacyTitle }
+                    p { +t.privacyText }
+                }
             }
         }
         footer("foot") {
@@ -251,16 +247,37 @@ private fun HTML.landing(t: Texts, ticket: WeekTicket?, semesterName: String?, d
     }
 }
 
-/** The FAIMA seal: black, and white in the dark theme; [dark] is for places that are always dark. */
+/** The app screens the hero shows, in the order the larger phone turns through them. */
+private val SCREENS = listOf("day", "week", "news")
+
+/**
+ * A phone with real screenshots of the Android app (site/app-<screen>-<lang>-<theme>.webp), all
+ * stacked; the styles fade from one to the next. Only the [described] phone carries alt texts,
+ * the other shows the same screens again.
+ */
+private fun FlowContent.phone(size: String, t: Texts, screens: List<String>, described: Boolean) {
+    div("phone $size") {
+        if (!described) attributes["aria-hidden"] = "true"
+        div("screen") {
+            screens.forEach { screen ->
+                picture {
+                    img(
+                        src = "/static/app-$screen-${t.lang}-light.webp",
+                        alt = if (described) t.shots.getValue(screen) else "",
+                    ) {
+                        attributes["width"] = "720"
+                        attributes["height"] = "1616"
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The FAIMA seal: black, or white on the dark footer ([dark]). */
 private fun FlowContent.seal(dark: Boolean) {
     picture {
         attributes["class"] = "seal"
-        if (!dark) {
-            source {
-                attributes["srcset"] = "/static/faima-seal-white.png"
-                attributes["media"] = "(prefers-color-scheme: dark)"
-            }
-        }
         img(src = if (dark) "/static/faima-seal-white.png" else "/static/faima-seal.png", alt = "")
     }
 }
@@ -281,8 +298,6 @@ private fun FlowContent.store(url: String?, label: String, platform: String, soo
     }
 }
 
-private class Feature(val icon: String, val title: String, val text: String)
-
 private class Texts(
     val lang: String,
     val other: String,
@@ -296,12 +311,16 @@ private class Texts(
     val ios: String,
     val soon: String,
     val facts: List<String>,
-    val shot: String,
+    /** Alt texts of the screenshots, by screen. */
+    val shots: Map<String, String>,
     val howTitle: String,
+    /** Each step as its opening words, set in bold, and the rest of the sentence. */
     val steps: List<Pair<String, String>>,
     val whatNav: String,
     val whatTitle: String,
-    val features: List<Feature>,
+    /** The two things the app is for, set larger than [features]. */
+    val mainFeatures: List<Pair<String, String>>,
+    val features: List<Pair<String, String>>,
     val staffTitle: String,
     val staffText: String,
     val staffButton: String,
@@ -328,10 +347,6 @@ private class Texts(
     private fun date(d: LocalDate) = "${d.day} ${months[d.month.ordinal]}"
 }
 
-private const val ICON_PLACE = "M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
-private const val ICON_CATCH_UP = "M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"
-private const val ICON_GLOBE = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"
-
 private val RO = Texts(
     lang = "ro",
     other = "en",
@@ -339,7 +354,7 @@ private val RO = Texts(
     self = "/?lang=ro",
     onThisPage = "Pe această pagină",
     download = "Descarcă",
-    headline = "Orarul tău de la FAIMA, la zi, pe telefon",
+    headline = "Orarul tău de la FAIMA, la zi, pe telefon",
     lead = "Grupa ta, sălile, profesorii și anunțurile facultății, într-o aplicație pentru Android și iOS. " +
         "Alegi grupa o singură dată și vezi ce ai azi, în ce sală și cu cine.",
     android = "Descarcă pentru Android",
@@ -350,72 +365,52 @@ private val RO = Texts(
         "Merge fără internet după prima sincronizare",
         "În română și engleză",
     ),
-    shot = "Captură din aplicație: orarul unei zile în tema luminoasă sau, în tema întunecată, " +
-        "pagina unei materii cu laboratoarele tuturor grupelor",
+    shots = mapOf(
+        "day" to "Captură din aplicație: orarul unei zile de marți, cu cinci ore și ora curentă marcată",
+        "week" to "Captură din aplicație: săptămâna unei grupe, de luni până vineri",
+        "news" to "Captură din aplicație: lista anunțurilor facultății",
+    ),
     howTitle = "Cum funcționează",
     steps = listOf(
         "Îți faci cont" to
-            "Din aplicație, cu numele, adresa de email și telefonul. Nimeni nu verifică ce introduci: " +
+            " din aplicație, cu numele, adresa de email și telefonul. Nimeni nu verifică ce introduci: " +
             "aplicația e un instrument, nu o evidență oficială.",
         "Alegi grupa" to
-            "Specializarea, anul, grupa și semigrupa. Dacă ești la Erasmus, îți alegi materiile și orele " +
+            ": specializarea, anul, grupa și semigrupa. Dacă ești la Erasmus, îți alegi materiile și orele " +
             "din contractul de studii.",
         "Vezi orarul" to
-            "Pe zi sau pe săptămână, cu ora curentă marcată și cu săptămânile pare și impare deja socotite.",
+            " pe zi sau pe săptămână, cu ora curentă marcată și cu săptămânile pare și impare deja socotite.",
         "Afli ce e nou" to
-            "Anunțurile și evenimentele facultății ajung la toți studenții. Schimbările de orar ajung în " +
+            ": anunțurile și evenimentele facultății ajung la toți studenții, iar schimbările de orar ajung în " +
             "aplicație la următoarea sincronizare.",
     ),
     whatNav = "Ce face",
     whatTitle = "Ce face aplicația",
-    features = listOf(
-        Feature(
-            Section.SEMESTERS.icon,
-            "Orarul grupei tale",
+    mainFeatures = listOf(
+        "Orarul grupei tale" to
             "Alegi o dată grupa și semigrupa. Vezi ziua, săptămâna sau un tabel ca cel de la avizier, " +
-                "cu sala și profesorul fiecărei ore.",
-        ),
-        Feature(
-            Section.SCHEDULE.icon,
-            "Săptămâni pare și impare",
+            "cu sala și profesorul fiecărei ore.",
+        "Săptămâni pare și impare" to
             "Aplicația știe în ce săptămână a semestrului ești și arată doar orele care se țin atunci. " +
-                "Vacanțele sunt marcate.",
-        ),
-        Feature(ICON_PLACE, "Săli și clădiri", "Fiecare oră își arată sala și clădirea, cu legătură spre hartă."),
-        Feature(
-            Section.PROFESSORS.icon,
-            "Profesori",
+            "Vacanțele sunt marcate.",
+    ),
+    features = listOf(
+        "Săli și clădiri" to "Fiecare oră își arată sala și clădirea, cu legătură spre hartă.",
+        "Profesori" to
             "Unde predă un profesor chiar acum, ce ore are săptămâna aceasta, când ține consultații " +
-                "și adresa lui de email.",
-        ),
-        Feature(
-            ICON_CATCH_UP,
-            "Recuperări",
+            "și adresa lui de email.",
+        "Recuperări" to
             "Găsești laboratorul altei grupe care nu se suprapune cu orarul tău și îl adaugi o singură dată " +
-                "sau pentru tot semestrul.",
-        ),
-        Feature(
-            ICON_GLOBE,
-            "Studenți Erasmus",
+            "sau pentru tot semestrul.",
+        "Studenți Erasmus" to
             "Îți alegi materiile și orele din contractul de studii. O oră care se suprapune cu alta " +
-                "este refuzată pe loc, cu numele celei cu care se suprapune.",
-        ),
-        Feature(
-            Section.ANNOUNCEMENTS.icon,
-            "Anunțuri",
+            "este refuzată pe loc, cu numele celei cu care se suprapune.",
+        "Anunțuri" to
             "Anunțurile secretariatului ajung la toți studenții, cu notificare pe telefon, și rămân în " +
-                "aplicație și fără internet.",
-        ),
-        Feature(
-            Section.EVENTS.icon,
-            "Evenimente",
-            "Ce organizează facultatea, cu data, ora, locul și descrierea.",
-        ),
-        Feature(
-            Section.REPORTS.icon,
-            "Probleme de orar",
+            "aplicație și fără internet.",
+        "Evenimente" to "Ce organizează facultatea, cu data, ora, locul și descrierea.",
+        "Probleme de orar" to
             "Dacă o oră pare greșită, o semnalezi din fișa ei și ajunge la cei care se ocupă de orar.",
-        ),
     ),
     staffTitle = "Pentru secretariat",
     staffText = "Orarul, calendarul semestrului, anunțurile și evenimentele se administrează dintr-un panou " +
@@ -451,7 +446,7 @@ private val EN = Texts(
     self = "/?lang=en",
     onThisPage = "On this page",
     download = "Download",
-    headline = "Your FAIMA timetable, up to date, on your phone",
+    headline = "Your FAIMA timetable, up to date, on your phone",
     lead = "Your group, rooms, professors and the faculty's announcements, in one app for Android and iOS. " +
         "Pick your group once and see what you have today, in which room and with whom.",
     android = "Get it for Android",
@@ -462,72 +457,52 @@ private val EN = Texts(
         "Works offline after the first sync",
         "In Romanian and English",
     ),
-    shot = "A screen of the app: a day's timetable in the light theme or, in the dark theme, " +
-        "a subject with every group's labs",
+    shots = mapOf(
+        "day" to "A screen of the app: a Tuesday's timetable with five classes and the current time marked",
+        "week" to "A screen of the app: a group's week, Monday to Friday",
+        "news" to "A screen of the app: the list of the faculty's announcements",
+    ),
     howTitle = "How it works",
     steps = listOf(
         "Create an account" to
-            "In the app, with your name, email address and phone number. Nobody checks what you enter: " +
+            " in the app, with your name, email address and phone number. Nobody checks what you enter: " +
             "the app is a tool, not an official record.",
         "Pick your group" to
-            "Your programme, year, group and half-group. As an Erasmus student you pick your subjects and " +
+            ": your programme, year, group and half-group. As an Erasmus student you pick your subjects and " +
             "slots from your learning agreement.",
         "See your timetable" to
-            "By day or by week, with the current time marked and odd and even weeks already worked out.",
+            " by day or by week, with the current time marked and odd and even weeks already worked out.",
         "Stay up to date" to
-            "The faculty's announcements and events reach every student. Timetable changes reach the app " +
-            "at its next sync.",
+            ": the faculty's announcements and events reach every student, and timetable changes reach the " +
+            "app at its next sync.",
     ),
     whatNav = "What it does",
     whatTitle = "What the app does",
-    features = listOf(
-        Feature(
-            Section.SEMESTERS.icon,
-            "Your group's timetable",
+    mainFeatures = listOf(
+        "Your group's timetable" to
             "Pick your group and half-group once. See the day, the week, or a table like the one " +
-                "on the notice board, with the room and professor of every class.",
-        ),
-        Feature(
-            Section.SCHEDULE.icon,
-            "Odd and even weeks",
+            "on the notice board, with the room and professor of every class.",
+        "Odd and even weeks" to
             "The app knows which week of the semester it is and only shows the classes held that week. " +
-                "Breaks are marked.",
-        ),
-        Feature(ICON_PLACE, "Rooms and buildings", "Every class shows its room and building, with a link to the map."),
-        Feature(
-            Section.PROFESSORS.icon,
-            "Professors",
+            "Breaks are marked.",
+    ),
+    features = listOf(
+        "Rooms and buildings" to "Every class shows its room and building, with a link to the map.",
+        "Professors" to
             "Where a professor is teaching right now, their classes this week, their office hours and " +
-                "their email address.",
-        ),
-        Feature(
-            ICON_CATCH_UP,
-            "Catching up",
+            "their email address.",
+        "Catching up" to
             "Find another group's lab that does not clash with your timetable and add it once, or for the " +
-                "whole semester.",
-        ),
-        Feature(
-            ICON_GLOBE,
-            "Erasmus students",
+            "whole semester.",
+        "Erasmus students" to
             "Pick the subjects and slots from your learning agreement. A slot that overlaps another " +
-                "is refused on the spot, naming the one it clashes with.",
-        ),
-        Feature(
-            Section.ANNOUNCEMENTS.icon,
-            "Announcements",
+            "is refused on the spot, naming the one it clashes with.",
+        "Announcements" to
             "The secretariat's announcements reach every student with a notification on the phone, and " +
-                "stay in the app, offline too.",
-        ),
-        Feature(
-            Section.EVENTS.icon,
-            "Events",
-            "What the faculty organises, with the date, time, place and description.",
-        ),
-        Feature(
-            Section.REPORTS.icon,
-            "Timetable problems",
+            "stay in the app, offline too.",
+        "Events" to "What the faculty organises, with the date, time, place and description.",
+        "Timetable problems" to
             "If a class looks wrong, report it from its sheet and it reaches the people who manage the timetable.",
-        ),
     ),
     staffTitle = "For the secretariat",
     staffText = "The timetable, the semester calendar, the announcements and the events are managed in a " +
@@ -557,20 +532,16 @@ private val EN = Texts(
 )
 
 private val SITE_STYLES = """
+/* Always light. FAIMA's own colours from faima.upb.ro: ink #292929, red #ED5B52, lilac #CED4F8, yellow #F5C753. */
 :root { --onp: #FFFFFF; --foot: #292929; --foot-line: #3A3A3A; --foot-text: #D6D6D2; --foot-muted: #A3A39F;
-  --lift: 0 12px 32px rgba(0, 0, 0, 0.10); color-scheme: light; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0A0A0A; --surface: #141414; --alt: #1E1E1E; --border: #2A2A2A; --strong: #3A3A3A; --text: #EDEDED;
-    --muted: #9A9A9A; --primary: #2EBFF6; --primary-soft: #10202B; --now: #F0564C; --onp: #0A0A0A; --foot: #141414;
-    --foot-line: #2A2A2A; --lift: 0 12px 32px rgba(0, 0, 0, 0.5); color-scheme: dark; }
-}
+  --screen: #FAFAF9; --faima-red: #ED5B52; --faima-lilac: #CED4F8; --faima-yellow: #F5C753; color-scheme: light; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body { line-height: 21px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wrap { max-width: 1168px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
 section[id] { scroll-margin-top: 16px; }
-h2 { font-size: 22px; line-height: 28px; margin: 0; }
+h2 { font-size: 34px; line-height: 38px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
 .seal { display: block; flex: none; }
 .seal img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
@@ -584,7 +555,7 @@ h2 { font-size: 22px; line-height: 28px; margin: 0; }
 .sections { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 14px; line-height: 20px; font-weight: 500; }
 .lk { color: var(--text); text-decoration: none; padding: 6px 0; border-radius: 4px; transition: color 150ms; }
 .lk:hover { color: var(--primary); }
-.lang { color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-decoration: none;
+.lang { color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 600; text-decoration: none;
   border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; transition: color 150ms, border-color 150ms; }
 .lang:hover { color: var(--text); border-color: var(--muted); }
 .cta, .store { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--primary); border-radius: 6px;
@@ -594,61 +565,82 @@ h2 { font-size: 22px; line-height: 28px; margin: 0; }
 .cta:hover, a.store:hover { opacity: 0.9; transform: translateY(-1px); }
 .cta:active, a.store:active { transform: none; }
 
-.hero { display: flex; flex-wrap: wrap; align-items: center; gap: 40px 64px; padding-top: 56px; padding-bottom: 64px; }
-.hero .copy { flex: 1 1 440px; min-width: 0; max-width: 600px; }
-.now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 18px; font-size: 13px; line-height: 18px; }
-.ticket { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
-  background: var(--surface); }
-.ticket .num { background: var(--text); color: var(--bg); font-weight: 700; padding: 3px 9px; }
-.ticket .text { padding: 3px 10px; font-weight: 500; }
+.hero { display: grid; grid-template-columns: minmax(24px, 1fr) minmax(0, 584px) minmax(0, 536px) minmax(24px, 1fr); }
+.hero .copy { grid-column: 2; align-self: center; min-width: 0; padding: 72px 64px 80px 0; }
+.now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 28px; font-size: 13px; line-height: 18px; }
+/* The teaching week as a ribbon in FAIMA's yellow, its tail cut in a V. */
+.ticket { display: inline-flex; align-items: stretch; background: var(--faima-yellow); color: var(--text);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%); }
+.ticket .num { background: var(--text); color: #FFFFFF; font-weight: 700; padding: 4px 9px; }
+.ticket .text { padding: 4px 22px 4px 10px; font-weight: 600; }
 .now .semester { color: var(--muted); }
-.hero h1 { font-size: 40px; line-height: 46px; letter-spacing: -0.01em; margin: 0; max-width: 15em; }
-.lead { font-size: 17px; line-height: 26px; color: var(--muted); margin: 16px 0 0; max-width: 520px; }
-.stores { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.hero h1 { font-size: 56px; line-height: 58px; font-weight: 700; letter-spacing: -0.03em; margin: 0; text-wrap: balance; }
+.lead { font-size: 18px; line-height: 28px; color: var(--muted); margin: 24px 0 0; max-width: 30em; }
+.stores { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .store { padding: 12px 20px; font-size: 15px; line-height: 21px; }
 .store.ios { background: var(--text); border-color: var(--text); color: var(--bg); }
-.store.off { background: var(--alt); border: 1px dashed var(--strong); color: var(--muted); cursor: default; gap: 0; }
+.store.off { background: none; border: 1px dashed var(--strong); color: var(--muted); cursor: default; gap: 0; }
 .store .soon { font-weight: 500; }
 .store .soon::before { content: "·"; margin: 0 6px; }
-.facts { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 20px 0 0; padding: 0; font-size: 14px;
-  line-height: 20px; color: var(--muted); }
-.facts li { display: flex; align-items: center; gap: 8px; }
-.facts li::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--primary); }
-.shot { flex: 0 1 300px; width: 300px; max-width: 100%; margin: 0 auto; }
-.shot picture { display: block; }
-.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 28px;
-  background: var(--surface); box-shadow: var(--lift); }
+.facts { list-style: none; margin: 28px 0 0; padding: 0; font-size: 14px; line-height: 22px; color: var(--muted); }
+.facts li { display: block; }
 
-.band { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.band .wrap { padding-top: 44px; padding-bottom: 48px; }
-.steps { list-style: none; margin: 24px 0 0; padding: 0; display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 24px 32px; }
-.steps li { border-top: 2px solid var(--text); padding-top: 14px; }
-.steps .step { display: block; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted); }
-.steps h3 { font-size: 17px; line-height: 22px; margin: 4px 0 6px; }
-.steps p { margin: 0; color: var(--muted); }
+/* The ink block the phones stand on, cut at 45 degrees like the Multimedia Entertainment Hub mark. */
+.stage { position: relative; overflow: hidden; grid-column: 3 / -1; background: var(--foot); padding: 56px 40px 64px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 72px 100%, 0 calc(100% - 72px)); }
+/* The laurel wreath of the FAIMA seal, in lilac, framing the phones as it frames the name on the seal. */
+.wreath { position: absolute; left: 50%; top: 50%; width: min(780px, 150%); aspect-ratio: 1; transform: translate(-50%, -50%);
+  background: var(--faima-lilac); opacity: 0.3; -webkit-mask: url("/static/laurel.svg") center / contain no-repeat;
+  mask: url("/static/laurel.svg") center / contain no-repeat; }
+.pair { z-index: 1; position: relative; width: min(100%, 472px); margin: 0 auto; container-type: inline-size; }
+.phone { background: #050505; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.phone.big { width: 62%; margin-left: 38%; padding: 6px; border-radius: 34px; padding: 1.4cqw; border-radius: 7.6cqw; }
+.phone.small { position: absolute; left: 0; top: 15%; width: 45%; padding: 5px; border-radius: 26px; padding: 1.1cqw;
+  border-radius: 5.8cqw; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 20px 44px rgba(0, 0, 0, 0.5); }
+.screen { position: relative; overflow: hidden; aspect-ratio: 720 / 1616; background: var(--screen); }
+.big .screen { border-radius: 29px; border-radius: 6.2cqw; }
+.small .screen { border-radius: 21px; border-radius: 4.7cqw; }
+.screen picture { position: absolute; inset: 0; opacity: 0; }
+.screen picture:first-child { opacity: 1; }
+.screen img { display: block; width: 100%; height: 100%; }
+/* Each screen stays 8 s; the next one fades in over it during the last second, so nothing shows through. */
+@keyframes turn { 0%, 33.33% { opacity: 1; } 37.5%, 95.83% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .screen picture { animation: turn 24s linear infinite; animation-delay: -1s; }
+  .screen picture:nth-child(2) { animation-delay: -17s; }
+  .screen picture:nth-child(3) { animation-delay: -9s; }
+}
 
-.features { padding-top: 48px; padding-bottom: 48px; }
-.features h2 { margin-bottom: 8px; }
-.features .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 48px; }
-.feature { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--border); }
-.feature svg { flex: none; margin-top: 1px; }
-.feature h3 { font-size: 15px; line-height: 21px; margin: 0; }
-.feature p { margin: 2px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+/* A band in FAIMA's lilac; the heading carries a laurel sprig in FAIMA's red. */
+.how { display: grid; grid-template-columns: 4fr 8fr; gap: 24px 48px; padding-top: 104px; padding-bottom: 104px;
+  max-width: none; background: var(--faima-lilac);
+  padding-left: max(24px, calc((100% - 1120px) / 2)); padding-right: max(24px, calc((100% - 1120px) / 2)); }
+.how h2 { display: flex; align-items: flex-start; gap: 14px; }
+.sprig { flex: none; width: 26px; height: 52px; margin-top: -6px; background: var(--faima-red);
+  -webkit-mask: url("/static/laurel-sprig.svg") center / contain no-repeat;
+  mask: url("/static/laurel-sprig.svg") center / contain no-repeat; }
+.how ol { list-style: none; margin: 0; padding: 0; max-width: 34em; font-size: 21px; line-height: 32px; color: #45475A; }
+.how li + li { margin-top: 20px; }
+.how strong { color: var(--text); font-weight: 600; }
 
-.staff { padding-bottom: 48px; }
-.panel { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; background: var(--surface);
-  border: 1px solid var(--border); border-radius: 8px; padding: 24px 28px; }
-.panel > div { flex: 1 1 420px; min-width: 0; }
-.panel h2 { font-size: 17px; line-height: 22px; }
-.panel p { margin: 6px 0 0; color: var(--muted); max-width: 640px; }
-.plain { display: inline-flex; border: 1px solid var(--strong); border-radius: 6px; background: var(--bg); color: var(--text);
+.what { background: var(--surface); border-bottom: 1px solid var(--border); }
+.what .wrap { display: grid; grid-template-columns: 5fr 7fr; gap: 40px 72px; padding-top: 80px; padding-bottom: 88px; }
+.what .main h3 { font-size: 22px; line-height: 28px; margin: 40px 0 0; }
+.what .main p { font-size: 16px; line-height: 25px; color: var(--muted); margin: 8px 0 0; max-width: 26em; }
+.what dl { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-content: start; margin: 6px 0 0;
+  border-top: 2px solid var(--faima-red); }
+.what dt, .what dd { margin: 0; padding: 15px 0; border-bottom: 1px solid var(--border); }
+.what dt { font-weight: 600; padding-right: 24px; }
+.what dd { color: var(--muted); }
+
+.notes { display: grid; grid-template-columns: 5fr 7fr; gap: 48px 72px; padding-top: 80px; padding-bottom: 96px; }
+.notes h2 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.staff p { font-size: 17px; line-height: 27px; margin: 12px 0 0; }
+.plain { display: inline-flex; margin-top: 24px; border: 1px solid var(--text); border-radius: 6px; color: var(--text);
   padding: 10px 18px; font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none;
-  transition: border-color 150ms, color 150ms; }
-.plain:hover { border-color: var(--primary); color: var(--primary); }
-.privacy { padding-bottom: 56px; }
-.privacy h2 { font-size: 17px; line-height: 22px; }
-.privacy p { margin: 6px 0 0; color: var(--muted); max-width: 720px; font-size: 14px; line-height: 20px; }
+  transition: background-color 150ms, color 150ms; }
+.plain:hover { background: var(--text); color: var(--bg); }
+.privacy p { margin: 12px 0 0; color: var(--muted); max-width: 40em; font-size: 14px; line-height: 22px; }
 
 .foot { background: var(--foot); border-top: 1px solid var(--foot-line); color: var(--foot-text); }
 .foot :focus-visible { outline-color: #2EBFF6; }
@@ -673,16 +665,35 @@ h2 { font-size: 22px; line-height: 28px; margin: 0; }
   *, *::before, *::after { transition: none !important; }
   .cta:hover, a.store:hover { transform: none; }
 }
-@media (max-width: 720px) {
+@media (max-width: 1100px) {
+  .hero h1 { font-size: 44px; line-height: 47px; }
+  .hero .copy { padding-right: 40px; }
+  .stage { padding-left: 24px; padding-right: 24px; }
+}
+@media (max-width: 860px) {
   .top .wrap { gap: 8px 12px; padding-top: 10px; padding-bottom: 6px; }
   .sections { order: 10; flex-basis: 100%; gap: 0 16px; }
-  .hero { padding-top: 32px; padding-bottom: 48px; }
-  .hero h1 { font-size: 32px; line-height: 38px; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero .copy { grid-column: 1; padding: 40px 24px 48px; }
+  .stage { grid-column: 1; padding: 40px 24px 48px; clip-path: polygon(0 0, 100% 0, 100% 100%, 40px 100%, 0 calc(100% - 40px)); }
+  .pair { margin: 0 auto; width: min(100%, 400px); }
+  h2 { font-size: 28px; line-height: 32px; }
+  .how, .what .wrap, .notes { grid-template-columns: minmax(0, 1fr); }
+  .how { padding-top: 64px; padding-bottom: 64px; }
+  .how ol { font-size: 18px; line-height: 28px; }
+  .what .wrap { padding-top: 56px; padding-bottom: 56px; gap: 32px; }
+  .what .main h3 { margin-top: 28px; }
+  .notes { padding-top: 56px; padding-bottom: 64px; }
 }
 @media (max-width: 520px) {
   .wrap { padding-left: 16px; padding-right: 16px; }
+  .hero .copy { padding: 32px 16px 40px; }
+  .hero h1 { font-size: 36px; line-height: 39px; }
+  .lead { font-size: 17px; line-height: 26px; }
   .stores > * { flex: 1 1 100%; justify-content: center; }
-  .panel { padding: 20px; }
-  .panel > div { flex-basis: 100%; }
+  .stage { padding: 32px 16px 40px; }
+  .what dl { grid-template-columns: minmax(0, 1fr); }
+  .what dt { padding-bottom: 0; border-bottom: 0; }
+  .what dd { padding-top: 2px; }
 }
 """

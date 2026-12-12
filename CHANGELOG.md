@@ -214,11 +214,17 @@ Each section is also the text of the matching GitHub release.
   setting: with animations turned off nothing moves.
 - The public page at the server's address is laid out again: a top bar
   with links to its sections, the teaching week as the app shows it ("7 ·
-  Săptămâna impară · 9 - 13 noiembrie"), one screenshot that follows the
-  browser's light or dark theme, how to start in four steps, what the app
-  does, a panel for the secretariat with the way to the dashboard, the
-  privacy note and a footer with the faculty, the university and support.
-  The whole page now has a dark theme and fits a 390 px phone screen.
+  Săptămâna impară · 9 - 13 noiembrie"), two phones with screenshots of the
+  day, the week and the announcements, in the page's language, which
+  change every 8 seconds (they stay still when the browser asks for reduced
+  motion), how to start in four sentences, what the app does as a list, the
+  way to the dashboard for the secretariat, the privacy note and a footer
+  with the faculty, the university and support. The page is always light,
+  uses FAIMA's colours and a laurel wreath after its seal, and fits a 390 px
+  phone screen.
+- The browser tab of the public page and of the dashboard shows the FAIMA
+  seal in white on dark, as on the app's icon, instead of the small black
+  seal.
 - The dashboard's announcements and events are paged tables (10, 25 or 50
   rows), the events split into "Următoare" and "Trecute", with "Anunț nou"
   and "Eveniment nou" buttons instead of a form above the list.
@@ -243,8 +249,11 @@ Each section is also the text of the matching GitHub release.
 - The dashboard's start page shows the classes running right now (or the
   next ones today) with their rooms and teachers, the open timetable
   problems, a to-do list from the data, the next events and, for
-  administrators, the latest changes and a security summary. The tiles of
-  bare numbers are gone.
+  administrators, the latest changes and a security summary, as lists
+  under the teaching week and a ruler of the semester's weeks. The tiles
+  of bare numbers are gone.
+- Table headers and the sidebar's group names in the dashboard are in
+  sentence case, and an empty table says so in one row.
 - Problems reported by students open in a panel next to the list: the
   class as the student saw it, what changed in it since, what they wrote,
   other open reports about the same class, and the actions. The list can
@@ -268,6 +277,12 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- The dashboard's "De făcut" list had its first item pressed against the
+  heading's rule and a double line between items, because a style meant
+  for the import page also applied to it.
+- Counts in the dashboard read "1 conturi", "1 clase" or "21 grupe" on the
+  students page, the overview, the rooms page, the semester page and the
+  log. They now read "1 cont", "1 clasă" and "21 de grupe".
 - After an import removed a class a student had picked, dropped or added
   as an extra slot, or removed their group, every later save of their
   profile was refused, even a new phone number. The server now drops the
