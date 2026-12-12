@@ -232,12 +232,12 @@ The dashboard lives under `/admin` and is not part of the API.
 
 For programs that send the timetable without the browser. Every call needs
 `Authorization: Bearer <token>` with a token from the dashboard's Tokenuri
-API page (`docs/admin.md`); a missing, unknown, revoked or expired token
+API page (`docs/guides/administrare.md`); a missing, unknown, revoked or expired token
 gets `401` with `unauthorized`.
 
 | Method and path | What it does |
 | --- | --- |
-| `POST /api/admin/v1/semesters/<id>/timetable` | Body: the timetable as CSV (`text/csv`) or an Excel workbook (`.xlsx`, first sheet), at most 5 MB, the format in `docs/admin.md`. Needs `timetable:write`. With `?dry_run=true` returns the difference and saves nothing; without it replaces the semester's timetable. |
+| `POST /api/admin/v1/semesters/<id>/timetable` | Body: the timetable as CSV (`text/csv`) or an Excel workbook (`.xlsx`, first sheet), at most 5 MB, the format in `docs/guides/administrare.md`. Needs `timetable:write`. With `?dry_run=true` returns the difference and saves nothing; without it replaces the semester's timetable. |
 
 Columns are matched by name as in the dashboard's import (case and
 diacritics do not matter, Romanian names work). The answer is JSON:

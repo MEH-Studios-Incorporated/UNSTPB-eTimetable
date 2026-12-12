@@ -28,7 +28,7 @@ import java.text.Normalizer
 
 /**
  * The timetable as one spreadsheet, one row per activity or office hour.
- * The format is described for admins in docs/admin.md.
+ * The format is described for admins in docs/guides/administrare.md.
  */
 object TimetableSheet {
     val COLUMNS = listOf(

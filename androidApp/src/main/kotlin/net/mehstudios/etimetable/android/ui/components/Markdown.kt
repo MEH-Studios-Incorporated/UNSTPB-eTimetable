@@ -25,7 +25,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
-// The Markdown the dashboard documents (docs/admin.md): paragraphs, "-" lists,
+// The Markdown the dashboard documents (docs/guides/administrare.md): paragraphs, "-" lists,
 // **bold**, *italic* and [links](https://...). Anything else shows as written.
 private val INLINE = Regex("""\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)]\((https?://[^)\s]+)\)""")
 private val LIST_ITEM = Regex("""^\s*[-*]\s+""")

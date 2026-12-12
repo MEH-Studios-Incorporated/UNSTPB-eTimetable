@@ -1,4 +1,10 @@
-# Deploying the server
+# Installing and running the server
+
+The guide for the university's IT: installing the server, its settings,
+updates, backups, and what to do when something goes wrong. The faculty's
+staff have their own guide for the dashboard
+([guides/administrare.md](guides/administrare.md)), and
+[README.md](README.md) lists every guide.
 
 The server and its dashboard need one machine with PostgreSQL. We do not yet
 know how the university runs its servers (Linux or Windows, with Docker or
@@ -133,7 +139,7 @@ The address itself (`/`) is a public page for students: what the app does,
 the download links from `ETT_ANDROID_URL` and `ETT_IOS_URL`, the current
 teaching week and a link to the dashboard.
 Without a current semester, `GET /api/v1/dataset` answers 404 `no_semester`
-until an admin publishes one; `docs/admin.md` explains how.
+until an admin publishes one; `docs/guides/administrare.md` explains how.
 
 ## Settings
 
@@ -303,13 +309,160 @@ download links. The timetable already on the phone stays.
 
 ## Backups
 
-The updater backs up the database before every update. For regular backups:
-all data is in PostgreSQL, event pictures included (a few hundred kilobytes
-each). With Docker it lives in the `db-data` volume, and a nightly
-`docker compose exec db pg_dump -U etimetable etimetable > backup.sql` is
-enough. Without Docker, back up the database the same way with the
-university's own `pg_dump`. A semester can also be published again from its
-CSV.
+All data is in PostgreSQL, event pictures included (a few hundred kilobytes
+each). The updater backs up the database before every update, to `backups/`
+in the install folder; the newest five stay. Those are not enough on their
+own: they are on the same machine and happen only when a release comes out.
+Back up every night as well, and keep the copies on another machine:
+
+```sh
+# without Docker, as root (the installer's local database)
+sudo -u postgres pg_dump etimetable | gzip > etimetable-$(date +%F).sql.gz
+# with Docker
+cd /opt/etimetable && docker compose exec -T db \
+  sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > etimetable-$(date +%F).sql.gz
+```
+
+On Windows, `pg_dump.exe -Fc -U postgres -f etimetable.dump etimetable`
+from PostgreSQL's `bin` folder, as the updater does. A backup holds student
+accounts (names, emails, phone numbers): store it as carefully as the
+database itself.
+
+## Restoring a backup
+
+The database is replaced as a whole: stop the server, drop the database and
+create it empty, load the backup, start the server. The server's id is in the
+database, so the apps take the restored server for the same one. A backup
+from an older version is fine: the server brings its tables up to date
+when it starts, and writes the change of version in the audit log.
+
+Linux, without Docker, with the installer's local database:
+
+```sh
+sudo systemctl stop etimetable
+sudo -u postgres dropdb etimetable
+sudo -u postgres createdb -O etimetable etimetable
+sudo gunzip -c /opt/etimetable-server/backups/etimetable-0.4.0-20261212-101500.sql.gz |
+  sudo -u postgres psql -q -v ON_ERROR_STOP=1 etimetable
+sudo systemctl start etimetable
+```
+
+With Docker:
+
+```sh
+cd /opt/etimetable
+docker compose stop server
+docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+sudo gunzip -c backups/etimetable-0.4.0-20261212-101500.sql.gz |
+  docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose start server
+```
+
+Windows, from an administrator PowerShell, with the installer's scheduled
+task and a local PostgreSQL (each PostgreSQL command asks for the password
+of `postgres`):
+
+```powershell
+Stop-ScheduledTask -TaskName eTimetable
+Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
+  Where-Object { $_.CommandLine -like '*C:\eTimetable\lib\*' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+$pg = 'C:\Program Files\PostgreSQL\17\bin'
+& "$pg\dropdb.exe" -U postgres etimetable
+& "$pg\createdb.exe" -U postgres -O etimetable etimetable
+& "$pg\pg_restore.exe" -U postgres -d etimetable --exit-on-error C:\eTimetable\backups\etimetable-0.4.0-20261212-101500.dump
+Start-ScheduledTask -TaskName eTimetable
+```
+
+The second command stops the Java process the task started, which
+`Stop-ScheduledTask` leaves running. With the Windows service instead,
+`Stop-Service etimetable` and `Start-Service etimetable`. CI runs all three
+of these on every pull request, with the backups the updater made.
+
+Then open `/api/v1/health`: `"status":"ok"` and the same `serverId` as
+before.
+
+## Day to day
+
+| | Linux, without Docker | Docker (in `/opt/etimetable`) | Windows |
+| --- | --- | --- | --- |
+| Is it running | `systemctl status etimetable` | `docker compose ps` | `Get-ScheduledTask eTimetable` |
+| Server log | `journalctl -u etimetable` | `docker compose logs server` | `C:\eTimetable\logs\server.log` |
+| Update log | `journalctl -u etimetable-update` | `journalctl -u etimetable-update` | `C:\eTimetable\logs\update.log` |
+| Restart | `systemctl restart etimetable` | `docker compose up -d` | run the installer again |
+| Version | `bin/update.sh --check` | `bin/update.sh --check` | `bin\update.ps1 -Check` |
+
+To change a setting, run the installer again with the new value (`--help`
+lists them); it keeps the rest and the old file. By hand: edit
+`conf/etimetable.env` or `.env`, then restart (with Docker, `up -d`, since a
+restart alone keeps the old values).
+
+For monitoring, `GET /api/v1/health` answers 200 with `"status":"ok"` while
+the server and its database work, and 503 with
+`"status":"database_unavailable"` when the database does not answer. It
+needs no account. The dashboard's audit log, category "Sistem și
+actualizări", lists every version the server started as.
+
+## Network
+
+In: one port, 8080 unless `--port` (with a proxy on the same machine, only
+the proxy's 443 needs to be open). Out:
+
+| To | For | Without it |
+| --- | --- | --- |
+| `oauth2.googleapis.com`, `fcm.googleapis.com` | Push notifications, when `ETT_FCM_SERVICE_ACCOUNT` is set | No notifications; everything else works |
+| `api.github.com`, `github.com`, `codeload.github.com` | Finding and downloading a new release | No automatic updates |
+| `services.gradle.org`, `plugins.gradle.org`, `repo.maven.apache.org`, `dl.google.com` | Building an update without Docker | The update fails and the old version keeps running |
+| `ghcr.io`, Docker Hub | Pulling the image, and the base images for building one | No install or update with Docker |
+
+The apps talk only to the server. The server sends nothing else anywhere:
+no analytics and no reports to MEH.
+
+## Lost access to the dashboard
+
+An administrator who forgot their password, or lost the phone with the
+two-step codes, gets a new temporary password (or two-step sign-in turned
+off) from another administrator, on the "Administratori" page. Keep at
+least two administrator accounts for that reason. `ETT_ADMIN_EMAIL` and
+`ETT_ADMIN_PASSWORD` create an account only while the database has none, so
+they do not help once the server is in use, and there is no command to
+reset a password from the machine yet (roadmap, A6).
+
+## Removing it
+
+Take a last backup first: what is removed cannot come back.
+
+- Linux, without Docker: `systemctl disable --now etimetable
+  etimetable-update.timer`, delete `/etc/systemd/system/etimetable*.service`
+  and `etimetable-update.timer`, `/opt/etimetable-server` and the user
+  `etimetable` (`userdel etimetable`), then the database:
+  `sudo -u postgres dropdb etimetable` and
+  `sudo -u postgres dropuser etimetable`.
+- Docker: `systemctl disable --now etimetable-update.timer` and the two
+  unit files as above, then `cd /opt/etimetable && docker compose down -v`
+  (`-v` deletes the database volume) and delete `/opt/etimetable`.
+- Windows: `Unregister-ScheduledTask eTimetable` and
+  `Unregister-ScheduledTask 'eTimetable update'` (or, for the service,
+  `C:\eTimetable\service\etimetable-service.exe uninstall`), stop the Java
+  process as in "Restoring a backup", delete `C:\eTimetable`, then drop the
+  database and the user `etimetable` in PostgreSQL.
+
+## When something goes wrong
+
+| What you see | Why, and what to do |
+| --- | --- |
+| The installer says the server did not answer within 3 minutes | The last lines of the server log say why. Most often the database refused the password, or another program holds the port: run the installer again with `--port`. |
+| Health answers 503, `database_unavailable` | PostgreSQL is down or refuses the server: `systemctl status postgresql`, or the `db` container with Docker. |
+| The apps say they cannot reach the server, a browser can | The apps need `https://` and a valid certificate; check the proxy's certificate and that `ETT_PUBLIC_URL` is the address the apps use. |
+| Signing in to the dashboard, or saving a form, ends on an empty 403 page | The proxy does not pass the original `Host` header ("HTTPS" above). |
+| Everyone is limited after a few sign-ins | Behind a proxy without `ETT_BEHIND_PROXY=true`, all requests seem to come from the proxy and share one limit. |
+| No push notifications | The log says at start whether push is on. Check the key and the clock (`timedatectl`). |
+| An update failed | The audit log says at which step; the update log has the details. The old version keeps running, and that version is not tried again until a newer one comes out or someone runs the updater with `--version`. |
+| The update log says `javac` is missing | Without Docker, updates build with a JDK 21; install `openjdk-21-jdk-headless` (Debian, Ubuntu) or `java-21-openjdk-devel` (Fedora, RHEL). |
+
+For anything else, write to support@mehstudios.net with the version, the
+last 100 lines of the server log and what was being done. Leave passwords
+and the settings file out of the message.
 
 ## Releases and the image
 

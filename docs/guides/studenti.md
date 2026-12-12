@@ -1,0 +1,149 @@
+# Ghid pentru studenți
+
+eTimetable îți arată orarul FAIMA pe telefon: orele tale, unde este fiecare
+profesor, anunțurile și evenimentele facultății. După prima sincronizare
+merge și fără internet. [English version](students.md).
+
+## De unde o iei
+
+Aplicația pentru Android se descarcă de pe pagina eTimetable a facultății;
+adresa o anunță facultatea. Pagina arată și săptămâna de predare. Aplicația
+pentru iPhone urmează.
+
+## Primul pas: contul
+
+1. Deschide aplicația. Sus, în colț, alegi limba: RO sau EN.
+2. "Creează un cont": prenume, nume, email, telefon și parola de două ori.
+   Dacă ai deja cont, "Conectează-te".
+3. "Ține-mă minte pe acest telefon" te lasă conectat. Fără bifă, ieși din
+   cont când închizi aplicația.
+
+Datele tale nu sunt verificate de nimeni, iar aplicația nu este un registru
+oficial: orarul din ea te ajută, dar ce anunță oficial facultatea are
+întâietate.
+
+## Al doilea pas: grupa sau materiile
+
+La "Cum studiezi la FAIMA?" alegi:
+
+- "Într-o grupă": specializarea, anul, grupa și, dacă grupa are
+  semigrupe, semigrupa pentru laboratoare ("Nu știu încă" le arată pe
+  amândouă). Orarul tău este al grupei.
+- "Erasmus": cauți materiile din learning agreement, din orice
+  specializare și an, și alegi pentru fiecare un curs și un laborator. Dacă
+  o oră se suprapune cu una aleasă deja, aplicația nu o adaugă și îți spune
+  cu ce se suprapune.
+
+Apoi aplicația îți cere voie să trimită notificări: așa afli de anunțurile
+și evenimentele noi. Poți schimba totul mai târziu din profil.
+
+## Orarul
+
+Tabul "Orar" arată ziua sau săptămâna ("Zi", "Săptămână"). Glisezi între
+zile sau săptămâni, iar "Azi" te aduce înapoi. Sus vezi mereu săptămâna de
+predare și dacă e pară sau impară; sâmbăta și duminica vezi săptămâna care
+urmează.
+
+- Deasupra zilei de azi: ora la care ești acum, cât mai durează și ce
+  urmează.
+- Apeși pe o oră și vezi tot: sala și clădirea, cine o ține, în ce
+  săptămâni și ce grupe vin.
+- Ce s-a schimbat în orarul tău (sala, ora, ziua, profesorul) apare cu
+  galben, cu ce era înainte, timp de o săptămână.
+- Tragi în jos ca să actualizezi. Aplicația se actualizează și singură, de
+  câteva ori pe zi.
+
+Din "Profil", "Setări", "Aspect" alegi cum arată orarul: "Cronologie" (pe
+ore), "Listă" (câte un card pe oră, cu pauzele) sau "Tabel" (ca foaia
+facultății). "Se deschide la" alege dacă pornește cu ziua sau cu
+săptămâna.
+
+## Materii și recuperări
+
+Tabul "Materii" are toate materiile, la început doar cele ale anului și
+specializării tale ("Toate specializările și anii" le arată pe toate).
+Pagina unei materii are toate orele ei, ale tuturor grupelor.
+
+Ca să recuperezi un laborator sau să mergi la ora altei grupe:
+
+1. Deschide materia și pornește "Doar ce se potrivește în orarul meu".
+2. Alege ora și apasă "Adaugă".
+3. Alege "O dată" pentru o singură zi, de exemplu o recuperare, sau "Tot
+   semestrul". Grupa ta rămâne aceeași.
+
+Când ai în orar două ore de același fel, o poți scoate pe cea a grupei
+("Scoate"). Una rămâne mereu ("Ultima rămasă"). Ce s-a scos se pune la loc
+cu "Adaugă înapoi".
+
+## Profesori
+
+Tabul "Profesori" caută după nume (și fără diacritice), email sau materie.
+Fiecare profesor are o linie cu ce face acum: la curs (sala, până când), la
+consultații sau liber. "La curs sau consultații acum" îi arată doar pe cei
+ocupați acum. Pagina unui profesor are orarul săptămânii, consultațiile,
+biroul și emailul.
+
+Totul vine din orarul publicat. Aplicația nu știe unde este de fapt un
+profesor.
+
+## Anunțuri și evenimente
+
+"Anunțuri" are anunțurile facultății, cele fixate primele. Un anunț nou
+vine și ca notificare, iar cât timp aplicația e deschisă apare ca o bară
+jos. Poți căuta, poți vedea "Doar necitite" și poți folosi "Marchează toate
+ca citite".
+
+"Evenimente" are evenimentele facultății, cu imagine, zi, oră și loc. Cele
+trecute din ultimele 60 de zile sunt jos, strânse. "Deschide linkul" duce
+la pagina evenimentului, dacă are una.
+
+## Widgetul
+
+Pe ecranul principal al telefonului poți pune widgetul "Orarul de azi"
+(ține apăsat pe ecran, apoi "Widgeturi", eTimetable). Arată ora de acum sau
+pe următoarea și, dacă îl faci mai mare, restul zilei și ziua următoare.
+Merge și fără internet.
+
+## Fără internet
+
+După prima sincronizare, totul merge fără conexiune: orarul, materiile,
+profesorii și anunțurile descărcate. O bară subțire îți spune de când sunt
+datele. Ce schimbi offline (de exemplu o oră adăugată) se trimite când
+revii online.
+
+Dacă apare o bară roșie că "versiunea aceasta a aplicației nu mai
+funcționează cu serverul", apasă "Actualizează" și instalează versiunea
+nouă. Până atunci, orarul de pe telefon rămâne.
+
+## O greșeală în orar
+
+Apeși pe ora greșită, apoi "Semnalează o problemă cu orarul". Scrie ce e
+greșit și ce ar trebui să fie (între 10 și 2000 de caractere) și "Trimite
+sesizarea". Sesizarea o vede secretariatul, cu numele și emailul tău, și
+poate corecta ora. Poți trimite cel mult cinci pe oră și una singură
+deschisă pentru aceeași oră. Fără internet nu se trimite: încearcă din nou
+când ai conexiune.
+
+## Parola și contul
+
+- Ai uitat parola: aplicația nu are încă un buton pentru asta. Mergi la
+  secretariat, de la adresa de email a contului; ți se dă o parolă nouă.
+- Vrei să ștergi contul: tot secretariatul îl șterge, cu tot ce ai ales și
+  cu sesizările tale.
+- "Deconectează-te" e jos în profil.
+
+## Ce date păstrează
+
+Serverul facultății păstrează emailul, o amprentă a parolei (nu parola
+însăși), numele, telefonul, grupa sau materiile alese, limba și, cât
+ești conectat, codul telefonului pentru notificări. Anunțurile și
+evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la
+Google, care duce titlul și primele rânduri. Nu păstrează locația,
+contactele sau ce faci în aplicație. Totul este și în "Profil", "Despre
+aplicație".
+
+## Ajutor
+
+Pentru orar, grupe și cont: secretariatul FAIMA. Pentru o problemă cu
+aplicația în sine: support@mehstudios.net, cu modelul telefonului,
+versiunea aplicației (din "Despre aplicație") și ce s-a întâmplat.

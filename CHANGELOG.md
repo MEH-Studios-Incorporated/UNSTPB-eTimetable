@@ -6,6 +6,12 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- Guides for everyone who uses eTimetable, listed in `docs/README.md`: for
+  students in Romanian and English, for the faculty's staff on the
+  dashboard (now also the Students page), and a short overview for the
+  faculty's management. The guide for the university's IT now also covers
+  restoring a backup, the network the server needs, lost access to the
+  dashboard, removing the server and what to do when something goes wrong.
 - The server updates itself when MEH publishes a release. Every hour it
   checks for a new version, backs up the database, builds the new version
   from source on its own machine and switches to it. If the new version

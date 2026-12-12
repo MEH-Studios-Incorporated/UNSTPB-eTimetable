@@ -14,7 +14,7 @@ doc it belongs to (`docs/deploy.md`, `docs/architecture.md` and so on).
 | A2 | Package the backend fully, with the connection points set up, so the university can put it behind a domain or an IP address and the apps know where to find it. | Done (#44): the server tells the apps its address (`ETT_PUBLIC_URL`) and its permanent id, and the apps follow it to a new address only over HTTPS and only to the same server; there is no link or setting that changes it. Behind a proxy `ETT_BEHIND_PROXY` and `ETT_HOST`, with example configurations for Caddy, nginx and IIS. Still open: the address itself, which the university chooses, and the iOS app, which does not call the server yet. See `docs/deploy.md`, "The server's address". |
 | A3 | An installer for the university's IT: technical, with many options, that does the configuration. | Done (#45): `bin/install.sh` (Linux, with or without Docker) and `bin\install.ps1` (Windows) in the zip. They ask or take options, create the database and the first administrator, install a service and check that the server answers. CI runs them on every pull request. See `docs/deploy.md`, "The installer". |
 | A4 | A way to update both the apps and the backend remotely when a fix is needed. MEH runs the upgrades; each install builds the new version from source on its own system. | Done (#46). MEH controls updates (decided by the maintainer on 2026-12-12): publishing a release is the start. Every install checks our GitHub releases each hour, checks the tag's signature, backs up the database, builds from source and switches, going back to the old version if the new one does not answer. Each update, or failed update, is in the audit log. The server tells older apps to update (`minAppVersion`). It does not need A7: nothing reaches into the university's network. See `docs/deploy.md`, "Updates". |
-| A5 | Full documentation, technical and non-technical, kept separate. | Partly there: `docs/deploy.md` (technical, English) and `docs/admin.md` (dashboard guide, Romanian). Nothing yet for students or for the university's IT as one guide. |
+| A5 | Full documentation, technical and non-technical, kept separate. | Done (#47): the guides for people without technical knowledge are in `docs/guides/` (students in Romanian and English, the dashboard for staff, an overview for the faculty's management, all but the English student guide in Romanian); the technical ones stay in `docs/`, with `deploy.md` as the one guide for IT (now also restoring a backup, the network, lost access, removing it, troubleshooting). `docs/README.md` lists them all, and `AGENTS.md` says which guide a change updates. CI runs the restore steps the IT guide gives. |
 | A6 | Account types: is there a role for system administrators or IT, besides faculty staff, with a page for the server's settings? | Answered below; the missing role and page become work. |
 | A7 | Support access for MEH, so we can help when something breaks on the university's server. | Not started. It has to be visible and under the university's control: an account their administrators create and can switch off, recorded in the log, never a hidden way in. |
 
@@ -24,13 +24,15 @@ Account types today (A6): students (the apps); dashboard administrators
 the university's IT. Server settings exist only as environment variables in
 `deploy/.env`; the only setting the dashboard can change is whether two-step
 sign-in is required for everyone. There is no page that shows the server's
-state (version, database, push, backups, disk).
+state (version, database, push, backups, disk). Nor is there a way for IT to get back
+into the dashboard when every administrator is locked out (`docs/deploy.md`,
+"Lost access to the dashboard").
 
 ## B. The apps and the dashboard
 
 | # | Item | Where it stands |
 | --- | --- | --- |
-| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | Not started. |
+| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | Not started. Noted so far: on a weekend the public page shows the coming week and the dashboard the past one; the English "Announcements" tab label is cut off; the offline bar writes the weekday with a capital in mid-sentence ("Datele sunt din Marți"); the app has no "forgot password" and no "delete account" (students go to the secretariat; Google Play requires deleting the account from inside the app). |
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Not started. |
 | B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Partly there: one picture per event, Markdown text, one link, drafts and a live preview. No galleries, buttons, forms or polls. |
 | B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the import wizard, the week grid editor and the compose pages. Needs a review with a non-technical eye. |
@@ -43,3 +45,4 @@ state (version, database, push, backups, disk).
   itself waits for the university.
 - A3, the installers: #45.
 - A4, updates: #46.
+- A5, documentation: #47.
