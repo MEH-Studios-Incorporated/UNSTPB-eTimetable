@@ -242,6 +242,12 @@ After the first sync every screen works without a connection. A thin bar
 says "Offline, timetable from <date and time>" while there is no
 connection; nothing else changes.
 
+When the server needs a newer app (its `minAppVersion`), a red bar above
+everything says this version no longer works with the server, with an
+"Actualizează" button that opens the server's public page and its download
+links. It stays until the app is updated; the timetable on the phone still
+shows.
+
 ## Widgets
 
 One widget, "Orarul de azi", that changes its layout with the size it is

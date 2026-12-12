@@ -63,6 +63,7 @@ fun Route.apiRoutes(services: Services, publicUrl: String? = null) {
                     version = ServerConfig.version,
                     address = publicUrl,
                     serverId = serverId,
+                    minAppVersion = MIN_APP_VERSION,
                 ),
             )
         }

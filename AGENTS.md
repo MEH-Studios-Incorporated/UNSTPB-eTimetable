@@ -196,7 +196,13 @@ The rule: anything the release does, CI does on every pull request first.
   2. On the merged `main`: `git tag -s vX.Y.Z -m "vX.Y.Z"` and
      `git push origin vX.Y.Z`.
   3. The release workflow builds, signs and publishes. Check the release
-     page and the assets once it finishes.
+     page and the assets once it finishes. Every server with automatic
+     updates builds and switches to it within about an hour
+     (`docs/deploy.md`, "Updates"), so a release goes out to the university
+     the moment it is published.
+- A release that changes the API so that older apps break raises
+  `MIN_APP_VERSION` in `server/.../ServerIdentity.kt` to the first app
+  version that works with it; older apps then ask students to update.
 - Signing keys (the Android upload key, Apple certificates, store API keys)
   live only in the repository's Actions secrets. The maintainer creates and
   stores them. Agents never write secrets.

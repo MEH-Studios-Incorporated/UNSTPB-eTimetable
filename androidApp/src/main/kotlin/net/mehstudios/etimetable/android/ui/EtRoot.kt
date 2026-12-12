@@ -3,6 +3,7 @@
 
 package net.mehstudios.etimetable.android.ui
 
+import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -72,6 +74,7 @@ import net.mehstudios.etimetable.android.ui.announcements.AnnouncementsScreen
 import net.mehstudios.etimetable.android.ui.components.AnnouncementPopup
 import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.OfflineBar
+import net.mehstudios.etimetable.android.ui.components.UpdateBar
 import net.mehstudios.etimetable.android.ui.components.WeekBadge
 import net.mehstudios.etimetable.android.ui.components.appLanguage
 import net.mehstudios.etimetable.android.ui.events.EventScreen
@@ -117,6 +120,7 @@ fun EtRoot(
     var askForPush by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val state by repository.state.collectAsStateWithLifecycle()
     val online by container.connectivity.online.collectAsStateWithLifecycle()
+    val tooOld by container.address.tooOld.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var editingEnrollment by rememberSaveable { mutableStateOf(false) }
 
@@ -195,6 +199,11 @@ fun EtRoot(
                         alert = alert,
                         onAlertDone = container.alerts::dismiss,
                         online = online,
+                        tooOld = tooOld,
+                        onUpdate = {
+                            val page = container.address.current.trimEnd('/') + "/"
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, page.toUri())) }
+                        },
                         onChangeEnrollment = { editingEnrollment = true },
                         onSyncNow = { scope.launch { repository.refresh() } },
                         refresh = { repository.refresh() },
@@ -250,6 +259,8 @@ private fun MainScreen(
     alert: AnnouncementAlert?,
     onAlertDone: (AnnouncementAlert) -> Unit,
     online: Boolean,
+    tooOld: Boolean,
+    onUpdate: () -> Unit,
     onChangeEnrollment: () -> Unit,
     onSyncNow: () -> Unit,
     /** A sync the screen waits for, from pull-to-refresh. */
@@ -381,12 +392,15 @@ private fun MainScreen(
             )
         },
         topBar = {
-            AnimatedVisibility(
-                visible = !online,
-                enter = slideInVertically() + fadeIn(),
-                exit =
-                slideOutVertically() + fadeOut(),
-            ) { OfflineBar(state.checkedAt) }
+            Column {
+                if (tooOld) UpdateBar(onUpdate)
+                AnimatedVisibility(
+                    visible = !online,
+                    enter = slideInVertically() + fadeIn(),
+                    exit =
+                    slideOutVertically() + fadeOut(),
+                ) { OfflineBar(state.checkedAt) }
+            }
         },
         bottomBar = {
             AnimatedVisibility(

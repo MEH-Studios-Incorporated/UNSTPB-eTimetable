@@ -10,8 +10,9 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-RELEASE=$(basename "$HERE")
-RELEASE_VERSION=${RELEASE#etimetable-server-}
+# from the server's jar, so a renamed folder does not matter
+RELEASE_VERSION=$(find "$HERE/lib" -maxdepth 1 -name 'server-*.jar' 2>/dev/null | sed 's/.*server-\(.*\)\.jar/\1/' | head -1)
+[ -n "$RELEASE_VERSION" ] || { echo "install.sh: no lib/server-*.jar next to bin/; run it from the unpacked release zip" >&2; exit 1; }
 
 MODE=""
 DIR=""
@@ -35,6 +36,8 @@ JAVA_HOME_DIR=${JAVA_HOME:-}
 INSTALL_PACKAGES=no
 ASSUME_YES=no
 DRY_RUN=no
+UPGRADE=no
+UPDATES=""
 
 usage() {
 	cat <<EOF
@@ -79,10 +82,17 @@ Installs eTimetable $RELEASE_VERSION. Without options it asks for everything.
                             built on this machine.
   --version X.Y.Z           Docker only: the version to pull. Default:
                             $RELEASE_VERSION.
-  --install-packages        Install Java 21, PostgreSQL or curl with apt or
+  --updates auto|off        Check every hour for a release MEH has published
+                            and update to it (bin/update.sh, run by the
+                            systemd timer etimetable-update). Default: auto.
+  --install-packages        Install a JDK 21, PostgreSQL or curl with apt or
                             dnf when they are missing, instead of stopping.
   --yes                     Do not ask; use the options and the defaults.
   --dry-run                 Show what would be done, change nothing.
+  --upgrade                 Put this release in place of an install without
+                            Docker in --dir, keeping its settings, and put the
+                            old files back if it does not answer. bin/update.sh
+                            runs this; nothing is asked.
   --help                    This text.
 EOF
 }
@@ -118,6 +128,8 @@ while [ $# -gt 0 ]; do
 	--version) need_value "$@"; VERSION=$2; shift 2 ;;
 	--java-home) need_value "$@"; JAVA_HOME_DIR=$2; shift 2 ;;
 	--install-packages) INSTALL_PACKAGES=yes; shift ;;
+	--updates) need_value "$@"; UPDATES=$2; shift 2 ;;
+	--upgrade) UPGRADE=yes; shift ;;
 	--yes) ASSUME_YES=yes; shift ;;
 	--dry-run) DRY_RUN=yes; shift ;;
 	--help | -h) usage; exit 0 ;;
@@ -183,6 +195,151 @@ check_value() {
 	case "$2" in *"'"* | *$'\n'*) die "$1 must not contain a quote or a line break" ;; esac
 }
 
+# health_ok [VERSION]: waits up to 3 minutes for the server to answer, as VERSION if given
+health_ok() {
+	local want=${1:-} url="http://127.0.0.1:$PORT/api/v1/health" i answer
+	[ "$HOST" = 0.0.0.0 ] || [ "$HOST" = 127.0.0.1 ] || url="http://$HOST:$PORT/api/v1/health"
+	[ "$DRY_RUN" = yes ] && { say "  would wait for $url"; return 0; }
+	for i in $(seq 1 90); do
+		if has curl; then answer=$(curl -sf "$url" 2>/dev/null || true); else answer=$(wget -qO- "$url" 2>/dev/null || true); fi
+		if [[ "$answer" == *'"status":"ok"'* ]] && { [ -z "$want" ] || [[ "$answer" == *"\"version\":\"$want\""* ]]; }; then
+			say "  $url answers${want:+ as $want}"
+			return 0
+		fi
+		sleep 2
+		[ $((i % 10)) -eq 0 ] && say "  still starting..."
+		# a server that already stopped will not answer: no need to wait the 3 minutes
+		if [ "${MODE:-}" = native ] && [ "$i" -ge 5 ]; then
+			if [ "${SERVICE:-}" = systemd ]; then
+				[ "$(systemctl show -p NRestarts --value etimetable 2>/dev/null || echo 0)" -lt 2 ] || { say "  the service keeps stopping"; return 1; }
+			elif ! pgrep -f -- "$DIR/lib/" >/dev/null 2>&1; then
+				say "  the server stopped; see $DIR/server.log"
+				return 1
+			fi
+		fi
+	done
+	return 1
+}
+
+wait_for_health() {
+	health_ok "${1:-}" || die "the server did not answer at port $PORT within 3 minutes; see the log (journalctl -u etimetable, or docker compose logs)"
+}
+
+# new jars under a running server can crash it
+stop_server() {
+	if [ "$SERVICE" = systemd ] && systemctl is-active -q etimetable 2>/dev/null; then
+		run systemctl stop etimetable
+		say "  stopped the running service"
+	elif pgrep -f -- "$DIR/lib/" >/dev/null 2>&1; then
+		run pkill -f -- "$DIR/lib/"
+		[ "$DRY_RUN" = yes ] || sleep 3
+		say "  stopped the server running from $DIR"
+	fi
+}
+
+start_server() {
+	if [ "$SERVICE" = systemd ]; then
+		run systemctl restart etimetable
+	elif [ "$DRY_RUN" = no ]; then
+		# detached from this script's output, or whatever reads it would wait for the server
+		(cd "$DIR" && JAVA_HOME=$JAVA_HOME_DIR exec nohup bin/server) >"$DIR/server.log" 2>&1 </dev/null &
+	fi
+}
+
+# a value from the settings file, without its quotes
+setting() { sed -n "s/^$1=//p" "$DIR/conf/etimetable.env" | tail -1 | tr -d "'\""; }
+
+RELEASE_ITEMS=(bin lib service README.txt)
+
+upgrade_native() {
+	[ -n "$DIR" ] || die "--upgrade needs --dir"
+	MODE=native
+	[ -f "$DIR/conf/etimetable.env" ] || die "--upgrade needs an install without Docker in $DIR"
+	PORT=$(setting ETT_PORT)
+	PORT=${PORT:-8080}
+	HOST=$(setting ETT_HOST)
+	HOST=${HOST:-0.0.0.0}
+	if grep -qs "WorkingDirectory=$DIR\$" /etc/systemd/system/etimetable.service; then SERVICE=systemd; else SERVICE=none; fi
+	[ "$SERVICE" = none ] || [ "$DRY_RUN" = yes ] || [ "$(id -u)" -eq 0 ] || die "run it as root"
+	[ -n "$JAVA_HOME_DIR" ] || JAVA_HOME_DIR=$(sed -n 's/^Environment=JAVA_HOME=//p' /etc/systemd/system/etimetable.service 2>/dev/null || true)
+	local old item
+	old=$(find "$DIR/lib" -maxdepth 1 -name 'server-*.jar' | sed 's/.*server-\(.*\)\.jar/\1/' | head -1)
+
+	step "Upgrade from ${old:-?} to $RELEASE_VERSION"
+	stop_server
+	# moved, not overwritten: the running bin/update.sh keeps reading its old file
+	run rm -rf "$DIR/previous"
+	run mkdir -p "$DIR/previous"
+	for item in "${RELEASE_ITEMS[@]}"; do
+		[ ! -e "$DIR/$item" ] || run mv "$DIR/$item" "$DIR/previous/"
+	done
+	run cp -R "$HERE/bin" "$HERE/lib" "$HERE/service" "$HERE/README.txt" "$DIR/"
+	run cp -R "$HERE/conf/etimetable.env.example" "$HERE/conf/proxy" "$DIR/conf/"
+	if [ "$SERVICE" = systemd ]; then
+		for item in "${RELEASE_ITEMS[@]}" conf; do run chown -R etimetable: "$DIR/$item"; done
+	fi
+	start_server
+	if health_ok "$RELEASE_VERSION"; then
+		say "  $RELEASE_VERSION is running; the old files are in $DIR/previous"
+		return 0
+	fi
+	say "  $RELEASE_VERSION did not answer; putting ${old:-the old version} back"
+	stop_server
+	for item in "${RELEASE_ITEMS[@]}"; do
+		run rm -rf "${DIR:?}/$item"
+		[ ! -e "$DIR/previous/$item" ] || run mv "$DIR/previous/$item" "$DIR/"
+	done
+	start_server
+	health_ok "$old" || say "  the old version does not answer either: see journalctl -u etimetable or $DIR/server.log"
+	return 1
+}
+
+install_updates() {
+	step "Updates"
+	if [ "$UPDATES" = off ]; then
+		say "  automatic updates off: $DIR/bin/update.sh updates by hand"
+		return
+	fi
+	if [ "$DRY_RUN" = no ] && [ "$(id -u)" -ne 0 ]; then
+		say "  not root, so no automatic updates: run sudo $DIR/bin/update.sh by hand"
+		return
+	fi
+	has systemctl || { say "  no systemd, so no automatic updates: run $DIR/bin/update.sh from cron"; return; }
+	local service="# Written by bin/install.sh; see docs/deploy.md, \"Updates\"
+[Unit]
+Description=eTimetable update to MEH's newest release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=$DIR/bin/update.sh --dir $DIR" timer="# Written by bin/install.sh
+[Unit]
+Description=eTimetable update check, every hour
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target"
+	if [ "$DRY_RUN" = yes ]; then
+		say "  would add the systemd timer etimetable-update, every hour"
+		return
+	fi
+	printf '%s\n' "$service" >/etc/systemd/system/etimetable-update.service
+	printf '%s\n' "$timer" >/etc/systemd/system/etimetable-update.timer
+	systemctl daemon-reload
+	systemctl enable -q --now etimetable-update.timer
+	say "  every hour, timer etimetable-update; log: journalctl -u etimetable-update"
+}
+
+if [ "$UPGRADE" = yes ]; then
+	upgrade_native
+	exit
+fi
+
 ## The questions
 
 say "eTimetable $RELEASE_VERSION installer"
@@ -247,6 +404,9 @@ if [ -n "$FCM_KEY" ]; then
 	case "$FCM_JSON" in *'"type": "service_account"'* | *'"type":"service_account"'*) ;; *) die "$FCM_KEY is not a Firebase service account key" ;; esac
 fi
 
+ask UPDATES "Update automatically when MEH publishes a release (auto/off)" auto
+case "$UPDATES" in auto | off) ;; *) die "--updates is auto or off, not \"$UPDATES\"" ;; esac
+
 for v in ADDRESS HOST DB_URL DB_PASSWORD ADMIN_EMAIL ANDROID_URL IOS_URL FCM_JSON; do check_value "$v" "${!v}"; done
 
 ## What both installs share
@@ -266,20 +426,6 @@ write_settings() {
 		say "  kept the old settings as $kept"
 	fi
 	(umask 077 && printf '%s\n' "$contents" >"$file")
-}
-
-wait_for_health() {
-	local url="http://127.0.0.1:$PORT/api/v1/health" i
-	[ "$HOST" = 0.0.0.0 ] || [ "$HOST" = 127.0.0.1 ] || url="http://$HOST:$PORT/api/v1/health"
-	[ "$DRY_RUN" = yes ] && { say "  would wait for $url"; return; }
-	for i in $(seq 1 90); do
-		local answer=""
-		if has curl; then answer=$(curl -sf "$url" 2>/dev/null || true); else answer=$(wget -qO- "$url" 2>/dev/null || true); fi
-		[[ "$answer" == *'"status":"ok"'* ]] && { say "  $url answers"; return; }
-		sleep 2
-		[ $((i % 10)) -eq 0 ] && say "  still starting..."
-	done
-	die "the server did not answer at $url within 3 minutes; see the log (journalctl -u etimetable, or docker compose logs)"
 }
 
 # the admin password is only needed until the account exists
@@ -321,12 +467,16 @@ install_native() {
 	find_java_home
 	if ! [[ "$(java_version)" =~ version\ \"(2[1-9]|[3-9][0-9]) ]]; then
 		JAVA_HOME_DIR=""
-		install_package openjdk-21-jre-headless java-21-openjdk-headless ||
-			die "Java 21 or newer is needed: apt install openjdk-21-jre-headless, or dnf install java-21-openjdk-headless, or point --java-home at one (or use --install-packages)"
+		install_package openjdk-21-jdk-headless java-21-openjdk-devel ||
+			die "a JDK 21 or newer is needed: apt install openjdk-21-jdk-headless, or dnf install java-21-openjdk-devel, or point --java-home at one (or use --install-packages)"
 		find_java_home
 		[[ "$(java_version)" =~ version\ \"(2[1-9]|[3-9][0-9]) ]] || [ "$DRY_RUN" = yes ] || die "Java 21 was installed but is not the default java; pass --java-home"
 	fi
 	say "  found: $(java_version), in $JAVA_HOME_DIR"
+	# updates build from source: they need the compiler, not only the runtime
+	if [ "$UPDATES" = auto ] && [ "$DRY_RUN" = no ] && [ ! -x "$JAVA_HOME_DIR/bin/javac" ]; then
+		say "  warning: this is a runtime without javac; updates need a JDK (openjdk-21-jdk-headless)"
+	fi
 
 	step "Database"
 	if [ "$DATABASE" = local ]; then
@@ -356,15 +506,7 @@ install_native() {
 	fi
 
 	step "Files"
-	# new jars under a running server can crash it
-	if [ "$SERVICE" = systemd ] && systemctl is-active -q etimetable 2>/dev/null; then
-		run systemctl stop etimetable
-		say "  stopped the running service"
-	elif pgrep -f -- "$DIR/lib/" >/dev/null 2>&1; then
-		run pkill -f -- "$DIR/lib/"
-		[ "$DRY_RUN" = yes ] || sleep 3
-		say "  stopped the server running from $DIR"
-	fi
+	stop_server
 	if [ "$HERE" != "$DIR" ]; then
 		run mkdir -p "$DIR"
 		# conf/etimetable.env and old copies of it stay; everything else is this release
@@ -424,19 +566,19 @@ WantedBy=multi-user.target"
 		fi
 		say "  etimetable.service, enabled at boot; logs: journalctl -u etimetable"
 		step "Start"
-		wait_for_health
+		wait_for_health "$RELEASE_VERSION"
 		forget_admin_password "$DIR/conf/etimetable.env"
 	else
 		step "Start"
 		say "  no service: start it with $DIR/bin/server"
 		if [ "$DRY_RUN" = no ]; then
-			# detached from this script's output, or whatever reads it would wait for the server
-			(cd "$DIR" && JAVA_HOME=$JAVA_HOME_DIR exec nohup bin/server) >"$DIR/server.log" 2>&1 </dev/null &
-			wait_for_health
+			start_server
+			wait_for_health "$RELEASE_VERSION"
 			forget_admin_password "$DIR/conf/etimetable.env"
 			say "  running in the background for now; log in $DIR/server.log"
 		fi
 	fi
+	install_updates
 }
 
 ## With Docker
@@ -457,6 +599,8 @@ install_docker() {
 			"$HERE/docker/docker-compose.yml" >"$DIR/docker-compose.yml"
 	fi
 	run cp -R "$HERE/conf/proxy" "$DIR/"
+	run mkdir -p "$DIR/bin"
+	run cp "$HERE/bin/update.sh" "$DIR/bin/"
 	say "  $DIR/docker-compose.yml"
 
 	step "Settings"
@@ -476,9 +620,10 @@ $(settings_common)"
 		run docker compose -f "$DIR/docker-compose.yml" pull -q server
 	fi
 	run docker compose -f "$DIR/docker-compose.yml" up -d --no-build
-	wait_for_health
+	wait_for_health "$VERSION"
 	forget_admin_password "$DIR/.env"
 	say "  logs: docker compose -f $DIR/docker-compose.yml logs -f server"
+	install_updates
 }
 
 if [ "$MODE" = native ]; then install_native; else install_docker; fi

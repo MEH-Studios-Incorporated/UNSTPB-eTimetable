@@ -68,6 +68,8 @@ On both systems:
   end, and removed from the settings file as soon as the account exists.
 - A server already running from the install folder is stopped before its
   files are replaced.
+- Updates are on unless `--updates off` (`-Updates off`); see "Updates"
+  below.
 - The service runs on the Java the installer found, recorded in the systemd
   unit or in `bin\service.bat`. `sudo` drops `JAVA_HOME`: pass `--java-home`
   if Java is not on root's PATH.
@@ -248,9 +250,61 @@ Five wrong passwords or codes for one dashboard account within 15
 minutes lock that account for 15 minutes; that lock is per account, so it
 holds whatever the address.
 
+## Updates
+
+MEH decides when servers update; publishing a release is how it starts one.
+The installers set up an hourly check (`--updates auto`, the default): the
+systemd timer `etimetable-update` on Linux, the scheduled task
+"eTimetable update" on Windows. It runs `bin/update.sh` or `bin\update.ps1`,
+which:
+
+1. Asks GitHub for the newest release of MEH-Studios-Incorporated/UNSTPB-eTimetable
+   and stops if it is not newer than the installed one.
+2. Checks that GitHub verified the signature on the release tag (MEH signs
+   every tag), then downloads the source of that tag.
+3. Backs up the database to `backups/` in the install folder (the newest
+   five are kept, readable only by root or Administrators).
+4. Builds the new version on this machine: the zip with Gradle (a JDK 21 is
+   needed, not only a runtime), or the image with Docker. The running server
+   keeps answering meanwhile.
+5. Stops the server, puts the new version in place, and starts it. If it
+   does not answer as the new version, the old files go back and the old
+   version starts again. The old files of the last update stay in
+   `previous/`.
+
+Every update is in the dashboard's audit log, under "Sistem și
+actualizări", written by the server when it starts as a new version
+("Serverul a fost actualizat de la versiunea 0.4.0 la 0.4.1"). A failed
+update is written there too, by the version that stayed. A version that
+failed is not tried again every hour, only when a newer release comes out
+or when someone runs the updater with `--version` (`-Version`).
+
+The update reaches the servers within about an hour of the release, plus up
+to 20 minutes of random delay, so they do not all download at once. Without
+the internet, or to try a change, it can build from a source folder:
+
+```sh
+sudo /opt/etimetable-server/bin/update.sh --check              # installed and newest version
+sudo /opt/etimetable-server/bin/update.sh                      # update now
+sudo /opt/etimetable-server/bin/update.sh --source ~/etimetable --version 0.4.2
+```
+
+`--updates off` at install time leaves the check out; the university can
+also stop the timer or the task. The update uses GitHub (api.github.com and
+github.com) and, for the build, Gradle's and Maven's servers. The building
+was measured on our development machine: 16 seconds without Docker with
+Gradle's cache warm, 2 minutes 13 seconds for the image.
+
+When a release changes the API so that older apps no longer work, it raises
+`MIN_APP_VERSION` in the server (`ServerIdentity.kt`). The health answer
+carries it as `minAppVersion`, and an older app then shows a bar asking the
+student to update, with a button to the server's public page and its
+download links. The timetable already on the phone stays.
+
 ## Backups
 
-All data is in PostgreSQL, event pictures included (a few hundred kilobytes
+The updater backs up the database before every update. For regular backups:
+all data is in PostgreSQL, event pictures included (a few hundred kilobytes
 each). With Docker it lives in the `db-data` volume, and a nightly
 `docker compose exec db pg_dump -U etimetable etimetable > backup.sql` is
 enough. Without Docker, back up the database the same way with the

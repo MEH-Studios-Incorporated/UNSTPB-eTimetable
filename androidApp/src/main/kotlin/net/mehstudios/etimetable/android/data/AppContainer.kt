@@ -20,7 +20,7 @@ import okio.Path.Companion.toOkioPath
 /** The objects the whole app shares, created once by the Application. */
 class AppContainer(context: Context) {
     val store = createLocalStore(context)
-    private val address: ServerAddressStore = ServerAddressStore(context, BuildConfig.API_BASE_URL) { api.healthAt(it) }
+    val address: ServerAddressStore = ServerAddressStore(context, BuildConfig.API_BASE_URL) { api.healthAt(it) }
     private val api: ApiClient = ApiClient(OkHttp.create()) { address.current }
     val connectivity = Connectivity(context)
     val alerts = InAppAlerts()

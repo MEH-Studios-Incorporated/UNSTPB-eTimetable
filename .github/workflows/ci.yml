@@ -111,6 +111,9 @@ jobs:
               --java-home "$JAVA_HOME" --port 8091 "$@"
           }
           ett_install --address https://etimetable.example.test --admin-email ci@example.test
+          # the hourly update check is there; off here, so it cannot fire in the middle of the job
+          systemctl is-enabled etimetable-update.timer
+          sudo systemctl disable --now etimetable-update.timer
           health=$(curl -sf localhost:8091/api/v1/health)
           jq -e '.address == "https://etimetable.example.test"' <<<"$health"
           sudo journalctl -u etimetable | grep -q 'Created the first admin account'
@@ -120,6 +123,25 @@ jobs:
           curl -sf localhost:8091/api/v1/health | jq -e --arg id "$(jq -r .serverId <<<"$health")" \
             '.serverId == $id and .address == "https://etimetable2.example.test"'
           sudo sh -c 'ls /opt/etimetable-server/conf/etimetable.env.2*'
+      - name: The updater builds a new version, and puts the old one back when it fails
+        run: |
+          sudo /opt/etimetable-server/bin/update.sh --source "$GITHUB_WORKSPACE" --version 0.0.2
+          curl -sf localhost:8091/api/v1/health | jq -e '.version == "0.0.2"'
+          sudo sh -c 'ls /opt/etimetable-server/backups/etimetable-0.0.1-*.sql.gz'
+          broken="$RUNNER_TEMP/broken"
+          mkdir -p "$broken"
+          git archive HEAD | tar -x -C "$broken"
+          main="$broken/server/src/main/kotlin/net/mehstudios/etimetable/server/Application.kt"
+          sed -i 's/^    val (config, source) = ServerConfig.load()$/    error("broken on purpose")\n&/' "$main"
+          grep -q 'broken on purpose' "$main"
+          if sudo /opt/etimetable-server/bin/update.sh --source "$broken" --version 0.0.3; then
+            echo "the broken version was not refused"; exit 1
+          fi
+          curl -sf localhost:8091/api/v1/health | jq -e '.version == "0.0.2"'
+          sudo -u postgres psql -d etimetable -tAc \
+            "SELECT summary FROM audit_log WHERE category = 'system' ORDER BY id" | tee "$RUNNER_TEMP/system.log"
+          grep -q 'actualizat de la versiunea 0.0.1 la 0.0.2' "$RUNNER_TEMP/system.log"
+          grep -q 'versiunea 0.0.3 nu a pornit' "$RUNNER_TEMP/system.log"
           sudo systemctl stop etimetable
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -150,6 +172,9 @@ jobs:
             --image etimetable-server:ci --port 8092 --admin-email ci@example.test
           curl -sf localhost:8092/api/v1/health | grep -q '"version":"0.0.1"'
           docker compose -f "$dir/docker-compose.yml" logs server | grep -q 'Created the first admin account'
+          "$dir/bin/update.sh" --source "$GITHUB_WORKSPACE" --version 0.0.2
+          curl -sf localhost:8092/api/v1/health | grep -q '"version":"0.0.2"'
+          ls "$dir"/backups/etimetable-0.0.1-*.sql.gz
           docker compose -f "$dir/docker-compose.yml" down -v
 
   # The install without Docker on Windows: built from source with gradlew.bat and
@@ -213,6 +238,8 @@ jobs:
           $first = Invoke-RestMethod http://localhost:8091/api/v1/health
           if ($first.address -ne 'https://etimetable.example.test') { throw "wrong address: $($first.address)" }
           if (-not (Select-String -Path C:\eTimetable\logs\server.log -Pattern 'Created the first admin account' -Quiet)) { throw 'no first admin' }
+          # the hourly update check is there; off here, so it cannot fire in the middle of the job
+          Disable-ScheduledTask -TaskName 'eTimetable update' | Out-Null
           # again, as when a setting changes: the same server comes back, the old settings stay
           powershell @common -Address https://etimetable2.example.test
           if ($LASTEXITCODE -ne 0) { throw 'the second install failed' }
@@ -220,6 +247,12 @@ jobs:
           if ($second.serverId -ne $first.serverId -or $second.address -ne 'https://etimetable2.example.test') { throw 'the reinstall changed the server' }
           if (-not (Get-ChildItem C:\eTimetable\conf\etimetable.env.2*)) { throw 'the old settings were not kept' }
           Get-Content C:\eTimetable\logs\server.log -Tail 5
+          # the updater, from the source of this pull request
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:\eTimetable\bin\update.ps1 -Source $env:GITHUB_WORKSPACE -Version 0.0.2
+          if ($LASTEXITCODE -ne 0) { throw 'the update failed' }
+          $third = Invoke-RestMethod http://localhost:8091/api/v1/health
+          if ($third.version -ne '0.0.2' -or $third.serverId -ne $first.serverId) { throw "after the update: $($third.version)" }
+          if (-not (Get-ChildItem C:\eTimetable\backups\etimetable-0.0.1-*.dump)) { throw 'no backup before the update' }
           Stop-ScheduledTask -TaskName eTimetable
 
   ios:
