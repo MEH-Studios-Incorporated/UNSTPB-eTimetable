@@ -140,7 +140,8 @@ jobs:
         env:
           ANDROID_HOME: ""
           ANDROID_SDK_ROOT: ""
-        run: ./gradlew.bat -PappVersion=0.0.1 :server:distZip
+        # quoted: PowerShell would cut -PappVersion=0.0.1 at the first dot
+        run: ./gradlew.bat "-PappVersion=0.0.1" :server:distZip
       - name: It starts with server.bat and its settings file
         run: |
           $pg = Get-CimInstance Win32_Service -Filter "Name LIKE 'postgresql%'" | Select-Object -First 1

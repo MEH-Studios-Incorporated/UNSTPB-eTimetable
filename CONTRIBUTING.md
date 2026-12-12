@@ -119,6 +119,9 @@ found through `ANDROID_HOME`, `local.properties` or
 `%LOCALAPPDATA%\Android\Sdk`; the Python step needs Python 3 (`py` or
 `python` on the path). Environment variables go before the script with
 `$env:`, for example `$env:ETT_DEV_DB_DIR = 'build/dev-postgres-2'`.
+In PowerShell, quote Gradle properties that contain dots: it reads
+`-PappVersion=1.2.3` as `-PappVersion=1` followed by `.2.3`, so write
+`"-PappVersion=1.2.3"`.
 
 `tools/check-writing.sh` and `tools/release-notes.sh` are what CI runs, so
 they have no second version that could drift from them. Run them from Git
