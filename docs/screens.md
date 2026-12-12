@@ -261,7 +261,7 @@ hourly. Tapping it opens the app.
 
 ## Public page (web, part of the server)
 
-At `/`, in Romanian or English (`?lang=en`, or the browser's language): a
+At `/`, in Romanian, or in English through the switch (`?lang=en`): a
 top bar with links to the sections, the language switch and "Descarcă";
 today's teaching week from the current semester as the app's ticket ("7 ·
 Săptămâna impară · 9 - 13 noiembrie", the break and its days during one,
@@ -269,7 +269,7 @@ the coming week on Saturday and Sunday, nothing without a current
 semester); the download buttons from `ETT_ANDROID_URL` and `ETT_IOS_URL`
 ("în curând" while one is not set); two phones, a larger one and a smaller
 one in front of it, with screenshots of the app's day, week and
-announcements that change every 8 seconds, in the page's language, on a
+announcements that change every 5 seconds, in the page's language, on a
 near-black block with a laurel wreath after FAIMA's seal; the page is always
 light and uses FAIMA's red, lilac and yellow; "Cum funcționează" as four sentences;
 "Ce face aplicația" as the two main uses and a list of the rest;

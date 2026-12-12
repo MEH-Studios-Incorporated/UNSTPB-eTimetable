@@ -117,7 +117,7 @@ the student is not touching the screen, apart from the current-time line.
 - The launcher icon is the white seal on `#292929`, 60 dp wide inside the
   108 dp adaptive icon, so launchers that cut a circle keep the lettering.
   The same image is the monochrome (themed) icon.
-- The laurel wreath and sprig on the public page are our own drawing after
+- The laurel wreath on the public page is our own drawing after
   the seal's wreath (generated leaf by leaf, not traced), so the seal itself
   is never cut apart.
 - Files are in `design/brand/`: `faima-seal.png` (250 x 191, black) and
@@ -216,13 +216,12 @@ tiles or numbered steps:
   five classes, the week and the announcements, in Romanian or English as
   the page is, always the light theme.
 - The screens change: each phone holds all three and fades to the next
-  every 8 seconds over 1 second (the larger one day, week, announcements;
+  every 5 seconds over 1 second (the larger one day, week, announcements;
   the smaller one a step ahead, so the pair never shows a screen twice).
   With `prefers-reduced-motion` nothing fades and the pair stays on the day
   and the week.
-- "Cum funcționează" on a band of FAIMA's lilac, its heading led by a
-  laurel sprig in FAIMA's red (`site/laurel-sprig.svg`): running text at
-  21 px, four sentences that each open with the step in bold.
+- "Cum funcționează" on a band of FAIMA's lilac: running text at 21 px,
+  four sentences that each open with the step in bold.
 - "Ce face aplicația" on a `surface` band: the two things the app is for
   (the group's timetable, odd and even weeks) set larger on the left, the
   other seven as a list of terms and descriptions under a 2 px rule in

@@ -216,12 +216,14 @@ Each section is also the text of the matching GitHub release.
   with links to its sections, the teaching week as the app shows it ("7 ·
   Săptămâna impară · 9 - 13 noiembrie"), two phones with screenshots of the
   day, the week and the announcements, in the page's language, which
-  change every 8 seconds (they stay still when the browser asks for reduced
+  change every 5 seconds (they stay still when the browser asks for reduced
   motion), how to start in four sentences, what the app does as a list, the
   way to the dashboard for the secretariat, the privacy note and a footer
   with the faculty, the university and support. The page is always light,
   uses FAIMA's colours and a laurel wreath after its seal, and fits a 390 px
   phone screen.
+- The public page always opens in Romanian; English is one tap away on
+  the EN switch. It used to follow the browser's language.
 - The browser tab of the public page and of the dashboard shows the FAIMA
   seal in white on dark, as on the app's icon, instead of the small black
   seal.

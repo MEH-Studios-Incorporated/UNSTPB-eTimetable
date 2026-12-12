@@ -3,7 +3,6 @@
 
 package net.mehstudios.etimetable.server.site
 
-import io.ktor.http.HttpHeaders
 import io.ktor.server.html.respondHtml
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.request.header
@@ -60,8 +59,8 @@ import kotlin.time.Clock
 fun Route.siteRoutes(services: Services, downloads: Downloads) {
     staticResources("/static", "site")
     get("/") {
-        val english = call.request.queryParameters["lang"]?.let { it == "en" }
-            ?: call.request.header(HttpHeaders.AcceptLanguage).orEmpty().let { it.startsWith("en") && "ro" !in it }
+        // Romanian unless the visitor picks English with the switch; the browser's language is not used.
+        val english = call.request.queryParameters["lang"] == "en"
         val t = if (english) EN else RO
         val semester = services.datasets.current()?.dataset?.semester
         val ticket = semester?.let { weekTicket(it, Clock.System.facultyNow().date, english) }
@@ -166,10 +165,7 @@ private fun HTML.landing(t: Texts, ticket: WeekTicket?, semesterName: String?, d
             }
             section("wrap how") {
                 id = "cum"
-                h2 {
-                    span("sprig") { attributes["aria-hidden"] = "true" }
-                    +t.howTitle
-                }
+                h2 { +t.howTitle }
                 ol {
                     t.steps.forEach { (lead, rest) ->
                         li {
@@ -603,22 +599,18 @@ h2 { font-size: 34px; line-height: 38px; font-weight: 700; letter-spacing: -0.02
 .screen picture { position: absolute; inset: 0; opacity: 0; }
 .screen picture:first-child { opacity: 1; }
 .screen img { display: block; width: 100%; height: 100%; }
-/* Each screen stays 8 s; the next one fades in over it during the last second, so nothing shows through. */
-@keyframes turn { 0%, 33.33% { opacity: 1; } 37.5%, 95.83% { opacity: 0; } 100% { opacity: 1; } }
+/* Each screen stays 5 s; the next one fades in over it during the last second, so nothing shows through. */
+@keyframes turn { 0%, 33.33% { opacity: 1; } 40%, 93.33% { opacity: 0; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-  .screen picture { animation: turn 24s linear infinite; animation-delay: -1s; }
-  .screen picture:nth-child(2) { animation-delay: -17s; }
-  .screen picture:nth-child(3) { animation-delay: -9s; }
+  .screen picture { animation: turn 15s linear infinite; animation-delay: -1s; }
+  .screen picture:nth-child(2) { animation-delay: -11s; }
+  .screen picture:nth-child(3) { animation-delay: -6s; }
 }
 
-/* A band in FAIMA's lilac; the heading carries a laurel sprig in FAIMA's red. */
+/* A band in FAIMA's lilac. */
 .how { display: grid; grid-template-columns: 4fr 8fr; gap: 24px 48px; padding-top: 104px; padding-bottom: 104px;
   max-width: none; background: var(--faima-lilac);
   padding-left: max(24px, calc((100% - 1120px) / 2)); padding-right: max(24px, calc((100% - 1120px) / 2)); }
-.how h2 { display: flex; align-items: flex-start; gap: 14px; }
-.sprig { flex: none; width: 26px; height: 52px; margin-top: -6px; background: var(--faima-red);
-  -webkit-mask: url("/static/laurel-sprig.svg") center / contain no-repeat;
-  mask: url("/static/laurel-sprig.svg") center / contain no-repeat; }
 .how ol { list-style: none; margin: 0; padding: 0; max-width: 34em; font-size: 21px; line-height: 32px; color: #45475A; }
 .how li + li { margin-top: 20px; }
 .how strong { color: var(--text); font-weight: 600; }

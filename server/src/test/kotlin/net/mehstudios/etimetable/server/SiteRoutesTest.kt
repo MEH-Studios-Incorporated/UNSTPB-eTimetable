@@ -68,8 +68,8 @@ class SiteRoutesTest {
         assertTrue("/static/app-day-en-light.webp" in client.get("/?lang=en").bodyAsText())
         assertFalse("prefers-color-scheme" in html)
         assertTrue("<meta name=\"color-scheme\" content=\"light\">" in html)
-        // the FAIMA favicon, wreath and sprig are served here too
-        listOf("faima-icon.png", "laurel.svg", "laurel-sprig.svg").forEach {
+        // the FAIMA favicon and wreath are served here too
+        listOf("faima-icon.png", "laurel.svg").forEach {
             assertTrue("/static/$it" in html, it)
             assertEquals(HttpStatusCode.OK, client.get("/static/$it").status, it)
         }
@@ -84,17 +84,16 @@ class SiteRoutesTest {
     }
 
     @Test
-    fun englishFromTheSwitchOrTheBrowser() = testApplication {
+    fun romanianUnlessTheSwitchAsksForEnglish() = testApplication {
         application { module(Services(TestPostgres.freshDatabase())) }
         val switched = client.get("/?lang=en").bodyAsText()
         assertTrue("<html lang=\"en\"" in switched)
         assertTrue("How it works" in switched && "What the app does" in switched && "For the secretariat" in switched)
         assertTrue("Developed by" in switched && "href=\"/?lang=ro\"" in switched)
         assertTrue("Nobody checks what you enter" in switched)
+        // an English browser still gets the Romanian page first
         val browser = client.get("/") { header(HttpHeaders.AcceptLanguage, "en-GB,en;q=0.9") }.bodyAsText()
-        assertTrue("<html lang=\"en\"" in browser)
-        val romanian = client.get("/") { header(HttpHeaders.AcceptLanguage, "en-GB,ro;q=0.8") }.bodyAsText()
-        assertTrue("<html lang=\"ro\"" in romanian)
+        assertTrue("<html lang=\"ro\"" in browser)
     }
 
     @Test
