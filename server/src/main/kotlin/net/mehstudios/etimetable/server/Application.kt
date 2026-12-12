@@ -38,6 +38,7 @@ import net.mehstudios.etimetable.server.accounts.Accounts
 import net.mehstudios.etimetable.server.admin.AdminAccounts
 import net.mehstudios.etimetable.server.admin.AdminCookie
 import net.mehstudios.etimetable.server.admin.ApiTokens
+import net.mehstudios.etimetable.server.admin.AuditCategory
 import net.mehstudios.etimetable.server.admin.AuditLog
 import net.mehstudios.etimetable.server.admin.ComposeDrafts
 import net.mehstudios.etimetable.server.admin.ImportDrafts
@@ -63,10 +64,20 @@ import net.mehstudios.etimetable.server.site.siteRoutes
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 import javax.sql.DataSource
+import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-fun main() {
+fun main(args: Array<String>) {
+    // bin/update.sh and update.ps1 write a failed update to the audit log this way, run by the
+    // version that stayed: --update-failed VERSION STAYED build|start
+    if (args.size == 4 && args[0] == "--update-failed") {
+        val db = createDataSource(ServerConfig.load().first.database)
+        val note = updateFailedNote(args[1], args[2], args[3])
+        runBlocking { AuditLog(db).record(null, "eTimetable", AuditCategory.SYSTEM, note) }
+        // the connection pool's threads would keep the process alive
+        exitProcess(0)
+    }
     val (config, source) = ServerConfig.load()
     LoggerFactory.getLogger("eTimetable").info("eTimetable {}, settings from {}", ServerConfig.version, source)
     val db = createDataSource(config.database)
@@ -75,6 +86,7 @@ fun main() {
     if (runBlocking { services.admins.bootstrap(config.firstAdminEmail, config.firstAdminPassword) }) {
         LoggerFactory.getLogger("eTimetable").info("Created the first admin account, {}", config.firstAdminEmail)
     }
+    recordVersion(services, ServerConfig.version)
     val secureCookies = config.publicUrl?.startsWith("https://") == true
     if (config.publicUrl == null) {
         LoggerFactory.getLogger(
@@ -84,6 +96,19 @@ fun main() {
     embeddedServer(Netty, port = config.port, host = config.host) {
         module(services, secureCookies, config.downloads, config.publicUrl, config.behindProxy)
     }.start(wait = true)
+}
+
+internal fun updateFailedNote(version: String, stayed: String, stage: String): String {
+    val what = if (stage == "build") "nu s-a putut construi" else "nu a pornit"
+    return "Actualizarea la versiunea $version $what; serverul a rămas la versiunea $stayed"
+}
+
+/** Writes an update or a rollback to the audit log, where the dashboard shows it. */
+internal fun recordVersion(services: Services, version: String) {
+    if (version == "dev") return
+    val change = runBlocking { services.identity.started(version) } ?: return
+    LoggerFactory.getLogger("eTimetable").info("Version change: {}", change)
+    runBlocking { services.audit.record(null, "eTimetable", AuditCategory.SYSTEM, "Serverul ${change.summary}") }
 }
 
 /**

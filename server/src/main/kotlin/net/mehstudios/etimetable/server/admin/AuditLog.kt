@@ -20,6 +20,7 @@ enum class AuditCategory(val label: String) {
     EVENTS("Evenimente"),
     REPORTS("Probleme de orar"),
     STUDENTS("Studenți"),
+    SYSTEM("Sistem și actualizări"),
 }
 
 data class AuditEntry(val at: Instant, val adminEmail: String, val category: AuditCategory, val summary: String)

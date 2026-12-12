@@ -6,6 +6,14 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- The server updates itself when MEH publishes a release. Every hour it
+  checks for a new version, backs up the database, builds the new version
+  from source on its own machine and switches to it. If the new version
+  does not start, the old one comes back. Every update, and every failed
+  one, shows in the dashboard's history under "Sistem și actualizări".
+- When a server needs a newer app, the app shows a bar asking the student
+  to update, with a button to the download page. The timetable already on
+  the phone stays.
 - Installers for the server, in the release zip: `bin/install.sh` for
   Linux (with or without Docker) and `bin\install.ps1` for Windows. They
   ask for the address, the proxy, the database and the first administrator,

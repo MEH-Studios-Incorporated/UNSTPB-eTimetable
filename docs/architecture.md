@@ -102,6 +102,15 @@ Release builds publish the image as
 `ghcr.io/meh-studios-incorporated/unstpb-etimetable-server` with the tags
 `X.Y.Z`, `X.Y` and `latest`, for x86 and ARM, and attach the zip.
 
+MEH controls updates. Every install checks our GitHub releases each hour
+and builds the new version from source itself (`bin/update.sh`,
+`bin\update.ps1`). It switches through the new release's own installer,
+which puts the old version back if the new one does not answer. On start the
+server compares its version with the one stored in `server_identity` and
+writes an update or a return to an older version in the audit log. The
+health answer's `minAppVersion` tells older apps to ask for an update.
+Details in `docs/deploy.md`, "Updates".
+
 ## Sync and offline use
 
 The app keeps everything it shows in SQLite:

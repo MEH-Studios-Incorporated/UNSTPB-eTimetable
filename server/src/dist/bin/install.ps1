@@ -55,6 +55,12 @@ winsw: a Windows service through WinSW; give its exe with -WinSW. none: start it
 Default: winsw if -WinSW is given, otherwise task.
 .PARAMETER WinSW
 Path to WinSW's exe (https://github.com/winsw/winsw), for -Service winsw.
+.PARAMETER Updates
+auto: check every hour for a release MEH has published and update to it (bin\update.ps1,
+scheduled task "eTimetable update"). off: update by hand. Default: auto.
+.PARAMETER Upgrade
+Put this release in place of the install in -Dir, keeping its settings, and put the old files
+back if it does not answer. bin\update.ps1 runs this; nothing is asked.
 .PARAMETER Yes
 Do not ask; use the parameters and the defaults.
 .PARAMETER DryRun
@@ -81,6 +87,8 @@ param(
 	[string]$FcmKey = "",
 	[string]$Service = "",
 	[string]$WinSW = "",
+	[string]$Updates = "",
+	[switch]$Upgrade,
 	[switch]$Yes,
 	[switch]$DryRun
 )
@@ -89,7 +97,10 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 2
 
 $Here = Split-Path -Parent $PSScriptRoot
-$ReleaseVersion = (Split-Path -Leaf $Here) -replace '^etimetable-server-', ''
+# from the server's jar, so a renamed folder does not matter
+$ReleaseVersion = Get-ChildItem (Join-Path $Here "lib\server-*.jar") -ErrorAction SilentlyContinue | Select-Object -First 1 |
+	ForEach-Object { $_.BaseName -replace '^server-', '' }
+if (-not $ReleaseVersion) { Write-Host "install.ps1: no lib\server-*.jar next to bin\; run it from the unpacked release zip"; exit 1 }
 $Asked = $PSBoundParameters
 
 function Say([string]$Text) { Write-Host $Text }
@@ -139,6 +150,149 @@ function Native([string]$What, [scriptblock]$Command) {
 # UTF-8 without a byte order mark, which Windows PowerShell 5.1 cannot write otherwise
 function WriteText([string]$Path, [string[]]$Lines) {
 	[IO.File]::WriteAllLines($Path, $Lines, (New-Object Text.UTF8Encoding $false))
+}
+
+## Starting and stopping, for an install and for -Upgrade
+
+function ServerProcesses {
+	$libDir = (Join-Path $Dir "lib\").ToLowerInvariant()
+	return @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
+			Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($libDir) })
+}
+
+# new jars under a running server can crash it
+function StopServer {
+	$task = Get-ScheduledTask -TaskName "eTimetable" -ErrorAction SilentlyContinue
+	$svc = Get-Service -Name "etimetable" -ErrorAction SilentlyContinue
+	if ($DryRun) {
+		if ($task -or $svc) { Say "  would stop the running server" }
+		return
+	}
+	if ($task) { Stop-ScheduledTask -TaskName "eTimetable" }
+	if ($svc -and $svc.Status -ne "Stopped") { Stop-Service -Name "etimetable" }
+	# @() because a function returns nothing, not an empty list, when no server runs
+	$running = @(ServerProcesses)
+	foreach ($p in $running) { Stop-Process -Id $p.ProcessId -Force }
+	if ($task -or $svc -or $running.Count -gt 0) { Say "  stopped the running server"; Start-Sleep 3 }
+}
+
+function StartServer([string]$How) {
+	if ($DryRun) { return }
+	switch ($How) {
+		"task" { Start-ScheduledTask -TaskName "eTimetable" }
+		"winsw" { Start-Service -Name "etimetable" }
+		default {
+			Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"`"$serviceBat`" >> `"$logs\server.log`" 2>&1`"" -WorkingDirectory $Dir -WindowStyle Hidden
+		}
+	}
+}
+
+# bin\service.bat starts the server with the Java found, whoever runs it
+function WriteServiceBat {
+	if ($DryRun) { return }
+	New-Item -ItemType Directory -Force -Path $logs | Out-Null
+	WriteText $serviceBat @(
+		"@echo off",
+		"rem Written by bin\install.ps1: the server with the Java it found.",
+		"set `"JAVA_HOME=$JavaHome`"",
+		"call `"%~dp0server.bat`" %*"
+	)
+}
+
+# Waits up to 3 minutes for the server to answer, as $Want if given.
+function HealthOk([string]$Want) {
+	$target = if ($ListenHost -eq "0.0.0.0") { "127.0.0.1" } else { $ListenHost }
+	$url = "http://${target}:$Port/api/v1/health"
+	if ($DryRun) { Say "  would wait for $url"; return $true }
+	foreach ($i in 1..90) {
+		try {
+			$health = Invoke-RestMethod -UseBasicParsing -TimeoutSec 5 $url
+			if ($health.status -eq "ok" -and (-not $Want -or $health.version -eq $Want)) {
+				Say "  $url answers$(if ($Want) { " as $Want" })"
+				return $true
+			}
+		} catch {
+			# not listening yet
+		}
+		Start-Sleep 2
+		if ($i % 10 -eq 0) { Say "  still starting..." }
+		# a server that already stopped will not answer: no need to wait the 3 minutes
+		if ($i -ge 8 -and @(ServerProcesses).Count -eq 0) { Say "  the server stopped; see the logs in $logs"; return $false }
+	}
+	return $false
+}
+
+function WaitForHealth([string]$Want) {
+	if (-not (HealthOk $Want)) { Fail "the server did not answer on port $Port within 3 minutes; see the logs in $logs" }
+}
+
+function RegisterUpdates {
+	Step "Updates"
+	if ($Updates -eq "off") { Say "  automatic updates off: bin\update.ps1 updates by hand"; return }
+	if ($DryRun) { Say "  would register the scheduled task `"eTimetable update`", every hour"; return }
+	if (-not (IsAdministrator)) { Say "  not an administrator, so no automatic updates: run bin\update.ps1 by hand"; return }
+	$script = Join-Path $Dir "bin\update.ps1"
+	$action = New-ScheduledTaskAction -Execute "cmd.exe" -WorkingDirectory $Dir `
+		-Argument "/c `"powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`" -Dir `"$Dir`" >> `"$logs\update.log`" 2>&1`""
+	$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(10) -RepetitionInterval (New-TimeSpan -Hours 1) -RandomDelay (New-TimeSpan -Minutes 20)
+	$principal = New-ScheduledTaskPrincipal -UserId "S-1-5-18" -LogonType ServiceAccount -RunLevel Highest
+	$taskSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+	Register-ScheduledTask -TaskName "eTimetable update" -Action $action -Trigger $trigger -Principal $principal -Settings $taskSettings -Force | Out-Null
+	Say "  every hour, scheduled task `"eTimetable update`"; log in $logs\update.log"
+}
+
+function Setting([string]$Name) {
+	$line = Get-Content (Join-Path $Dir "conf\etimetable.env") | Where-Object { $_ -like "$Name=*" } | Select-Object -Last 1
+	if (-not $line) { return "" }
+	return ($line.Substring($Name.Length + 1)).Trim("'", '"')
+}
+
+if ($Upgrade) {
+	if (-not $Dir) { Fail "-Upgrade needs -Dir" }
+	$Dir = [IO.Path]::GetFullPath($Dir)
+	if (-not (Test-Path (Join-Path $Dir "conf\etimetable.env"))) { Fail "-Upgrade needs an install in $Dir" }
+	if (-not $DryRun -and -not (IsAdministrator)) { Fail "run it from an administrator prompt" }
+	$Port = [int](Setting "ETT_PORT")
+	if ($Port -eq 0) { $Port = 8080 }
+	$ListenHost = Setting "ETT_HOST"
+	if (-not $ListenHost) { $ListenHost = "0.0.0.0" }
+	$serviceBat = Join-Path $Dir "bin\service.bat"
+	$logs = Join-Path $Dir "logs"
+	if (-not $JavaHome -and (Test-Path $serviceBat)) {
+		$JavaHome = (Select-String -Path $serviceBat -Pattern 'set "JAVA_HOME=(.*)"' | Select-Object -First 1).Matches.Groups[1].Value
+	}
+	$how = if (Get-ScheduledTask -TaskName "eTimetable" -ErrorAction SilentlyContinue) { "task" }
+	elseif (Get-Service -Name "etimetable" -ErrorAction SilentlyContinue) { "winsw" } else { "none" }
+	$old = Get-ChildItem (Join-Path $Dir "lib\server-*.jar") | Select-Object -First 1 | ForEach-Object { $_.BaseName -replace '^server-', '' }
+
+	Step "Upgrade from $old to $ReleaseVersion"
+	StopServer
+	# service\ stays: a WinSW service is registered to the exe in it
+	$previous = Join-Path $Dir "previous"
+	if (Test-Path $previous) { Remove-Item -Recurse -Force $previous }
+	New-Item -ItemType Directory -Force -Path $previous | Out-Null
+	foreach ($item in @("bin", "lib", "README.txt")) {
+		if (Test-Path (Join-Path $Dir $item)) { Move-Item (Join-Path $Dir $item) $previous }
+	}
+	Copy-Item -Recurse -Force (Join-Path $Here "bin"), (Join-Path $Here "lib"), (Join-Path $Here "README.txt") $Dir
+	Copy-Item -Recurse -Force (Join-Path $Here "conf\proxy\*") (Join-Path $Dir "conf\proxy")
+	Copy-Item -Force (Join-Path $Here "conf\etimetable.env.example") (Join-Path $Dir "conf")
+	WriteServiceBat
+	StartServer $how
+	if (HealthOk $ReleaseVersion) {
+		Say "  $ReleaseVersion is running; the old files are in $previous"
+		exit 0
+	}
+	Say "  $ReleaseVersion did not answer; putting $old back"
+	StopServer
+	foreach ($item in @("bin", "lib", "README.txt")) {
+		$current = Join-Path $Dir $item
+		if (Test-Path $current) { Remove-Item -Recurse -Force $current }
+		if (Test-Path (Join-Path $previous $item)) { Move-Item (Join-Path $previous $item) $Dir }
+	}
+	StartServer $how
+	if (-not (HealthOk $old)) { Say "  the old version does not answer either; see the logs in $logs" }
+	exit 1
 }
 
 ## The questions
@@ -201,6 +355,9 @@ if ($FcmKey) {
 	if ($fcmJson -notmatch '"type"\s*:\s*"service_account"') { Fail "$FcmKey is not a Firebase service account key" }
 }
 
+$Updates = Ask "Updates" "Update automatically when MEH publishes a release (auto/off)" "auto"
+if ($Updates -notin @("auto", "off")) { Fail "-Updates is auto or off, not `"$Updates`"" }
+
 foreach ($name in @("Address", "ListenHost", "DbUrl", "DbPassword", "PostgresPassword", "AdminEmail", "AndroidUrl", "IosUrl")) {
 	CheckValue $name (Get-Variable -Name $name -ValueOnly)
 }
@@ -220,7 +377,7 @@ if (-not $JavaHome) {
 }
 $javaExe = Join-Path $JavaHome "bin\java.exe"
 if (-not $JavaHome -or -not (Test-Path $javaExe)) {
-	Fail "Java 21 or newer is needed (for example Eclipse Temurin 21); install it, or point -JavaHome at one"
+	Fail "a JDK 21 or newer is needed (for example Eclipse Temurin 21 JDK); install it, or point -JavaHome at one"
 }
 # java -version writes to stderr, which "Stop" would turn into an error
 $ErrorActionPreference = "Continue"
@@ -228,6 +385,10 @@ $javaVersion = & $javaExe -version 2>&1 | ForEach-Object { "$_" } | Select-Objec
 $ErrorActionPreference = "Stop"
 if ($javaVersion -notmatch 'version "(2[1-9]|[3-9][0-9])') { Fail "Java 21 or newer is needed, found: $javaVersion in $JavaHome" }
 Say "  found: $javaVersion, in $JavaHome"
+# updates build from source: they need the compiler, not only the runtime
+if ($Updates -eq "auto" -and -not (Test-Path (Join-Path $JavaHome "bin\javac.exe"))) {
+	Say "  warning: this is a runtime without javac.exe; updates need a JDK 21"
+}
 
 ## Database
 
@@ -269,20 +430,8 @@ if ($Database -eq "local") {
 ## Files
 
 Step "Files"
-# new jars under a running server can crash it
-$task = Get-ScheduledTask -TaskName "eTimetable" -ErrorAction SilentlyContinue
 $svc = Get-Service -Name "etimetable" -ErrorAction SilentlyContinue
-if ($DryRun) {
-	if ($task -or $svc) { Say "  would stop the running server" }
-} else {
-	if ($task) { Stop-ScheduledTask -TaskName "eTimetable" }
-	if ($svc -and $svc.Status -ne "Stopped") { Stop-Service -Name "etimetable" }
-	$libDir = (Join-Path $Dir "lib\").ToLowerInvariant()
-	$running = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
-			Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($libDir) })
-	foreach ($p in $running) { Stop-Process -Id $p.ProcessId -Force }
-	if ($task -or $svc -or $running.Count -gt 0) { Say "  stopped the running server"; Start-Sleep 3 }
-}
+StopServer
 if ($Here -ne $Dir) {
 	if ($DryRun) {
 		Say "  would copy bin, lib, service, conf\proxy and README.txt to $Dir"
@@ -344,35 +493,9 @@ if ($DryRun) {
 
 ## Start
 
-# bin\service.bat starts the server with the Java found above, whoever runs it
 $serviceBat = Join-Path $Dir "bin\service.bat"
 $logs = Join-Path $Dir "logs"
-if (-not $DryRun) {
-	New-Item -ItemType Directory -Force -Path $logs | Out-Null
-	WriteText $serviceBat @(
-		"@echo off",
-		"rem Written by bin\install.ps1: the server with the Java it found.",
-		"set `"JAVA_HOME=$JavaHome`"",
-		"call `"%~dp0server.bat`" %*"
-	)
-}
-
-function WaitForHealth {
-	$target = if ($ListenHost -eq "0.0.0.0") { "127.0.0.1" } else { $ListenHost }
-	$url = "http://${target}:$Port/api/v1/health"
-	if ($DryRun) { Say "  would wait for $url"; return }
-	foreach ($i in 1..90) {
-		try {
-			$health = Invoke-RestMethod -UseBasicParsing -TimeoutSec 5 $url
-			if ($health.status -eq "ok") { Say "  $url answers"; return }
-		} catch {
-			# not listening yet
-		}
-		Start-Sleep 2
-		if ($i % 10 -eq 0) { Say "  still starting..." }
-	}
-	Fail "the server did not answer at $url within 3 minutes; see the logs in $logs"
-}
+WriteServiceBat
 
 # the admin password is only needed until the account exists
 function ForgetAdminPassword {
@@ -411,14 +534,13 @@ switch ($Service) {
 		Say "  Windows service etimetable, automatic; logs in $logs"
 	}
 	"none" {
-		if (-not $DryRun) {
-			Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"`"$serviceBat`" >> `"$logs\server.log`" 2>&1`"" -WorkingDirectory $Dir -WindowStyle Hidden
-		}
+		StartServer "none"
 		Say "  no service: running in the background for now; start it again with $serviceBat"
 	}
 }
-WaitForHealth
+WaitForHealth $ReleaseVersion
 ForgetAdminPassword
+RegisterUpdates
 
 Step "Done"
 $base = if ($Address) { $Address } else { "http://<this machine>:$Port" }

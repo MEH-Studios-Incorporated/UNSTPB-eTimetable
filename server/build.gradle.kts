@@ -64,10 +64,10 @@ tasks.distTar {
     enabled = false
 }
 
-// the installer is run directly, like bin/server
+// the installer and the updater are run directly, like bin/server
 listOf(tasks.distZip, tasks.installDist).forEach { task ->
     task.configure {
-        filesMatching("**/bin/install.sh") { permissions { unix("rwxr-xr-x") } }
+        filesMatching("**/bin/*.sh") { permissions { unix("rwxr-xr-x") } }
     }
 }
 
