@@ -91,6 +91,7 @@ fun AnnouncementsScreen(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
+            leadingIcon = { Icon(EtIcons.Search, contentDescription = null) },
             label = { Text(stringResource(R.string.announcements_search)) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )

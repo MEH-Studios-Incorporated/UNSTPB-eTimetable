@@ -213,7 +213,7 @@ fun ActivitySheet(
                     building?.name?.takeIf {
                         it != building.code
                     },
-                ).joinToString(", "),
+                ).joinToString(", ").ifEmpty { stringResource(R.string.not_listed) },
             )
             Person(activity.type.roleLabel(), dataset.professorsById[activity.professorId], ::open)
             if (activity.type != ActivityType.COURSE) {

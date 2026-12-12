@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -46,6 +47,7 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import net.mehstudios.etimetable.android.R
 import net.mehstudios.etimetable.android.ui.components.BrandBar
+import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.LinkText
 import net.mehstudios.etimetable.android.ui.components.PageBar
 import net.mehstudios.etimetable.android.ui.components.dayName
@@ -98,6 +100,7 @@ fun ProfessorsScreen(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
+            leadingIcon = { Icon(EtIcons.Search, contentDescription = null) },
             label = { Text(stringResource(R.string.prof_search)) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )

@@ -53,21 +53,13 @@ Open:
   "Evenimente" reaches the screen edge and will clip with a larger font.
 - Sign-up and sign-in keep the button disabled until every field is
   filled, with no hint of which one is missing.
-- Onboarding shows the programme's code ("IEDEEE") where the dataset has
-  its name; selected chips are a grey fill while the enrollment cards use
-  a blue outline; a step with one choice still needs a tap.
-- The class sheet says "Not in the timetable yet" for a missing professor
-  but leaves out a missing room without a word.
-- Searches in Announcements and Professors have no magnifier icon; the
-  one in Subjects has.
+- Onboarding's selected chips are a grey fill while the enrollment cards
+  use a blue outline.
 - On a weekend every professor says "Nothing more today", with nothing
   about when they next teach.
-- In Romanian, "Proiect · 4 ore" counts four slots of two hours and reads
-  as four hours; the bar starts with the English word "Offline".
-- The professor page writes a course for both half-groups as "1541E/A
-  1541E/B" instead of "1541E".
-- The Erasmus picker: a subject without classes expands to nothing, and
-  an expanded subject's name scrolls away from its slots.
+- In Romanian the offline bar starts with the English word "Offline".
+- The Erasmus picker: an expanded subject's name scrolls away from its
+  slots.
 - The widget shows the next class day by its weekday only ("Joi" on a
   Saturday, two days ahead) with no date, and the widget picker calls it
   "Today's timetable".

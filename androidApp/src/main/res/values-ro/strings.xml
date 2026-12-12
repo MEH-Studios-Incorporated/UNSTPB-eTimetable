@@ -58,6 +58,7 @@
     <string name="onb_half">Semigrupa pentru laboratoare</string>
     <string name="onb_both_halves">Nu știu încă</string>
     <string name="onb_search">Caută materii</string>
+    <string name="onb_no_classes">Nu are încă ore în orar.</string>
     <plurals name="onb_subjects_picked">
         <item quantity="one">%1$d oră aleasă</item>
         <item quantity="few">%1$d ore alese</item>
@@ -186,9 +187,9 @@
     <string name="subject_fits">Doar ce se potrivește în orarul meu</string>
     <string name="subject_fits_hint">Ascunde orele care se suprapun</string>
     <plurals name="subject_slots">
-        <item quantity="one">%1$d oră</item>
-        <item quantity="few">%1$d ore</item>
-        <item quantity="other">%1$d de ore</item>
+        <item quantity="one">%1$d interval</item>
+        <item quantity="few">%1$d intervale</item>
+        <item quantity="other">%1$d de intervale</item>
     </plurals>
     <string name="subject_in_timetable">În orarul tău</string>
     <string name="subject_your_group">Grupa ta</string>
