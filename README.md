@@ -93,8 +93,12 @@ are still open.
 
 ## Install
 
-Not available yet. Test builds will appear on the releases page first, then
-in Google Play and the App Store.
+The apps are not available yet. Test builds will appear on the releases
+page first, then in Google Play and the App Store.
+
+The server is for the university's IT: the release zip has an installer for
+Linux (with or without Docker) and one for Windows. See
+[docs/deploy.md](docs/deploy.md).
 
 ## How it works
 
@@ -102,8 +106,8 @@ A Kotlin Multiplatform module holds the data model, the sync and the
 schedule logic (overlap checks, week parity, "what is next"), with a local
 SQLite database so everything works offline. The Android app and widget are
 written with Jetpack Compose and Glance, the iOS app and widget with SwiftUI
-and WidgetKit, and both call the shared module directly. A Kotlin server,
-shipped as a Docker image the university runs itself, serves the timetable,
+and WidgetKit, and both call the shared module directly. A Kotlin server, which
+the university installs and runs itself (with Docker or without), serves the timetable,
 holds student accounts, sends push notifications and has the dashboard where
 the faculty enters each semester's timetable. Details in
 [docs/architecture.md](docs/architecture.md).

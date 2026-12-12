@@ -23,7 +23,7 @@ jobs:
       - name: Writing rules
         run: tools/check-writing.sh
       - name: Lint shell scripts
-        run: shellcheck tools/*.sh tools/*/*.sh
+        run: shellcheck tools/*.sh tools/*/*.sh server/src/dist/bin/*.sh
       - name: Check Python syntax
         run: python3 -m py_compile tools/faima-timetable/*.py
       - name: Check JavaScript syntax
@@ -101,6 +101,26 @@ jobs:
           grep -q 'settings from the settings file' "$RUNNER_TEMP/bundle.log"
           kill %1
           docker rm -f bundle-db
+      - name: The installer sets up a service and a local database
+        run: |
+          sudo systemctl start postgresql
+          rm -rf "$RUNNER_TEMP/etimetable-server-0.0.1"
+          unzip -q server/build/distributions/etimetable-server-0.0.1.zip -d "$RUNNER_TEMP"
+          ett_install() {
+            sudo "$RUNNER_TEMP/etimetable-server-0.0.1/bin/install.sh" --yes --mode native \
+              --java-home "$JAVA_HOME" --port 8091 "$@"
+          }
+          ett_install --address https://etimetable.example.test --admin-email ci@example.test
+          health=$(curl -sf localhost:8091/api/v1/health)
+          jq -e '.address == "https://etimetable.example.test"' <<<"$health"
+          sudo journalctl -u etimetable | grep -q 'Created the first admin account'
+          sudo grep -qx 'ETT_ADMIN_PASSWORD=' /opt/etimetable-server/conf/etimetable.env
+          # again, as when a setting changes: the same server comes back, the old settings stay
+          ett_install --address https://etimetable2.example.test
+          curl -sf localhost:8091/api/v1/health | jq -e --arg id "$(jq -r .serverId <<<"$health")" \
+            '.serverId == $id and .address == "https://etimetable2.example.test"'
+          sudo sh -c 'ls /opt/etimetable-server/conf/etimetable.env.2*'
+          sudo systemctl stop etimetable
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       # The image built from source for both architectures, as the release builds it
@@ -123,6 +143,14 @@ jobs:
           curl -sf localhost:8080/api/v1/health | grep -q '"version":"0.0.1"'
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/dataset)" = 404
           docker compose -f deploy/docker-compose.yml down -v
+      - name: The installer sets up the Docker install
+        run: |
+          dir="$RUNNER_TEMP/docker-install"
+          "$RUNNER_TEMP/etimetable-server-0.0.1/bin/install.sh" --yes --mode docker --dir "$dir" \
+            --image etimetable-server:ci --port 8092 --admin-email ci@example.test
+          curl -sf localhost:8092/api/v1/health | grep -q '"version":"0.0.1"'
+          docker compose -f "$dir/docker-compose.yml" logs server | grep -q 'Created the first admin account'
+          docker compose -f "$dir/docker-compose.yml" down -v
 
   # The install without Docker on Windows: built from source with gradlew.bat and
   # no Android SDK, then started with bin\server.bat against the runner's PostgreSQL.
@@ -168,6 +196,28 @@ jobs:
           if ($health.version -ne '0.0.1') { throw "the server did not answer as 0.0.1" }
           if (-not (Select-String -Path $log -Pattern 'settings from the settings file' -Quiet)) { throw 'the settings file was not read' }
           Stop-Process -Id $server.Id -Force
+      # Windows PowerShell 5.1, as on Windows Server; the database from the step above
+      - name: The installer sets up a scheduled task
+        shell: powershell
+        run: |
+          $release = Join-Path $env:RUNNER_TEMP 'etimetable-server-0.0.1'
+          Remove-Item -Recurse -Force $release
+          Expand-Archive server\build\distributions\etimetable-server-0.0.1.zip -DestinationPath $env:RUNNER_TEMP
+          $install = Join-Path $release 'bin\install.ps1'
+          $common = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $install, '-Yes', '-Port', '8091', '-PostgresPassword', $env:PGPASSWORD)
+          powershell @common -Address https://etimetable.example.test -AdminEmail ci@example.test
+          if ($LASTEXITCODE -ne 0) { throw 'the installer failed' }
+          $first = Invoke-RestMethod http://localhost:8091/api/v1/health
+          if ($first.address -ne 'https://etimetable.example.test') { throw "wrong address: $($first.address)" }
+          if (-not (Select-String -Path C:\eTimetable\logs\server.log -Pattern 'Created the first admin account' -Quiet)) { throw 'no first admin' }
+          # again, as when a setting changes: the same server comes back, the old settings stay
+          powershell @common -Address https://etimetable2.example.test
+          if ($LASTEXITCODE -ne 0) { throw 'the second install failed' }
+          $second = Invoke-RestMethod http://localhost:8091/api/v1/health
+          if ($second.serverId -ne $first.serverId -or $second.address -ne 'https://etimetable2.example.test') { throw 'the reinstall changed the server' }
+          if (-not (Get-ChildItem C:\eTimetable\conf\etimetable.env.2*)) { throw 'the old settings were not kept' }
+          Get-Content C:\eTimetable\logs\server.log -Tail 5
+          Stop-ScheduledTask -TaskName eTimetable
 
   ios:
     # a fixed image: macos-latest has twice waited 15 minutes without a runner

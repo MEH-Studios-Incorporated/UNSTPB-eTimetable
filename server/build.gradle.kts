@@ -45,16 +45,30 @@ dependencies {
     testImplementation(platform(libs.embedded.postgres.binaries.bom))
 }
 
-// The install without Docker: bin/, lib/, and conf/ and service/ from src/dist.
-// It unpacks to etimetable-server-<version>/ and works on Linux and Windows.
+// The release zip: bin/ (with the installers), lib/, and conf/ and service/ from src/dist,
+// for the install without Docker on Linux and Windows; docker/ for bin/install.sh --mode docker.
+// It unpacks to etimetable-server-<version>/.
 distributions {
     main {
         distributionBaseName = "etimetable-server"
+        contents {
+            from(rootProject.file("deploy")) {
+                include("docker-compose.yml", ".env.example")
+                into("docker")
+            }
+        }
     }
 }
 
 tasks.distTar {
     enabled = false
+}
+
+// the installer is run directly, like bin/server
+listOf(tasks.distZip, tasks.installDist).forEach { task ->
+    task.configure {
+        filesMatching("**/bin/install.sh") { permissions { unix("rwxr-xr-x") } }
+    }
 }
 
 tasks.jar {

@@ -6,6 +6,12 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- Installers for the server, in the release zip: `bin/install.sh` for
+  Linux (with or without Docker) and `bin\install.ps1` for Windows. They
+  ask for the address, the proxy, the database and the first administrator,
+  or take everything as options, then create the database, install a
+  service that starts with the machine and check that the server answers.
+  Running one again changes the settings and keeps the old ones.
 - The server can move to a new address without a new app release. The
   apps ask the server where it is twice a day and follow it, over HTTPS
   only and only to an address that answers as the same server, so a move

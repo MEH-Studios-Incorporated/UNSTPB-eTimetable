@@ -10,15 +10,76 @@ upgraded.
 | --- | --- | --- |
 | Runs on | Linux, or any machine with Docker | Linux or Windows |
 | Needs | Docker with Compose | Java 21 (a JDK, to also build from source) and PostgreSQL 13 or newer |
-| Get it from | the release's source archive (it holds `deploy/`) | `etimetable-server-X.Y.Z.zip` on the release page |
+| Get it from | `etimetable-server-X.Y.Z.zip` (its `docker/` folder), or `deploy/` in the source | `etimetable-server-X.Y.Z.zip` on the release page |
 | Database | started with it, in a container | the university's own, or one installed next to it |
 | Settings | `deploy/.env` | `conf/etimetable.env` in the server's folder |
-| Runs as | Docker restarts it | a systemd unit or a Windows service (both included) |
+| Runs as | Docker restarts it | a systemd unit, a Windows scheduled task or a Windows service |
+| Installer | `bin/install.sh --mode docker` | `bin/install.sh` (Linux), `bin\install.ps1` (Windows) |
 
 The settings are the same in both, with the same names (`## Settings`
 below); only the database address is given differently.
 
-## With Docker
+## The installer
+
+The zip has an installer for each system. It asks for the address, the
+proxy, the database and the first administrator, then sets everything up,
+starts the server and waits until it answers. Every question is also an
+option, so IT can script it, and a second run changes the settings: the old
+settings file is kept next to the new one, with the date in its name.
+
+Linux, as root, from the unpacked zip:
+
+```sh
+sudo etimetable-server-X.Y.Z/bin/install.sh                 # asks
+sudo etimetable-server-X.Y.Z/bin/install.sh --help          # every option
+sudo etimetable-server-X.Y.Z/bin/install.sh --yes --mode native \
+  --address https://etimetable.faima.upb.ro --admin-email it@upb.ro \
+  --java-home /usr/lib/jvm/temurin-21-jdk-amd64
+sudo etimetable-server-X.Y.Z/bin/install.sh --dry-run       # shows, changes nothing
+```
+
+- `--mode native` installs to `/opt/etimetable-server`, creates the
+  database in the PostgreSQL on the machine (or uses another one with
+  `--database existing --db-url ...`), and adds a systemd service run by a
+  new system user `etimetable`. `--install-packages` installs a missing
+  Java 21 or PostgreSQL with apt or dnf.
+- `--mode docker` writes `docker-compose.yml` and `.env` to `/opt/etimetable`
+  and starts the published image with its own PostgreSQL container.
+
+Windows, from an administrator PowerShell, without Docker:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File etimetable-server-X.Y.Z\bin\install.ps1
+Get-Help .\etimetable-server-X.Y.Z\bin\install.ps1 -Detailed      # every parameter
+```
+
+It installs to `C:\eTimetable`, creates the database in a local PostgreSQL
+(it asks for the password of the `postgres` user) or uses an existing one,
+and starts the server with Windows. By default that is a scheduled task run
+as SYSTEM, which needs nothing outside Windows. `-Service winsw -WinSW
+path\to\WinSW.exe` makes it a real Windows service instead.
+
+On both systems:
+
+- The database password is a new random one unless given. The settings file
+  can be read only by its owner (Linux) or by Administrators and SYSTEM
+  (Windows).
+- The first administrator gets a random password. It is shown once at the
+  end, and removed from the settings file as soon as the account exists.
+- A server already running from the install folder is stopped before its
+  files are replaced.
+- The service runs on the Java the installer found, recorded in the systemd
+  unit or in `bin\service.bat`. `sudo` drops `JAVA_HOME`: pass `--java-home`
+  if Java is not on root's PATH.
+
+CI runs both installers for real on every pull request: Linux with a
+systemd service and a new database, Linux with Docker, and Windows
+PowerShell 5.1 with a scheduled task. Each of these, except Docker, also
+runs a second time over the first install.
+
+The sections below do the same by hand.
+
+## With Docker, by hand
 
 ```sh
 cp deploy/.env.example deploy/.env    # set ETT_DB_PASSWORD to a long random value
@@ -32,7 +93,7 @@ machine from the source instead, add `--build`: only Docker is needed, and
 compiles only the server and needs no Android SDK. On our development
 machine the first build took 201 seconds, most of it downloading libraries.
 
-## Without Docker
+## Without Docker, by hand
 
 1. Install Java 21 (for example Eclipse Temurin 21) and PostgreSQL 13 or
    newer. Create a database and a user that owns it:
