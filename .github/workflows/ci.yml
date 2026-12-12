@@ -195,14 +195,17 @@ jobs:
           Get-Content $log -Tail 20
           if ($health.version -ne '0.0.1') { throw "the server did not answer as 0.0.1" }
           if (-not (Select-String -Path $log -Pattern 'settings from the settings file' -Quiet)) { throw 'the settings file was not read' }
+          # $server is the cmd.exe behind server.bat; java runs under it
           Stop-Process -Id $server.Id -Force
+          Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" | Where-Object { $_.CommandLine -like "*$home_*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
       # Windows PowerShell 5.1, as on Windows Server; the database from the step above
       - name: The installer sets up a scheduled task
         shell: powershell
         run: |
-          $release = Join-Path $env:RUNNER_TEMP 'etimetable-server-0.0.1'
-          Remove-Item -Recurse -Force $release
-          Expand-Archive server\build\distributions\etimetable-server-0.0.1.zip -DestinationPath $env:RUNNER_TEMP
+          $unpacked = Join-Path $env:RUNNER_TEMP 'installer'
+          Expand-Archive server\build\distributions\etimetable-server-0.0.1.zip -DestinationPath $unpacked
+          $release = Join-Path $unpacked 'etimetable-server-0.0.1'
           $install = Join-Path $release 'bin\install.ps1'
           $common = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $install, '-Yes', '-Port', '8091', '-PostgresPassword', $env:PGPASSWORD)
           powershell @common -Address https://etimetable.example.test -AdminEmail ci@example.test
