@@ -77,9 +77,11 @@ cd iosApp && xcodegen generate && open iosApp.xcodeproj
 ```
 
 Push notifications need a Firebase project. Without one everything builds
-and runs, with no push. To try them, add the Android app's values from the
-Firebase console (Project settings, Your apps) to the ignored
-`~/.gradle/gradle.properties`:
+and runs, with no push. To try them, register an Android app with the
+package name `net.mehstudios.etimetable` in a Firebase project of your own
+(another package name gives the app no working token), then add its
+values from the Firebase console (Project settings, Your apps) to the
+ignored `~/.gradle/gradle.properties`:
 
 ```properties
 firebaseAppId=1:123456789012:android:0123456789abcdef

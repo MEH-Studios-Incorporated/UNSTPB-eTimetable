@@ -83,10 +83,15 @@ change tags, the timetable report form (it reaches the dashboard), the
 list and table layouts, a font scale of 1.3 (after the fix below) and the
 home screen widget.
 
-Still to test: push notifications and the in-app announcement bar (the
-development server has no Firebase account, so they need a staging server
-with the maintainer's keys), an event with a picture, a tablet,
-animations turned off, the public page, and iOS once the app exists.
+Push, tested with a Firebase project for development: an announcement
+reaches the phone in the background (Markdown stripped from the text),
+tapping it opens the announcement and reading it removes the
+notification; with the app open the bar shows instead of a notification;
+an event arrives on its own channel and opens the event, with its
+picture, Markdown and link.
+
+Still to test: a tablet, animations turned off, the public page, and iOS
+once the app exists.
 
 ## Done
 
