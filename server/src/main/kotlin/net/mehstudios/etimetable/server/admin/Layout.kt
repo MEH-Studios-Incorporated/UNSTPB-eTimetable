@@ -57,15 +57,15 @@ enum class Section(
         "/admin/students",
         "Conturi",
         "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c1-3 3-4 6-4s5 1 6 4M16 11a3 3 0 1 0 0-6M18 15c2 1 3 2 3 4",
-        Access.ADMINS,
+        Access.STUDENTS,
     ),
-    ADMINS("Administratori", "/admin/admins", null, "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z", Access.ADMINS),
+    ADMINS("Administratori", "/admin/admins", null, "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z", Access.ACCOUNTS),
     API_TOKENS(
         "Tokenuri API",
         "/admin/api-tokens",
         null,
         "M8 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11 13l8-8M16 8l3 3M14 10l2 2",
-        Access.ADMINS,
+        Access.ACCOUNTS,
     ),
     SERVER("Server", "/admin/server", "Sistem", "M4 4h16v6H4zM4 14h16v6H4zM8 7h1M8 17h1", Access.SERVER),
     AUDIT("Jurnal", "/admin/audit", null, "M8 4h11v16H8zM5 8h3M5 12h3M5 16h3M11 9h5M11 13h5", Access.SERVER),
@@ -76,6 +76,7 @@ fun roleName(role: AdminRole) = when (role) {
     AdminRole.ADMIN -> "Administrator"
     AdminRole.EDITOR -> "Editor"
     AdminRole.IT -> "IT"
+    AdminRole.SUPPORT -> "Suport"
 }
 
 /**

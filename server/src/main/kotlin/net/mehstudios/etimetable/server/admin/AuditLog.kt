@@ -76,13 +76,23 @@ class AuditLog(private val db: DataSource) {
     }
 }
 
-data class AuditFilter(val category: AuditCategory? = null, val adminEmail: String? = null, val text: String = "") {
+data class AuditFilter(
+    val category: AuditCategory? = null,
+    val adminEmail: String? = null,
+    val text: String = "",
+    /** Hide one category whatever the other filters say: support never sees student entries. */
+    val excludeCategory: AuditCategory? = null,
+) {
     fun sql(): Pair<String, List<Any>> {
         val parts = mutableListOf("true")
         val args = mutableListOf<Any>()
         if (category != null) {
             parts += "category = ?"
             args += category.name.lowercase()
+        }
+        if (excludeCategory != null) {
+            parts += "category <> ?"
+            args += excludeCategory.name.lowercase()
         }
         if (!adminEmail.isNullOrBlank()) {
             parts += "admin_email = ?"

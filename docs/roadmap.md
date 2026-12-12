@@ -16,14 +16,16 @@ doc it belongs to (`docs/deploy.md`, `docs/architecture.md` and so on).
 | A4 | A way to update both the apps and the backend remotely when a fix is needed. MEH runs the upgrades; each install builds the new version from source on its own system. | Done (#46). MEH controls updates (decided by the maintainer on 2026-12-12): publishing a release is the start. Every install checks our GitHub releases each hour, checks the tag's signature, backs up the database, builds from source and switches, going back to the old version if the new one does not answer. Each update, or failed update, is in the audit log. The server tells older apps to update (`minAppVersion`). It does not need A7: nothing reaches into the university's network. See `docs/deploy.md`, "Updates". |
 | A5 | Full documentation, technical and non-technical, kept separate. | Done (#47): the guides for people without technical knowledge are in `docs/guides/` (students in Romanian and English, the dashboard for staff, an overview for the faculty's management, all but the English student guide in Romanian); the technical ones stay in `docs/`, with `deploy.md` as the one guide for IT (now also restoring a backup, the network, lost access, removing it, troubleshooting). `docs/README.md` lists them all, and `AGENTS.md` says which guide a change updates. CI runs the restore steps the IT guide gives. |
 | A6 | Account types: is there a role for system administrators or IT, besides faculty staff, with a page for the server's settings? | Done (#48). The role IT opens only the dashboard's Server page and the system part of the log, nothing of the faculty's or the students' data (decided by the maintainer on 2026-12-12). The Server page shows the version, updates, the settings (secrets only as set), the database, push, the machine and the backups; settings still change only through the installer, so the settings file stays the one source. `bin/reset-admin.sh` (and `service.bat --reset-admin` on Windows) gives IT a way back in when no administrator can sign in. |
-| A7 | Support access for MEH, so we can help when something breaks on the university's server. | Not started. It has to be visible and under the university's control: an account their administrators create and can switch off, recorded in the log, never a hidden way in. |
+| A7 | Support access for Multimedia Entertainment Hub LLC, so we can help when something breaks on the university's server. | Done (#51). Support access that Multimedia Entertainment Hub LLC operates, not the university (decided by the maintainer on 2026-12-12, reversing the earlier plan and amending `AGENTS.md`, section 1). A built-in account, on by default, shown on the Administratori page and documented in `docs/deploy.md`, that the dashboard cannot disable, delete or demote. It has full control of the server except the students' personal data: the Studenți page is closed to it, the audit log hides student entries, and problem reports show the problem without the student's name or email. It signs in with a password MSINC holds; only a one-way Argon2id verifier ships in the source, and the account rejects every login until the maintainer sets the real password (`bin/server --hash-password`). Every action it takes is in the audit log. Because the university runs the server from public source on its own hardware, it can still remove the account at the server level. The Server page also offers a diagnostics download (state, settings without secrets, recent log) for support and IT. |
 
-Account types (A6): students (the apps); dashboard administrators
-(everything, including accounts and the log); dashboard editors (timetable,
-announcements, events, problem reports); dashboard IT (the server's state
-and the system log). Server settings live in the settings file the
-installer writes; the dashboard shows them and changes only whether two-step
-sign-in is required for everyone.
+Account types: students (the apps); dashboard administrators (everything,
+including accounts and the log); dashboard editors (timetable, announcements,
+events, problem reports); dashboard IT (the server's state and the system
+log); dashboard support, the account Multimedia Entertainment Hub LLC
+operates (everything an administrator can except the students' personal
+data). Server settings live in the settings file the installer writes; the
+dashboard shows them and changes only whether two-step sign-in is required
+for everyone.
 
 ## B. The apps and the dashboard
 
@@ -86,3 +88,4 @@ animations turned off, the public page, and iOS once the app exists.
 - A4, updates: #46.
 - A5, documentation: #47.
 - A6, the IT role, the Server page and the reset from the machine: #48.
+- A7, the support account we operate: #51.

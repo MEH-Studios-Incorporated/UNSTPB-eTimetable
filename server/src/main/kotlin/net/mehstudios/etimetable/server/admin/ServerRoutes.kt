@@ -3,7 +3,12 @@
 
 package net.mehstudios.etimetable.server.admin
 
+import io.ktor.http.ContentDisposition
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.server.html.respondHtml
+import io.ktor.server.response.header
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import kotlinx.html.FlowContent
 import kotlinx.html.a
@@ -28,6 +33,7 @@ import net.mehstudios.etimetable.server.ServerSetup
 import net.mehstudios.etimetable.server.Services
 import java.io.File
 import java.lang.management.ManagementFactory
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.time.Instant
 
@@ -108,10 +114,22 @@ internal fun Route.serverRoutes(services: Services) {
                         pushCard(setup)
                         machineCard(state)
                         backupsCard(state)
+                        supportCard()
+                        diagnosticsCard()
                     }
                 }
             }
         }
+    }
+    // A plain-text snapshot for support and IT: state, settings without secrets, recent log.
+    page("/server/diagnostics", services, Access.SERVER) { _ ->
+        val text = diagnosticsText(serverState(services), services.setup)
+        val name = "etimetable-diagnostic-${LocalDate.now()}.txt"
+        call.response.header(
+            HttpHeaders.ContentDisposition,
+            ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, name).toString(),
+        )
+        call.respondText(text, ContentType.Text.Plain)
     }
 }
 
@@ -175,8 +193,8 @@ private fun FlowContent.updatesCard(s: ServerState) {
             }
         }
         p("ov-foot") {
-            +"Serverul se actualizează singur, în cel mult o oră de la o versiune nouă publicată de MEH, "
-            +"dacă actualizările automate sunt pornite la instalare. "
+            +"Serverul se actualizează singur, în cel mult o oră de la o versiune nouă publicată de "
+            +"Multimedia Entertainment Hub LLC, dacă actualizările automate sunt pornite la instalare. "
             +"Fiecare actualizare face întâi o copie a bazei de date."
         }
     }
@@ -310,6 +328,98 @@ private fun FlowContent.backupsCard(s: ServerState) {
             +"Copiile de la actualizări nu ajung: IT-ul face și una în fiecare noapte, pe alt calculator "
             +"(docs/deploy.md, \"Backups\")."
         }
+    }
+}
+
+private fun FlowContent.supportCard() {
+    card("Acces suport") {
+        p {
+            +"Multimedia Entertainment Hub LLC, care dezvoltă și întreține aplicația, are un cont de suport "
+            +"integrat (${SupportAccount.EMAIL}), ca să poată ajuta când un server se blochează. Contul este "
+            +"pornit mereu, apare în pagina Administratori și nu poate fi oprit din panou. Tot ce face ajunge "
+            +"în jurnal, ca pentru orice cont."
+        }
+        p("ov-foot") {
+            +"Are control deplin asupra serverului, cu o excepție: nu vede datele studenților (nume, email, "
+            +"telefon, pagina Studenți). Detalii în docs/deploy.md."
+        }
+    }
+}
+
+private fun FlowContent.diagnosticsCard() {
+    card("Diagnostic") {
+        p {
+            +"Un fișier text cu starea serverului, setările (fără parole sau chei) și ultimele linii de jurnal "
+            +"din sesiunea curentă, de atașat la o sesizare."
+        }
+        p("ov-foot") {
+            a(href = "/admin/server/diagnostics", classes = "more") { +"Descarcă diagnosticul" }
+        }
+    }
+}
+
+private fun diagnosticsText(s: ServerState, setup: ServerSetup): String {
+    val c = setup.config
+    fun shown(value: String?, empty: String) = value?.takeIf { it.isNotBlank() } ?: empty
+    val settings = if (c == null) {
+        listOf("(serverul rulează din mediul de dezvoltare, setările nu sunt cunoscute)")
+    } else {
+        listOf(
+            "ETT_PUBLIC_URL = ${shown(c.publicUrl, "(nesetată)")}",
+            "ETT_BEHIND_PROXY = ${if (c.behindProxy) "da" else "nu"}",
+            "ETT_HOST = ${c.host}",
+            "ETT_PORT = ${c.port}",
+            "ETT_DB_URL = ${c.database.url.substringBefore('?')}",
+            "ETT_DB_USER = ${c.database.user}",
+            "ETT_DB_PASSWORD = ${if (c.database.password.isBlank()) "(goală)" else "(setată)"}",
+            "ETT_ANDROID_URL = ${shown(c.downloads.android, "(goală)")}",
+            "ETT_IOS_URL = ${shown(c.downloads.ios, "(goală)")}",
+            "ETT_FCM_SERVICE_ACCOUNT = ${if (c.fcmServiceAccount.isNullOrBlank()) "(goală)" else "(setată)"}",
+            "ETT_ADMIN_EMAIL = ${shown(c.firstAdminEmail, "(goală)")}",
+            "ETT_ADMIN_PASSWORD = ${if (c.firstAdminPassword.isNullOrBlank()) "(goală)" else "(setată)"}",
+        )
+    }
+    val runtime = Runtime.getRuntime()
+    return buildString {
+        appendLine("eTimetable diagnostic")
+        appendLine("Generat: ${Instant.fromEpochMilliseconds(System.currentTimeMillis())}")
+        appendLine("Versiune: ${s.version}")
+        appendLine("Pornit: ${s.startedAt}")
+        appendLine("Id server: ${s.serverId ?: "necunoscut"}")
+        appendLine("Versiune API: $API_VERSION; aplicația cerută: $MIN_APP_VERSION")
+        appendLine(
+            "PostgreSQL: ${s.postgres}; baza: ${s.database}; mărime: ${bytes(s.databaseBytes)}; " +
+                "structura: ${s.schemaVersion ?: "necunoscută"}",
+        )
+        appendLine("Notificări: ${setup.pushProject?.let { "pornite ($it)" } ?: "oprite"}")
+        appendLine(
+            "Calculator: ${if (s.inDocker) "Docker" else "fără Docker"}, " +
+                "${System.getProperty(
+                    "os.name",
+                )} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}, " +
+                "Java ${System.getProperty("java.runtime.version")}, ${runtime.availableProcessors()} procesoare",
+        )
+        appendLine("Memorie: ${bytes(runtime.totalMemory() - runtime.freeMemory())} din ${bytes(runtime.maxMemory())}")
+        if (s.diskFree != null && s.diskTotal != null) {
+            appendLine("Spațiu: ${bytes(s.diskFree)} liber din ${bytes(s.diskTotal)}")
+        }
+        if (s.failedVersions.isNotEmpty()) appendLine("Actualizări eșuate: ${s.failedVersions.joinToString()}")
+        appendLine()
+        appendLine("Setări (fără parole sau chei):")
+        settings.forEach { appendLine("  $it") }
+        appendLine()
+        appendLine("Ultimele actualizări:")
+        if (s.updates.isEmpty()) {
+            appendLine("  (niciuna)")
+        } else {
+            s.updates.forEach {
+                appendLine("  ${it.at}  ${it.summary}")
+            }
+        }
+        appendLine()
+        appendLine("Jurnal (din sesiunea curentă):")
+        val log = LogBuffer.recent()
+        if (log.isEmpty()) appendLine("  (gol)") else log.forEach { appendLine("  $it") }
     }
 }
 
