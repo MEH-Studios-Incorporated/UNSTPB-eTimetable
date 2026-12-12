@@ -92,9 +92,9 @@ private fun lockedText(minutes: Int) =
 
 private fun Route.ownAccountRoutes(services: Services) {
     // the old address, still linked from bookmarks
-    page("/password", services) { _ -> call.respondRedirect("/admin/account") }
+    page("/password", services, Access.ANYONE) { _ -> call.respondRedirect("/admin/account") }
 
-    page("/account", services) { admin ->
+    page("/account", services, Access.ANYONE) { admin ->
         val sessions = services.admins.sessions(admin.id)
         val logins = services.admins.recentLogins(admin.id)
         val twoStep = services.admins.twoStepEnabled(admin.id)
@@ -122,7 +122,7 @@ private fun Route.ownAccountRoutes(services: Services) {
         }
     }
 
-    action("/account/password", services) { admin ->
+    action("/account/password", services, Access.ANYONE) { admin ->
         val form = call.receiveParameters()
         val password = form["password"].orEmpty()
         val result = try {
@@ -136,11 +136,11 @@ private fun Route.ownAccountRoutes(services: Services) {
         call.respondRedirect("/admin/account?$result")
     }
 
-    page("/account/two-step", services) { admin ->
+    page("/account/two-step", services, Access.ANYONE) { admin ->
         val secret = services.admins.newTotpSecret()
         call.respondHtml { twoStepSetupPage(admin, secret, error = null) }
     }
-    action("/account/two-step", services) { admin ->
+    action("/account/two-step", services, Access.ANYONE) { admin ->
         val form = call.receiveParameters()
         val secret = runCatching { base32Decode(form["secret"].orEmpty()) }.getOrNull()
             ?: return@action call.respondRedirect("/admin/account/two-step")
@@ -157,7 +157,7 @@ private fun Route.ownAccountRoutes(services: Services) {
             call.respondHtml(HttpStatusCode.UnprocessableEntity) { twoStepSetupPage(admin, secret, e.message) }
         }
     }
-    action("/account/two-step/off", services) { admin ->
+    action("/account/two-step/off", services, Access.ANYONE) { admin ->
         val result = try {
             services.admins.disableTotp(admin.id, password = call.receiveParameters()["password"].orEmpty())
             services.audit.record(admin, AuditCategory.ACCOUNTS, "a oprit autentificarea în doi pași")
@@ -168,7 +168,7 @@ private fun Route.ownAccountRoutes(services: Services) {
         call.respondRedirect("/admin/account?$result")
     }
 
-    action("/account/sessions/{session}/end", services) { admin ->
+    action("/account/sessions/{session}/end", services, Access.ANYONE) { admin ->
         val id = uuid(call.parameters["session"]) ?: return@action call.respond(HttpStatusCode.NotFound)
         if (services.admins.endSession(admin.id, id)) {
             services.audit.record(admin, AuditCategory.ACCOUNTS, "a închis una dintre sesiunile sale")
@@ -176,7 +176,7 @@ private fun Route.ownAccountRoutes(services: Services) {
         if (id == admin.sessionId) return@action call.respondRedirect("/admin/login")
         call.respondRedirect("/admin/account?${msg("Sesiunea a fost închisă.")}")
     }
-    action("/account/sessions/end-others", services) { admin ->
+    action("/account/sessions/end-others", services, Access.ANYONE) { admin ->
         val ended = services.admins.endSessions(admin.id, keep = admin.sessionId)
         if (ended >
             0

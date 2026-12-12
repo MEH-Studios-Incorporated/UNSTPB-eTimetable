@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
@@ -123,6 +124,8 @@ fun EtRoot(
     val tooOld by container.address.tooOld.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var editingEnrollment by rememberSaveable { mutableStateOf(false) }
+    // leaving the group page without saving goes back to the profile it was opened from
+    var backToProfile by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (askForPush == null) askForPush = withContext(Dispatchers.IO) { Push.shouldAsk(context) }
@@ -174,7 +177,14 @@ fun EtRoot(
                                 }
                             }
                         },
-                        onCancel = if (state.profile?.enrollment != null) ({ editingEnrollment = false }) else null,
+                        onCancel = if (state.profile?.enrollment != null) {
+                            {
+                                backToProfile = true
+                                editingEnrollment = false
+                            }
+                        } else {
+                            null
+                        },
                     )
                 }
                 // Push.shouldAsk is false below Android 13, which has no such permission
@@ -196,6 +206,8 @@ fun EtRoot(
                         openAnnouncement = openAnnouncement,
                         openEvent = openEvent,
                         onAnnouncementOpened = onOpened,
+                        openProfile = backToProfile,
+                        onProfileOpened = { backToProfile = false },
                         alert = alert,
                         onAlertDone = container.alerts::dismiss,
                         online = online,
@@ -257,6 +269,8 @@ private fun MainScreen(
     openAnnouncement: String?,
     openEvent: String?,
     onAnnouncementOpened: () -> Unit,
+    openProfile: Boolean,
+    onProfileOpened: () -> Unit,
     alert: AnnouncementAlert?,
     onAlertDone: (AnnouncementAlert) -> Unit,
     online: Boolean,
@@ -276,7 +290,8 @@ private fun MainScreen(
     val dataset = state.dataset ?: return
     val profile = state.profile ?: return
     var tab by rememberSaveable { mutableStateOf(Tab.TIMETABLE) }
-    var showProfile by rememberSaveable { mutableStateOf(false) }
+    var showProfile by rememberSaveable { mutableStateOf(openProfile) }
+    LaunchedEffect(Unit) { if (openProfile) onProfileOpened() }
     var announcementId by rememberSaveable { mutableStateOf<String?>(null) }
     // asked for by a notification or the in-app bar before the sync has brought it
     var pendingAnnouncement by rememberSaveable { mutableStateOf<String?>(null) }
@@ -394,14 +409,15 @@ private fun MainScreen(
             )
         },
         topBar = {
-            Column {
+            // the update bar pads itself under the status bar; the offline bar sits below it
+            Column(if (tooOld) Modifier else Modifier.statusBarsPadding()) {
                 if (tooOld) UpdateBar(onUpdate)
                 AnimatedVisibility(
-                    visible = !online,
+                    visible = !online || state.lastSyncFailed,
                     enter = slideInVertically() + fadeIn(),
                     exit =
                     slideOutVertically() + fadeOut(),
-                ) { OfflineBar(state.checkedAt) }
+                ) { OfflineBar(state.checkedAt, serverDown = online) }
             }
         },
         bottomBar = {

@@ -18,14 +18,20 @@ import net.mehstudios.etimetable.android.R
 import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import kotlin.time.Instant
 
-/** The thin bar of docs/screens.md, shown only while there is no connection. */
+/**
+ * The thin bar of docs/screens.md, shown while there is no connection or, with [serverDown],
+ * while the phone is online but the last sync could not reach the server.
+ */
 @Composable
-fun OfflineBar(checkedAt: Instant?, modifier: Modifier = Modifier) {
+fun OfflineBar(checkedAt: Instant?, serverDown: Boolean, modifier: Modifier = Modifier) {
     val text = if (checkedAt == null) {
-        stringResource(R.string.offline_never)
+        stringResource(if (serverDown) R.string.server_down else R.string.offline_never)
     } else {
         val at = checkedAt.toLocalDateTime(FacultyTimeZone)
-        stringResource(R.string.offline_since, "${at.date.longLabel()}, ${at.time.toString().take(5)}")
+        stringResource(
+            if (serverDown) R.string.server_down_since else R.string.offline_since,
+            "${at.date.longLabel(capitalized = false)}, ${at.time.toString().take(5)}",
+        )
     }
     Text(
         text = text,

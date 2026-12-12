@@ -42,6 +42,7 @@ import net.mehstudios.etimetable.server.admin.AuditCategory
 import net.mehstudios.etimetable.server.admin.AuditLog
 import net.mehstudios.etimetable.server.admin.ComposeDrafts
 import net.mehstudios.etimetable.server.admin.ImportDrafts
+import net.mehstudios.etimetable.server.admin.MachineReset
 import net.mehstudios.etimetable.server.admin.adminApiRoutes
 import net.mehstudios.etimetable.server.admin.adminRoutes
 import net.mehstudios.etimetable.server.admin.respondAdminError
@@ -63,6 +64,7 @@ import net.mehstudios.etimetable.server.reports.TimetableReports
 import net.mehstudios.etimetable.server.site.siteRoutes
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
+import java.io.File
 import javax.sql.DataSource
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.hours
@@ -78,11 +80,30 @@ fun main(args: Array<String>) {
         // the connection pool's threads would keep the process alive
         exitProcess(0)
     }
+    // IT's way back into the dashboard, on the server's machine: --reset-admin EMAIL
+    if (args.size == 2 && args[0] == "--reset-admin") {
+        val db = createDataSource(ServerConfig.load().first.database)
+        migrate(db)
+        val reset = runBlocking { resetAdmin(AdminAccounts(db), AuditLog(db), args[1]) }
+        println(
+            "${reset.email}: " +
+                (if (reset.created) "new administrator account" else "administrator again, two-step sign-in off") +
+                ", signed out everywhere.\nTemporary password, shown only now: ${reset.password}\n" +
+                "Sign in at /admin with it; the dashboard then asks for a new one.",
+        )
+        exitProcess(0)
+    }
     val (config, source) = ServerConfig.load()
     LoggerFactory.getLogger("eTimetable").info("eTimetable {}, settings from {}", ServerConfig.version, source)
     val db = createDataSource(config.database)
     migrate(db)
-    val services = Services(db, pushSenders(config.fcmServiceAccount), googleClockCheck())
+    val senders = pushSenders(config.fcmServiceAccount)
+    val setup = ServerSetup(
+        config = config,
+        settingsFile = SettingsFile.locate(System.getenv()),
+        pushProject = (senders[PushPlatform.ANDROID] as? FcmSender)?.projectId,
+    )
+    val services = Services(db, senders, googleClockCheck(), setup)
     if (runBlocking { services.admins.bootstrap(config.firstAdminEmail, config.firstAdminPassword) }) {
         LoggerFactory.getLogger("eTimetable").info("Created the first admin account, {}", config.firstAdminEmail)
     }
@@ -98,6 +119,18 @@ fun main(args: Array<String>) {
     }.start(wait = true)
 }
 
+/** [AdminAccounts.resetFromMachine], written to the audit log as the server's own entry. */
+internal suspend fun resetAdmin(admins: AdminAccounts, audit: AuditLog, email: String): MachineReset {
+    val reset = admins.resetFromMachine(email)
+    val summary = if (reset.created) {
+        "Contul de administrator ${reset.email} a fost creat de pe calculatorul serverului (--reset-admin)"
+    } else {
+        "Contul ${reset.email} a primit din nou acces de administrator de pe calculatorul serverului " +
+            "(--reset-admin): parolă temporară nouă, fără autentificare în doi pași"
+    }
+    audit.record(null, "eTimetable", AuditCategory.SYSTEM, summary)
+    return reset
+}
 internal fun updateFailedNote(version: String, stayed: String, stage: String): String {
     val what = if (stage == "build") "nu s-a putut construi" else "nu a pornit"
     return "Actualizarea la versiunea $version $what; serverul a rămas la versiunea $stayed"
@@ -142,10 +175,22 @@ internal fun loggedPath(path: String): String = PUSH_TOKEN_PATH.replace(path, "$
 internal fun googleClockCheck() = ClockCheck(HttpDateClock(GOOGLE_TOKEN_URL))
 
 /** [clockCheck] lets publishing report a wrong clock; null skips the check, as in tests. */
+/** How this server was started, for the dashboard's Server page. */
+data class ServerSetup(
+    val config: ServerConfig? = null,
+    val settingsFile: File? = null,
+    /** The Firebase project push goes through, or null when push is off. */
+    val pushProject: String? = null,
+    /** The install folder; null when run from Gradle or an IDE. */
+    val home: File? = SettingsFile.installHome(),
+    val inDocker: Boolean = File("/.dockerenv").exists(),
+)
+
 class Services(
     val db: DataSource,
     pushSenders: Map<PushPlatform, PushSender> = emptyMap(),
     clockCheck: ClockCheck? = null,
+    val setup: ServerSetup = ServerSetup(),
 ) {
     val datasets = DatasetRepository(db)
     val announcements = AnnouncementRepository(db)

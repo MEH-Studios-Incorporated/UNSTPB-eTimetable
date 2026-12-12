@@ -177,7 +177,7 @@ private fun ProfileMenu(
                         synced == null -> stringResource(R.string.never_synced)
                         else -> stringResource(
                             R.string.last_sync,
-                            "${synced.date.longLabel()}, ${synced.time.toString().take(5)}",
+                            "${synced.date.longLabel(capitalized = false)}, ${synced.time.toString().take(5)}",
                         )
                     },
                     chevron = false,

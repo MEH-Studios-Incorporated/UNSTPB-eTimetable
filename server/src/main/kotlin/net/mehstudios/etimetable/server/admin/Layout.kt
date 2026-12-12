@@ -32,8 +32,17 @@ import kotlinx.html.style
 import kotlinx.html.title
 import kotlinx.html.unsafe
 
-/** A dashboard section in the sidebar, under its [group] heading when it starts one. */
-enum class Section(val label: String, val href: String, val group: String?, val icon: String) {
+/**
+ * A dashboard section in the sidebar, under its [group] heading when it starts one, shown to
+ * the roles its [access] allows.
+ */
+enum class Section(
+    val label: String,
+    val href: String,
+    val group: String?,
+    val icon: String,
+    val access: Access = Access.STAFF,
+) {
     OVERVIEW("Prezentare", "/admin", null, "M4 11l8-6 8 6v8H4z"),
     SEMESTERS("Semestre și orar", "/admin/semesters", "Orar", "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"),
     SCHEDULE("Gestionare orar", "/admin/schedule", null, "M4 4h16v16H4zM4 10h16M10 4v16"),
@@ -48,19 +57,26 @@ enum class Section(val label: String, val href: String, val group: String?, val 
         "/admin/students",
         "Conturi",
         "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c1-3 3-4 6-4s5 1 6 4M16 11a3 3 0 1 0 0-6M18 15c2 1 3 2 3 4",
+        Access.ADMINS,
     ),
-    ADMINS("Administratori", "/admin/admins", null, "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"),
+    ADMINS("Administratori", "/admin/admins", null, "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z", Access.ADMINS),
     API_TOKENS(
         "Tokenuri API",
         "/admin/api-tokens",
         null,
         "M8 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11 13l8-8M16 8l3 3M14 10l2 2",
+        Access.ADMINS,
     ),
-    AUDIT("Jurnal", "/admin/audit", null, "M8 4h11v16H8zM5 8h3M5 12h3M5 16h3M11 9h5M11 13h5"),
+    SERVER("Server", "/admin/server", "Sistem", "M4 4h16v6H4zM4 14h16v6H4zM8 7h1M8 17h1", Access.SERVER),
+    AUDIT("Jurnal", "/admin/audit", null, "M8 4h11v16H8zM5 8h3M5 12h3M5 16h3M11 9h5M11 13h5", Access.SERVER),
 }
 
-/** Sections only administrators see: other admins, the log, and the students' personal data. */
-private val ADMIN_ONLY = setOf(Section.ADMINS, Section.API_TOKENS, Section.STUDENTS, Section.AUDIT)
+/** The dashboard's name for each role. */
+fun roleName(role: AdminRole) = when (role) {
+    AdminRole.ADMIN -> "Administrator"
+    AdminRole.EDITOR -> "Editor"
+    AdminRole.IT -> "IT"
+}
 
 /**
  * Every dashboard page: the sidebar with the sections, a top bar with the teaching week and
@@ -119,8 +135,16 @@ private fun FlowContent.sidebar(admin: Admin, current: Section?) {
         }
         nav {
             attributes["aria-label"] = "Secțiuni"
-            Section.entries.filter { it !in ADMIN_ONLY || admin.role == AdminRole.ADMIN }.forEach { section ->
-                if (section.group != null) div("group") { +section.group }
+            // a group's heading shows above its first section this role can open
+            var group: String? = null
+            var shownGroup: String? = null
+            Section.entries.forEach { section ->
+                group = section.group ?: group
+                if (!section.access.allows(admin.role)) return@forEach
+                if (group != shownGroup) {
+                    shownGroup = group
+                    group?.let { div("group") { +it } }
+                }
                 a(href = section.href, classes = if (section == current) "active" else null) {
                     if (section == current) attributes["aria-current"] = "page"
                     unsafe { +svgIcon(section.icon) }
@@ -137,7 +161,7 @@ private fun FlowContent.sidebar(admin: Admin, current: Section?) {
         }
         div("who") {
             span("email") { +admin.email }
-            span("role") { +(if (admin.role == AdminRole.ADMIN) "Administrator" else "Editor") }
+            span("role") { +roleName(admin.role) }
             div("links") {
                 a(href = "/admin/account") { +"Contul meu" }
                 a(href = "/") {

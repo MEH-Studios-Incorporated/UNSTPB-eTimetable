@@ -107,7 +107,9 @@ offline too.
 
 After the first sync everything works offline: the timetable, subjects,
 professors and downloaded announcements. A thin bar says how old the data
-is. What you change offline (an added class, for example) is sent when you
+is. The same bar says "The server is not answering" when you are online
+but the faculty's server is not; the timetable on the phone still works.
+What you change offline (an added class, for example) is sent when you
 are back online.
 
 If a red bar says "This version of the app no longer works with the

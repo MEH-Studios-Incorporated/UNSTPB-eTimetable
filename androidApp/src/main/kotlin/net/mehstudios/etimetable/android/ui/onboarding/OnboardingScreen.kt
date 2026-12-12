@@ -3,6 +3,7 @@
 
 package net.mehstudios.etimetable.android.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -98,6 +99,7 @@ fun OnboardingScreen(
     var lastResult by remember { mutableStateOf<ActionResult?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    BackHandler(enabled = onCancel != null && !busy) { onCancel?.invoke() }
 
     fun submit(enrollment: Enrollment) {
         busy = true

@@ -16,6 +16,8 @@
     <string name="offline_since">Offline. Data from %1$s.</string>
     <string name="update_needed">This version of the app no longer works with the server. Update it to keep the timetable up to date.</string>
     <string name="update_action">Update</string>
+    <string name="server_down_since">The server is not answering. Data from %1$s.</string>
+    <string name="server_down">The server is not answering. Try again later.</string>
     <string name="offline_never">Offline. Connect once to download the timetable.</string>
     <string name="no_semester">The faculty has not published this semester\'s timetable yet.</string>
 

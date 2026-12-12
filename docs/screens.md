@@ -244,8 +244,12 @@ university.
 ## Offline
 
 After the first sync every screen works without a connection. A thin bar
-says "Offline, timetable from <date and time>" while there is no
-connection; nothing else changes.
+under the status bar says "Offline. Datele sunt din <date and time>" while
+there is no connection, with the weekday in lower case as it is
+mid-sentence; nothing else changes. When the phone is online but the last
+sync could not reach the server (the server is down, or answers with an
+error), the same bar says "Serverul nu răspunde. Datele sunt din <date and
+time>" until a sync works.
 
 When the server needs a newer app (its `minAppVersion`), a red bar above
 everything says this version no longer works with the server, with an

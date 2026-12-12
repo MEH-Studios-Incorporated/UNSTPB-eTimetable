@@ -600,7 +600,7 @@ install_docker() {
 	fi
 	run cp -R "$HERE/conf/proxy" "$DIR/"
 	run mkdir -p "$DIR/bin"
-	run cp "$HERE/bin/update.sh" "$DIR/bin/"
+	run cp "$HERE/bin/update.sh" "$HERE/bin/reset-admin.sh" "$DIR/bin/"
 	say "  $DIR/docker-compose.yml"
 
 	step "Settings"

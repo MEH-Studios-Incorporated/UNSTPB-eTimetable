@@ -79,7 +79,7 @@ Student
   registered it, at most 10 per student, removed when the session ends).
 
 Admin
-: id, email, password hash, role (admin or editor), whether it is disabled,
+: id, email, password hash, role (admin, editor or it), whether it is disabled,
   whether the password is a temporary one to change at the next sign-in, and
   the TOTP secret with the last code step used when two-step sign-in is on.
   Sessions keep their browser, address, start and last activity; every
