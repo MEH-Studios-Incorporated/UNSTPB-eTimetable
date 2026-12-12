@@ -3,7 +3,7 @@
 """
 Converts FAIMA's timetable workbooks (one per study year, one tab per
 programme or series, the grid layout the faculty publishes) into the CSV the
-dashboard imports (docs/admin.md).
+dashboard imports (docs/guides/administrare.md).
 
 Development aid only: it reads the faculty's current layout with heuristics
 and prints every cell it could not understand. In production an administrator

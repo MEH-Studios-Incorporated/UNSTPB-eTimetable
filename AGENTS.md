@@ -128,7 +128,11 @@ Write like a person who knows the project, not like a chatbot.
    is usually faster than a long automated run.
 3. Update the docs in the same branch: README when behaviour visible to
    users changes, `docs/` for internals and decisions, `CHANGELOG.md` under
-   `Unreleased` for anything a user would notice.
+   `Unreleased` for anything a user would notice. The guides in
+   `docs/guides/` follow what people see: a change to the app's screens goes
+   into both student guides (`studenti.md` and `students.md`), a change to
+   the dashboard into `administrare.md`, and a change to installing or
+   running the server into `docs/deploy.md`. `docs/README.md` lists them.
 4. Commit (section 3), push, open a pull request:
 
    ```

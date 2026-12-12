@@ -142,6 +142,20 @@ jobs:
             "SELECT summary FROM audit_log WHERE category = 'system' ORDER BY id" | tee "$RUNNER_TEMP/system.log"
           grep -q 'actualizat de la versiunea 0.0.1 la 0.0.2' "$RUNNER_TEMP/system.log"
           grep -q 'versiunea 0.0.3 nu a pornit' "$RUNNER_TEMP/system.log"
+          # the restore in docs/deploy.md, from the backup before 0.0.2; the marker made
+          # after the backup must be gone
+          serverId=$(curl -sf localhost:8091/api/v1/health | jq -r .serverId)
+          sudo -u postgres psql -q -d etimetable -c 'CREATE TABLE restore_marker ()'
+          backup=$(sudo sh -c 'ls /opt/etimetable-server/backups/etimetable-0.0.1-*.sql.gz')
+          sudo systemctl stop etimetable
+          sudo -u postgres dropdb etimetable
+          sudo -u postgres createdb -O etimetable etimetable
+          sudo gunzip -c "$backup" |
+            sudo -u postgres psql -q -v ON_ERROR_STOP=1 etimetable
+          sudo systemctl start etimetable
+          for _ in $(seq 1 60); do curl -sf localhost:8091/api/v1/health >/dev/null && break; sleep 2; done
+          curl -sf localhost:8091/api/v1/health | jq -e --arg id "$serverId" '.status == "ok" and .serverId == $id'
+          sudo -u postgres psql -tAc "SELECT to_regclass('restore_marker') IS NULL" etimetable | grep -qx t
           sudo systemctl stop etimetable
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -175,6 +189,21 @@ jobs:
           "$dir/bin/update.sh" --source "$GITHUB_WORKSPACE" --version 0.0.2
           curl -sf localhost:8092/api/v1/health | grep -q '"version":"0.0.2"'
           ls "$dir"/backups/etimetable-0.0.1-*.sql.gz
+          # the restore in docs/deploy.md
+          serverId=$(curl -sf localhost:8092/api/v1/health | jq -r .serverId)
+          (
+            cd "$dir"
+            docker compose exec -T db sh -c 'psql -q -U "$POSTGRES_USER" -c "CREATE TABLE restore_marker ()" "$POSTGRES_DB"'
+            backup=$(ls backups/etimetable-0.0.1-*.sql.gz)
+            docker compose stop server
+            docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+            sudo gunzip -c "$backup" |
+              docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"'
+            docker compose start server
+            for _ in $(seq 1 60); do curl -sf localhost:8092/api/v1/health >/dev/null && break; sleep 2; done
+            curl -sf localhost:8092/api/v1/health | jq -e --arg id "$serverId" '.status == "ok" and .serverId == $id'
+            docker compose exec -T db sh -c 'psql -tA -U "$POSTGRES_USER" -c "SELECT to_regclass('"'restore_marker'"') IS NULL" "$POSTGRES_DB"' | grep -qx t
+          )
           docker compose -f "$dir/docker-compose.yml" down -v
 
   # The install without Docker on Windows: built from source with gradlew.bat and
@@ -252,7 +281,28 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'the update failed' }
           $third = Invoke-RestMethod http://localhost:8091/api/v1/health
           if ($third.version -ne '0.0.2' -or $third.serverId -ne $first.serverId) { throw "after the update: $($third.version)" }
-          if (-not (Get-ChildItem C:\eTimetable\backups\etimetable-0.0.1-*.dump)) { throw 'no backup before the update' }
+          $backup = (Get-ChildItem C:\eTimetable\backups\etimetable-0.0.1-*.dump | Select-Object -First 1).FullName
+          if (-not $backup) { throw 'no backup before the update' }
+          # the restore in docs/deploy.md; the marker made after the backup must be gone
+          $pg = $env:PGBIN
+          & "$pg\psql.exe" -U postgres -d etimetable -c 'CREATE TABLE restore_marker ()'
+          Stop-ScheduledTask -TaskName eTimetable
+          Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
+            Where-Object { $_.CommandLine -like '*C:\eTimetable\lib\*' } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          & "$pg\dropdb.exe" -U postgres etimetable
+          if ($LASTEXITCODE -ne 0) { throw 'dropdb failed: is the server still connected?' }
+          & "$pg\createdb.exe" -U postgres -O etimetable etimetable
+          & "$pg\pg_restore.exe" -U postgres -d etimetable --exit-on-error $backup
+          if ($LASTEXITCODE -ne 0) { throw 'pg_restore failed' }
+          Start-ScheduledTask -TaskName eTimetable
+          $restored = $null
+          for ($i = 0; $i -lt 60 -and -not $restored; $i++) {
+            try { $restored = Invoke-RestMethod http://localhost:8091/api/v1/health } catch { Start-Sleep 2 }
+          }
+          if (-not $restored -or $restored.status -ne 'ok' -or $restored.serverId -ne $first.serverId) { throw 'the restored server did not come back as the same server' }
+          $marker = & "$pg\psql.exe" -U postgres -d etimetable -tAc "SELECT to_regclass('restore_marker') IS NULL"
+          if ($marker -ne 't') { throw 'the restore kept a table made after the backup' }
           Stop-ScheduledTask -TaskName eTimetable
 
   ios:

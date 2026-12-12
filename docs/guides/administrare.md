@@ -76,12 +76,38 @@ cont fără ea ajunge, după parolă, la pagina unde o pornește și nu poate
 deschide altceva până nu termină; cine o are nu o mai poate opri. Pagina
 arată câte conturi active nu au pornit-o încă.
 
+### Conturile studenților
+
+Pagina **Studenți** (doar pentru administratori) arată conturile făcute în
+aplicație: numele, emailul, telefonul, grupa sau numărul de ore alese de un
+student Erasmus și ziua în care a fost creat contul. Se caută după email sau
+nume. Datele sunt cele scrise de studenți; nimic nu este verificat.
+
+Aplicația nu are încă "Am uitat parola" și nici un buton pentru ștergerea
+contului, așa că studenții vin la secretariat pentru amândouă:
+
+- Parolă nouă: scrii o parolă de cel puțin 8 caractere în dreptul
+  contului și apeși **Schimbă**, apoi i-o spui studentului. Studentul este
+  deconectat de pe toate telefoanele și se conectează din nou cu ea.
+- Ștergere: **Șterge**, apoi confirmi. Contul, alegerile lui și problemele
+  de orar trimise de el dispar și nu se pot recupera.
+
+Înainte de oricare dintre ele, verifică cine cere: emailul contului ar
+trebui să fie al persoanei din fața ta. Amândouă apar în **Jurnal**.
+
 ### Jurnal
 
 Pagina **Jurnal** (doar pentru administratori) arată cine a schimbat ce și
 când: conturi, orar, anunțuri, evenimente, probleme de orar și conturi de
 studenți. Se poate filtra după categorie și persoană și se poate căuta în
 text. Intrările nu se pot modifica sau șterge din panou.
+
+Categoria **Sistem și actualizări** o scrie serverul, sub numele
+"eTimetable": fiecare versiune nouă cu care a pornit ("Serverul a fost
+actualizat de la versiunea 0.4.0 la 0.4.1") și fiecare actualizare care nu
+a reușit. Actualizările le face serverul singur, în cel mult o oră și
+ceva de la publicarea lor; cât serverul repornește, panoul și aplicațiile
+nu îl pot accesa pentru scurt timp.
 
 ### Tokenuri API
 
@@ -211,7 +237,7 @@ Un tabel (Excel, LibreOffice sau Google Sheets) salvat ca CSV, cu un rând pe
 activitate. Cel mai simplu este să descarci orarul actual din pagina
 semestrului ("Descarcă orarul actual"), să îl modifici și să îl imporți
 înapoi. Un exemplu complet este în
-[`examples/orar-exemplu.csv`](examples/orar-exemplu.csv).
+[`examples/orar-exemplu.csv`](../examples/orar-exemplu.csv).
 
 Importul înlocuiește tot orarul semestrului. Dacă un rând are o greșeală, nu
 se salvează nimic și previzualizarea spune ce rând și ce anume. O sală sau un

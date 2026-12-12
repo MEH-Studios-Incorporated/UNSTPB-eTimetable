@@ -75,8 +75,8 @@ and looks like something the faculty would put its name on.
 - The server stores semesters, announcements and student accounts in
   PostgreSQL and serves them over its API, with Erasmus overlaps checked on
   the server too. It sends each new announcement to the registered Android
-  phones through Firebase Cloud Messaging. It runs from a Docker image next
-  to PostgreSQL.
+  phones through Firebase Cloud Messaging. It installs on Linux or Windows,
+  with Docker or without, and updates itself when we publish a release.
 - The faculty's dashboard at `/admin`: semesters and their holidays, the
   timetable imported from one spreadsheet (and exported back to it),
   announcements, events with their pictures, timetable problem reports, and
@@ -94,11 +94,14 @@ are still open.
 ## Install
 
 The apps are not available yet. Test builds will appear on the releases
-page first, then in Google Play and the App Store.
+page first, then in Google Play and the App Store. How to use them is in the
+student guide, in [Romanian](docs/guides/studenti.md) and
+[English](docs/guides/students.md).
 
 The server is for the university's IT: the release zip has an installer for
 Linux (with or without Docker) and one for Windows. See
-[docs/deploy.md](docs/deploy.md).
+[docs/deploy.md](docs/deploy.md). Every guide, for students, staff, IT and
+developers, is listed in [docs/README.md](docs/README.md).
 
 ## How it works
 
@@ -114,13 +117,8 @@ the faculty enters each semester's timetable. Details in
 
 ## Roadmap
 
-1. Design: screens and colors, agreed before any UI code.
-2. Project skeleton and CI for the apps and the server.
-3. Shared module: data model, week rules, overlap check, offline store.
-4. Server: API, accounts, admin dashboard, Docker image.
-5. Android app and widget, then push notifications.
-6. iOS app and widget.
-7. First release: Android build, server image and deployment notes.
+What is left to do, and where each item stands, is in
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Contributing
 
