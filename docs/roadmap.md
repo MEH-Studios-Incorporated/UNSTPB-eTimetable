@@ -32,11 +32,53 @@ into the dashboard when every administrator is locked out (`docs/deploy.md`,
 
 | # | Item | Where it stands |
 | --- | --- | --- |
-| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | Not started. Noted so far: on a weekend the public page shows the coming week and the dashboard the past one; the English "Announcements" tab label is cut off; the offline bar writes the weekday with a capital in mid-sentence ("Datele sunt din Marți"); the app has no "forgot password" and no "delete account" (students go to the secretariat; Google Play requires deleting the account from inside the app). |
+| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | In progress: the Android app on an emulator, first round on 12 December 2026. Fixed so far: the offline bar over the status bar, the weekday capital mid-sentence, no message when the server is down, Back on the group page. Open findings and what is still to test are listed below. |
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Not started. |
 | B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Partly there: one picture per event, Markdown text, one link, drafts and a live preview. No galleries, buttons, forms or polls. |
 | B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the import wizard, the week grid editor and the compose pages. Needs a review with a non-technical eye. |
 | B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Not started. The app keeps an offline copy after the first sync. It follows the server to a new address (A2), but uses one address at a time. |
+
+## B1 findings
+
+From the first round, Android emulator (API 37, 1080 x 2400), Romanian
+and English, light and dark, against the development server's seed data.
+
+Open:
+
+- The app has no "forgot password"; students go to the secretariat.
+- On a weekend the public page shows the coming week and the dashboard
+  the past one.
+- About the app lacks the terms of use, the open source licenses (the
+  Apache-licensed libraries and Libre Franklin's OFL ask for their notices
+  to ship with the app), "report a problem" and the last sync, all listed
+  in `docs/screens.md`. The privacy text does not say the account can be
+  deleted from the profile.
+- The tab bar: "Announcements" is cut to "Announcement" and drawn smaller;
+  "Evenimente" reaches the screen edge and will clip with a larger font.
+- Sign-up and sign-in keep the button disabled until every field is
+  filled, with no hint of which one is missing.
+- Onboarding shows the programme's code ("IEDEEE") where the dataset has
+  its name; selected chips are a grey fill while the enrollment cards use
+  a blue outline; a step with one choice still needs a tap.
+- The class sheet says "Not in the timetable yet" for a missing professor
+  but leaves out a missing room without a word.
+- Searches in Announcements and Professors have no magnifier icon; the
+  one in Subjects has.
+- On a weekend every professor says "Nothing more today", with nothing
+  about when they next teach.
+- In Romanian, "Proiect · 4 ore" counts four slots of two hours and reads
+  as four hours; the bar starts with the English word "Offline".
+- The professor page writes a course for both half-groups as "1541E/A
+  1541E/B" instead of "1541E".
+- The Erasmus picker: a subject without classes expands to nothing, and
+  an expanded subject's name scrolls away from its slots.
+- The development seed has a semester of 17 months (week 47); the
+  dashboard should warn about a semester that long (B4).
+
+Still to test: the widgets, push notifications and the in-app
+announcement bar, an event with a picture, the timetable report form, the
+change tags, the agenda and table layouts, a large font, a tablet,
+animations turned off, the public page, and iOS once the app exists.
 
 ## Done
 

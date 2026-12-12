@@ -67,9 +67,11 @@ private fun LocalDate.toJava(): java.time.LocalDate = java.time.LocalDate.of(yea
 
 private fun String.capitalized() = replaceFirstChar { it.titlecase(Locale.getDefault()) }
 
-/** "Miercuri, 28 octombrie" */
-fun LocalDate.longLabel(): String =
-    toJava().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())).capitalized()
+/** "Miercuri, 28 octombrie"; not [capitalized], as written mid-sentence ("miercuri", "Wednesday"). */
+fun LocalDate.longLabel(capitalized: Boolean = true): String =
+    toJava().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())).let {
+        if (capitalized) it.capitalized() else it
+    }
 
 /** "Mi" */
 fun LocalDate.dayInitials(): String = java.time.DayOfWeek.of(
