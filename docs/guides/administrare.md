@@ -57,6 +57,13 @@ autentificarea în doi pași (dacă și-a pierdut telefonul), îl poate
 dezactiva sau șterge. Ultimul administrator activ nu poate fi retrogradat,
 dezactivat sau șters, iar nimeni nu își face asta singur.
 
+Pe listă apare și un cont **Suport**, `support@mehstudios.net`, cu care
+Multimedia Entertainment Hub LLC ajută când serverul are o problemă. Vine cu
+aplicația, nu poate fi oprit, șters sau schimbat din panou și nu vede datele
+studenților (pagina **Studenți**, numele și emailul din problemele de orar,
+categoria de studenți din jurnal). Tot ce face apare în jurnal. Detalii în
+`docs/deploy.md`.
+
 ### Contul meu
 
 Din linkul **Contul meu** de jos din meniu fiecare:
@@ -104,7 +111,8 @@ când: conturi, orar, anunțuri, evenimente, probleme de orar și conturi de
 studenți. Se poate filtra după categorie și persoană și se poate căuta în
 text. Intrările nu se pot modifica sau șterge din panou.
 
-Un cont IT vede în jurnal doar categoria **Sistem și actualizări**.
+Un cont IT vede în jurnal doar categoria **Sistem și actualizări**. Contul
+de suport vede toate categoriile în afară de cea de studenți.
 Categoria **Sistem și actualizări** o scrie serverul, sub numele
 "eTimetable": fiecare versiune nouă cu care a pornit ("Serverul a fost
 actualizat de la versiunea 0.4.0 la 0.4.1") și fiecare actualizare care nu
@@ -114,12 +122,14 @@ nu îl pot accesa pentru scurt timp.
 
 ### Server
 
-Pagina **Server** (pentru administratori și IT) arată starea serverului:
-versiunea și ultimele actualizări, setările cu care a pornit (parolele și
-cheile doar ca "setată"), baza de date, notificările, calculatorul și
-copiile bazei de date făcute la actualizări. Nimic nu se schimbă de aici:
-setările le schimbă IT-ul rulând din nou instalatorul. Un cont IT ajunge
-aici direct după conectare.
+Pagina **Server** (pentru administratori, IT și suport) arată starea
+serverului: versiunea și ultimele actualizări, setările cu care a pornit
+(parolele și cheile doar ca "setată"), baza de date, notificările,
+calculatorul și copiile bazei de date făcute la actualizări. Nimic nu se
+schimbă de aici: setările le schimbă IT-ul rulând din nou instalatorul. Un
+cont IT ajunge aici direct după conectare. Tot de aici se descarcă un
+**Diagnostic**: un fișier text cu starea serverului, setările (fără parole
+sau chei) și ultimele linii de jurnal, de atașat la o sesizare.
 
 Dacă niciun administrator nu se mai poate conecta, IT-ul poate da înapoi
 accesul unui cont de pe calculatorul serverului (vezi `docs/deploy.md`,

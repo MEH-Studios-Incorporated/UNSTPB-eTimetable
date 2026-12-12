@@ -612,13 +612,16 @@ enum class Access(private val roles: Set<AdminRole>) {
     ANYONE(AdminRole.entries.toSet()),
 
     /** The faculty's work: semesters, timetable, announcements, events, problem reports. */
-    STAFF(setOf(AdminRole.ADMIN, AdminRole.EDITOR)),
+    STAFF(setOf(AdminRole.ADMIN, AdminRole.EDITOR, AdminRole.SUPPORT)),
 
-    /** Accounts, API tokens and the students' personal data. */
-    ADMINS(setOf(AdminRole.ADMIN)),
+    /** Dashboard accounts and API tokens. */
+    ACCOUNTS(setOf(AdminRole.ADMIN, AdminRole.SUPPORT)),
 
-    /** The server's state and the system part of the log, for the university's IT. */
-    SERVER(setOf(AdminRole.ADMIN, AdminRole.IT)),
+    /** The students' personal data: the one thing support cannot reach. */
+    STUDENTS(setOf(AdminRole.ADMIN)),
+
+    /** The server's state and the audit log, for IT and support. */
+    SERVER(setOf(AdminRole.ADMIN, AdminRole.IT, AdminRole.SUPPORT)),
     ;
 
     fun allows(role: AdminRole) = role in roles

@@ -430,6 +430,32 @@ size, push, the machine (Java, memory, free disk) and the backups the
 updater made. Nothing changes from there: settings change by running the
 installer again. Administrators see the same page.
 
+## Support access
+
+The product ships with one built-in account that Multimedia Entertainment Hub
+LLC uses to help when a deployment breaks: `support@mehstudios.net`, with the
+role "Suport". It is on by default and shows on the "Administratori" page. The
+dashboard cannot disable, delete or demote it, and it is not counted among the
+university's own administrators.
+
+It has the same reach as an administrator with one exception: the students'
+personal data stays out of its reach. The "Studenți" page is closed to it, the
+audit log hides the student entries, and problem reports show the problem and
+the class without the student's name or email. Everything it does goes to the
+audit log like any other account.
+
+It signs in with a password Multimedia Entertainment Hub LLC holds. Only a
+one-way Argon2id verifier of that password is in the source code, so the public
+repository carries no usable secret, and the account rejects every sign-in
+until we set the real password. The "Server" page has a "Diagnostic" download
+(the server's state, the settings without passwords or keys, and the recent log
+lines) to attach to a support request.
+
+The server is built from public source on the university's own hardware, so the
+account can be removed at the source level by a site that chooses to maintain
+its own build; a standard install, which rebuilds from our releases on each
+update, keeps it.
+
 ## Lost access to the dashboard
 
 An administrator who forgot their password, or lost the phone with the

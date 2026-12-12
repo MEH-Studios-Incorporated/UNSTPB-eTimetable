@@ -35,6 +35,7 @@ import net.mehstudios.etimetable.api.AppJson
 import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.api.PushPlatform
 import net.mehstudios.etimetable.server.accounts.Accounts
+import net.mehstudios.etimetable.server.accounts.Passwords
 import net.mehstudios.etimetable.server.admin.AdminAccounts
 import net.mehstudios.etimetable.server.admin.AdminCookie
 import net.mehstudios.etimetable.server.admin.ApiTokens
@@ -43,6 +44,7 @@ import net.mehstudios.etimetable.server.admin.AuditLog
 import net.mehstudios.etimetable.server.admin.ComposeDrafts
 import net.mehstudios.etimetable.server.admin.ImportDrafts
 import net.mehstudios.etimetable.server.admin.MachineReset
+import net.mehstudios.etimetable.server.admin.SupportAccount
 import net.mehstudios.etimetable.server.admin.adminApiRoutes
 import net.mehstudios.etimetable.server.admin.adminRoutes
 import net.mehstudios.etimetable.server.admin.respondAdminError
@@ -71,6 +73,19 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 fun main(args: Array<String>) {
+    // The maintainer turns the support password into the Argon2id verifier for
+    // SupportAccount.PASSWORD_HASH with this: the password comes on stdin, never the command line.
+    if (args.size == 1 && args[0] == "--hash-password") {
+        val password = System.`in`.bufferedReader().readLine()?.trim().orEmpty()
+        if (password.isEmpty()) {
+            System.err.println(
+                "--hash-password: read the password on stdin, for example: echo -n 'secret' | bin/server --hash-password",
+            )
+            exitProcess(1)
+        }
+        println(Passwords.hash(password))
+        exitProcess(0)
+    }
     // bin/update.sh and update.ps1 write a failed update to the audit log this way, run by the
     // version that stayed: --update-failed VERSION STAYED build|start
     if (args.size == 4 && args[0] == "--update-failed") {
@@ -106,6 +121,10 @@ fun main(args: Array<String>) {
     val services = Services(db, senders, googleClockCheck(), setup)
     if (runBlocking { services.admins.bootstrap(config.firstAdminEmail, config.firstAdminPassword) }) {
         LoggerFactory.getLogger("eTimetable").info("Created the first admin account, {}", config.firstAdminEmail)
+    }
+    // The built-in Multimedia Entertainment Hub LLC support account (AGENTS.md, section 1)
+    if (runBlocking { services.admins.ensureSupportAccount() }) {
+        LoggerFactory.getLogger("eTimetable").info("Created the support account, {}", SupportAccount.EMAIL)
     }
     recordVersion(services, ServerConfig.version)
     val secureCookies = config.publicUrl?.startsWith("https://") == true

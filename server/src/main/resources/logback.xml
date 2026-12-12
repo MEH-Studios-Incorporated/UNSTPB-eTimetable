@@ -9,8 +9,10 @@
             <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level %logger{30} %msg%n</pattern>
         </encoder>
     </appender>
+    <appender name="BUFFER" class="net.mehstudios.etimetable.server.admin.LogBufferAppender"/>
     <root level="INFO">
         <appender-ref ref="STDOUT"/>
+        <appender-ref ref="BUFFER"/>
     </root>
     <logger name="io.netty" level="WARN"/>
 </configuration>
