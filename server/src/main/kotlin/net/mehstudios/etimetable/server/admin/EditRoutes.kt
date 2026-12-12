@@ -1138,7 +1138,11 @@ private fun Route.roomRoutes(services: Services) {
                 Section.ROOMS,
                 context = {
                     semesterLink(dataset)
-                    +" · ${dataset.rooms.size} săli în ${dataset.buildings.size} corpuri"
+                    +" · ${dataset.rooms.size} ${plural(
+                        dataset.rooms.size,
+                        "sală",
+                        "săli",
+                    )} în ${dataset.buildings.size} ${plural(dataset.buildings.size, "corp", "corpuri")}"
                 },
             ) {
                 notice(msg)
@@ -1363,7 +1367,13 @@ private fun Route.studentRoutes(services: Services) {
                 "Studenți",
                 admin,
                 Section.STUDENTS,
-                context = { +"${counts.total} conturi: ${counts.national} în grupe, ${counts.erasmus} Erasmus" },
+                context = {
+                    +"${counts.total} ${plural(
+                        counts.total,
+                        "cont",
+                        "conturi",
+                    )}: ${counts.national} în grupe, ${counts.erasmus} Erasmus"
+                },
             ) {
                 notice(msg)
                 notice(err, error = true)

@@ -55,14 +55,26 @@ class SiteRoutesTest {
     }
 
     @Test
-    fun theScreenshotFollowsTheThemeAndNothingComesFromElsewhere() = testApplication {
+    fun thePageIsAlwaysLightAndItsScreenshotsFollowTheLanguage() = testApplication {
         application { module(Services(TestPostgres.freshDatabase())) }
-        val html = client.get("/").bodyAsText()
-        assertTrue(
-            "<source srcset=\"/static/app-dark.webp\" media=\"(prefers-color-scheme: dark)\">" in html,
-        )
-        assertTrue("src=\"/static/app-light.webp\"" in html)
-        assertTrue("@media (prefers-color-scheme: dark)" in html)
+        val html = client.get("/?lang=ro").bodyAsText()
+        // both phones show the day, the week and the announcements, in the light theme only
+        listOf("day", "week", "news").forEach { screen ->
+            assertEquals(2, html.split("src=\"/static/app-$screen-ro-light.webp\"").size - 1, screen)
+            listOf("ro", "en").forEach { lang ->
+                assertEquals(HttpStatusCode.OK, client.get("/static/app-$screen-$lang-light.webp").status)
+            }
+        }
+        assertTrue("/static/app-day-en-light.webp" in client.get("/?lang=en").bodyAsText())
+        assertFalse("prefers-color-scheme" in html)
+        assertTrue("<meta name=\"color-scheme\" content=\"light\">" in html)
+        // the FAIMA favicon and wreath are served here too
+        listOf("faima-icon.png", "laurel.svg").forEach {
+            assertTrue("/static/$it" in html, it)
+            assertEquals(HttpStatusCode.OK, client.get("/static/$it").status, it)
+        }
+        // the screens only turn when the visitor has not asked for less motion
+        assertTrue("@media (prefers-reduced-motion: no-preference) {\n  .screen picture { animation:" in html)
         assertTrue("@media (prefers-reduced-motion: reduce)" in html)
         // fonts, pictures and styles all come from this server
         assertFalse(Regex("""(src|srcset)="https?:""").containsMatchIn(html))
@@ -72,17 +84,16 @@ class SiteRoutesTest {
     }
 
     @Test
-    fun englishFromTheSwitchOrTheBrowser() = testApplication {
+    fun romanianUnlessTheSwitchAsksForEnglish() = testApplication {
         application { module(Services(TestPostgres.freshDatabase())) }
         val switched = client.get("/?lang=en").bodyAsText()
         assertTrue("<html lang=\"en\"" in switched)
         assertTrue("How it works" in switched && "What the app does" in switched && "For the secretariat" in switched)
         assertTrue("Developed by" in switched && "href=\"/?lang=ro\"" in switched)
         assertTrue("Nobody checks what you enter" in switched)
+        // an English browser still gets the Romanian page first
         val browser = client.get("/") { header(HttpHeaders.AcceptLanguage, "en-GB,en;q=0.9") }.bodyAsText()
-        assertTrue("<html lang=\"en\"" in browser)
-        val romanian = client.get("/") { header(HttpHeaders.AcceptLanguage, "en-GB,ro;q=0.8") }.bodyAsText()
-        assertTrue("<html lang=\"ro\"" in romanian)
+        assertTrue("<html lang=\"ro\"" in browser)
     }
 
     @Test

@@ -416,8 +416,7 @@ tbody tr.selected { background: var(--primary-soft); }
 .panel-head strong { font-size: 17px; line-height: 22px; }
 .panel .close { color: var(--muted); padding: 6px; border-radius: 6px; display: inline-flex; }
 .panel .close:hover { background: var(--alt); color: var(--text); }
-.panel h3 { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
-  margin: 16px 0 6px; }
+.panel h3 { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted); margin: 16px 0 6px; }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
 dl.facts dt { color: var(--muted); }
 dl.facts dd { margin: 0; }
