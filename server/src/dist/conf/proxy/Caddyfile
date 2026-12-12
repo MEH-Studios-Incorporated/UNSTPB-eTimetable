@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Multimedia Entertainment Hub LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+#
+# Caddy in front of eTimetable (Linux or Windows). Caddy gets and renews the
+# certificate itself when the name points at this machine and ports 80 and
+# 443 are open. Replace the name, then set in the server's settings:
+#   ETT_PUBLIC_URL=https://etimetable.example.ro
+#   ETT_BEHIND_PROXY=true
+#   ETT_HOST=127.0.0.1
+
+etimetable.example.ro {
+	reverse_proxy 127.0.0.1:8080
+}

@@ -47,16 +47,23 @@ val PUSH_TOKEN_RATE_LIMIT = RateLimitName("push-token")
 
 data class StudentPrincipal(val studentId: UUID)
 
-fun Route.apiRoutes(services: Services) {
+/** [publicUrl] is ETT_PUBLIC_URL; the health answer gives it to the apps with the server's id. */
+fun Route.apiRoutes(services: Services, publicUrl: String? = null) {
     route("/api/v1") {
         get("/health") {
             val databaseUp = runCatching {
                 services.db.transaction { c -> c.query("SELECT 1") { it.getInt(1) } }
             }.isSuccess
             val status = if (databaseUp) HttpStatusCode.OK else HttpStatusCode.ServiceUnavailable
+            val serverId = if (databaseUp) runCatching { services.identity.id() }.getOrNull() else null
             call.respond(
                 status,
-                Health(status = if (databaseUp) "ok" else "database_unavailable", version = ServerConfig.version),
+                Health(
+                    status = if (databaseUp) "ok" else "database_unavailable",
+                    version = ServerConfig.version,
+                    address = publicUrl,
+                    serverId = serverId,
+                ),
             )
         }
 

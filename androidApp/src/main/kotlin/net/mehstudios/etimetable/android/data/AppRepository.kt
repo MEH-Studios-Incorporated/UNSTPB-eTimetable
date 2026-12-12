@@ -70,6 +70,8 @@ class AppRepository(
     private val session: SessionStore,
     /** This phone's push token, or null when the build has no push. */
     private val pushToken: suspend () -> String? = { null },
+    /** Follows the server if it has moved (`ServerAddressStore`); a check that fails changes nothing. */
+    private val checkAddress: suspend () -> Unit = {},
     /** The announcement notifications in the status bar. */
     private val notifications: PostedNotifications = PostedNotifications.None,
     /** Fetches event pictures into the image cache, so the Events tab works offline. */
@@ -113,6 +115,13 @@ class AppRepository(
         var newEvents = false
         val ok = withContext(Dispatchers.IO) {
             try {
+                try {
+                    checkAddress()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Address check failed", e)
+                }
                 endSessionOnServer()
                 val update = sync.refreshDataset()
                 _state.update { it.copy(noSemester = update == DatasetUpdate.NO_SEMESTER) }

@@ -6,6 +6,14 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- The server can move to a new address without a new app release. The
+  apps ask the server where it is twice a day and follow it, over HTTPS
+  only and only to an address that answers as the same server, so a move
+  cannot send students anywhere else.
+- Settings for running the server behind the university's HTTPS proxy:
+  `ETT_BEHIND_PROXY` reads each client's address from the proxy, and
+  `ETT_HOST` lets only the proxy connect. Example configurations for Caddy,
+  nginx and IIS come with the install without Docker.
 - The server can be installed without Docker, on Linux or Windows: each
   release has `etimetable-server-X.Y.Z.zip`, which needs Java 21 and
   PostgreSQL and reads its settings from `conf/etimetable.env`, with a
@@ -279,6 +287,10 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- The limit of 10 sign-ups and logins a minute was meant per device but
+  counted all students together, so at the start of a semester the 11th
+  student to sign in within a minute was refused. It now counts each
+  address on its own.
 - The dashboard's "De făcut" list had its first item pressed against the
   heading's rule and a double line between items, because a style meant
   for the import page also applied to it.

@@ -20,7 +20,8 @@ import okio.Path.Companion.toOkioPath
 /** The objects the whole app shares, created once by the Application. */
 class AppContainer(context: Context) {
     val store = createLocalStore(context)
-    private val api = ApiClient(OkHttp.create(), BuildConfig.API_BASE_URL)
+    private val address: ServerAddressStore = ServerAddressStore(context, BuildConfig.API_BASE_URL) { api.healthAt(it) }
+    private val api: ApiClient = ApiClient(OkHttp.create()) { address.current }
     val connectivity = Connectivity(context)
     val alerts = InAppAlerts()
 
@@ -40,6 +41,7 @@ class AppContainer(context: Context) {
         SessionStore(context),
         pushToken = Push::token,
         notifications = AnnouncementNotifications.posted(context),
+        checkAddress = address::checkIfDue,
         prefetchImages = { events ->
             events.forEach { images.enqueue(ImageRequest.Builder(context).data(imageUrl(it.image)).build()) }
         },
@@ -50,4 +52,4 @@ class AppContainer(context: Context) {
 }
 
 /** The full address of a picture the server gives as a path (`/api/v1/images/...`). */
-fun imageUrl(path: String): String = BuildConfig.API_BASE_URL.trimEnd('/') + path
+fun imageUrl(path: String): String = ServerAddressStore.Current.address.trimEnd('/') + path

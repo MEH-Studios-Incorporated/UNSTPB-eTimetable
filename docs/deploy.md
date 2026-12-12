@@ -84,7 +84,9 @@ and `ETT_PORT` is the port the server listens on.
 | `ETT_PUBLIC_PORT` | 8080 | Port on the host |
 | `ETT_DB_NAME`, `ETT_DB_USER` | etimetable | PostgreSQL database and user |
 | `ETT_DB_PASSWORD` | none, required | PostgreSQL password |
-| `ETT_PUBLIC_URL` | empty | The address people use; `https://` makes the dashboard cookie Secure |
+| `ETT_PUBLIC_URL` | empty | The address the apps and people use, no path; the apps follow it when it changes, and `https://` makes the dashboard cookie Secure |
+| `ETT_BEHIND_PROXY` | false | A reverse proxy forwards the requests: take the client's address from `X-Forwarded-For` |
+| `ETT_HOST` | 0.0.0.0 | The address to listen on (with Docker: to publish the port on); 127.0.0.1 behind a proxy on the same machine |
 | `ETT_ADMIN_EMAIL`, `ETT_ADMIN_PASSWORD` | empty | First dashboard account, created only while there is none |
 | `ETT_ANDROID_URL`, `ETT_IOS_URL` | empty | Download links on the public page at `/` (a store page or a hosted file); empty shows "în curând" |
 | `ETT_FCM_SERVICE_ACCOUNT` | empty | Firebase service account key (JSON); empty turns push off |
@@ -114,22 +116,76 @@ refuses the server's sign-in when the clock is more than a few minutes off,
 and no notification goes out. The dashboard says so when an announcement is
 published on such a server.
 
-## HTTPS and reverse proxies
+## The server's address, HTTPS and a reverse proxy
 
-The server speaks plain HTTP on port 8080. Put it behind the university's
-HTTPS reverse proxy; the apps only talk to an `https://` address in
-release builds.
+We do not know yet how the university will name the server, so nothing in
+the server or the apps assumes one address forever.
 
-The dashboard refuses a form post unless its `Origin` (or `Referer`) names
-the host the browser asked for, so the proxy must pass the original `Host`
-header (`proxy_set_header Host $host;` in nginx). Five wrong passwords or
-codes for one dashboard account within 15 minutes lock that account for 15
-minutes; the lock is per account, not per address, for the reason below.
+### The address
+
+`ETT_PUBLIC_URL` is the address the apps use: `https://`, a name or an IP
+address, an optional port, and no path (the server answers at the root of its
+address; a proxy under `/etimetable` is refused at start). A name the
+university controls, such as `https://etimetable.faima.upb.ro`, is better
+than an IP address: it survives a move to another machine without anyone
+noticing.
+
+The apps are built with one address (`ETT_API_BASE_URL` in the release
+workflow). They ask the server for `/api/v1/health` twice a day, and the
+answer carries `ETT_PUBLIC_URL` and the installation's id, made once when the
+database was created. When the address in the answer differs from the one
+the app uses, the app checks that the new address answers over HTTPS with
+the same id, and only then switches to it for good. It never follows a move
+from `https://` to `http://`, and there is no link or setting that changes the
+address, so nobody can send students to a server of their own. If the new
+address stops answering and the old one still answers with the same id, the
+app goes back. A new app release built with another address forgets the one
+it learned.
+
+### Moving the server
+
+1. Set up the new address, pointing at the same server (or a copy of its
+   database restored from a backup: the id travels with the database).
+2. On the running server set `ETT_PUBLIC_URL` to the new address and
+   restart it.
+3. Keep the old address working for at least two weeks: every app that opens
+   in that time moves over. Apps that stay closed longer move the next time
+   the old address answers, or with the next app release.
+4. Then set `ETT_API_BASE_URL` to the new address for the next release.
+
+### HTTPS
+
+The server speaks plain HTTP. Release builds of the apps talk only to an
+`https://` address, so put a reverse proxy with a certificate in front of it.
+An IP address can have a certificate too, but a name is far easier to get
+one for. Examples are in `conf/proxy/` of the install without Docker (and
+in `server/src/dist/conf/proxy/` in the repository):
+
+| Proxy | File | Notes |
+| --- | --- | --- |
+| Caddy (Linux, Windows) | `Caddyfile` | Gets and renews the certificate itself |
+| nginx (Linux) | `nginx.conf` | Certificate paths to fill in; 20 MB uploads |
+| IIS (Windows Server) | `web.config` | Needs URL Rewrite and Application Request Routing, and two `appcmd` settings named in the file |
+
+With any proxy, set:
+
+- `ETT_BEHIND_PROXY=true`, so the server takes each client's address from
+  the last `X-Forwarded-For` entry, which the proxy adds. Without it every
+  request seems to come from the proxy. Never set it on a server that is
+  reachable without the proxy, or a client could choose its own address.
+- `ETT_HOST=127.0.0.1` when the proxy runs on the same machine, so only the
+  proxy can reach the server. With Docker, `ETT_HOST` is the address the
+  port is published on.
+- The proxy must pass the original `Host` header: the dashboard refuses a
+  form post unless its `Origin` (or `Referer`) names the host the browser
+  asked for.
+
+### Limits
 
 Sign-up and login are limited to 10 requests a minute per client address.
-Behind a reverse proxy every request arrives from the proxy's address, so
-the limit applies to all students together. Until the server reads the
-forwarded address, raise the limit or rate-limit at the proxy instead.
+Five wrong passwords or codes for one dashboard account within 15
+minutes lock that account for 15 minutes; that lock is per account, so it
+holds whatever the address.
 
 ## Backups
 

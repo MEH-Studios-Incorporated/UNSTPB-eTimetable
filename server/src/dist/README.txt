@@ -6,6 +6,8 @@ Needs Java 21 and PostgreSQL 13 or newer, on Linux or Windows.
   bin/server, bin/server.bat   start the server
   lib/                         the server and its libraries
   conf/etimetable.env.example  copy to conf/etimetable.env and fill in
+  conf/proxy/                  examples for an HTTPS proxy in front: Caddy,
+                               nginx, IIS
   service/                     a systemd unit (Linux) and a WinSW service
                                definition (Windows)
 

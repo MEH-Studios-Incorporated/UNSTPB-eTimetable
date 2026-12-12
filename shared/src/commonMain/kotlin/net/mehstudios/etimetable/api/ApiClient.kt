@@ -45,8 +45,14 @@ sealed interface EventsFetch {
     data class Fresh(val events: List<Event>, val etag: String?) : EventsFetch
 }
 
-/** Talks to the eTimetable server at [baseUrl], for example `http://127.0.0.1:8080`. */
-class ApiClient(engine: HttpClientEngine, private val baseUrl: String) {
+/**
+ * Talks to the eTimetable server at the address [baseUrl] gives, for example
+ * `http://127.0.0.1:8080`. It is read for every request, so the app can follow the server to a
+ * new address (`ServerAddress`) without making a new client.
+ */
+class ApiClient(engine: HttpClientEngine, private val baseUrl: () -> String) {
+    constructor(engine: HttpClientEngine, baseUrl: String) : this(engine, { baseUrl })
+
     private val http = HttpClient(engine) {
         install(ContentNegotiation) { json(AppJson) }
         install(HttpTimeout) {
@@ -57,9 +63,12 @@ class ApiClient(engine: HttpClientEngine, private val baseUrl: String) {
         expectSuccess = true
     }
 
-    private fun url(path: String) = "${baseUrl.trimEnd('/')}$path"
+    private fun url(path: String) = "${baseUrl().trimEnd('/')}$path"
 
     suspend fun health(): Health = http.get(url("/api/v1/health")).body()
+
+    /** The health answer of a server at another [address], to check it before moving there. */
+    suspend fun healthAt(address: String): Health = http.get("${address.trimEnd('/')}/api/v1/health").body()
 
     /** The current semester's dataset, or [DatasetFetch.NotModified] when [etag] still matches. */
     suspend fun dataset(etag: String?): DatasetFetch {

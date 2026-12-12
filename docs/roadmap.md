@@ -11,7 +11,7 @@ doc it belongs to (`docs/deploy.md`, `docs/architecture.md` and so on).
 | # | Item | Where it stands |
 | --- | --- | --- |
 | A1 | Decide how the backend is packaged: container, repository, or something else. | Decided: two installs from every release, because we do not know yet whether the university runs Linux or Windows, with or without Docker. With Docker (the image, x86 and ARM, or built on the machine from the release's source) and without Docker (`etimetable-server-X.Y.Z.zip`, Java 21 and PostgreSQL, settings in `conf/etimetable.env`, a systemd unit and a Windows service definition). Both build again from source on the machine itself, with no Android SDK, which the remote upgrades (A4) rely on. CI starts both, the zip on Linux and on Windows. See `docs/deploy.md`. |
-| A2 | Package the backend fully, with the connection points set up, so the university can put it behind a domain or an IP address and the apps know where to find it. | Not started. The apps get the server's address at build time (`-PapiBaseUrl`), so a change of address means a new app release. We do not know how the university names its servers, so the apps must not depend on one address fixed forever: a stable name agreed early, a way for the server to tell the apps it has moved, or both. |
+| A2 | Package the backend fully, with the connection points set up, so the university can put it behind a domain or an IP address and the apps know where to find it. | Done (#44): the server tells the apps its address (`ETT_PUBLIC_URL`) and its permanent id, and the apps follow it to a new address only over HTTPS and only to the same server; there is no link or setting that changes it. Behind a proxy `ETT_BEHIND_PROXY` and `ETT_HOST`, with example configurations for Caddy, nginx and IIS. Still open: the address itself, which the university chooses, and the iOS app, which does not call the server yet. See `docs/deploy.md`, "The server's address". |
 | A3 | An installer for the university's IT: technical, with many options, that does the configuration. | Not started. Today the setup is copying `deploy/.env.example` and editing it by hand. |
 | A4 | A way to update both the apps and the backend remotely when a fix is needed. MEH runs the upgrades; each install builds the new version from source on its own system. | Groundwork in A1: the server builds from source on Linux and Windows, with or without Docker, and needs no Android SDK. Still to do: the updater itself (fetch a version's source, build it next to the running one, switch, keep the old one to roll back), how MEH starts it remotely (through A7), and telling an old app to update, which the stores alone cannot. |
 | A5 | Full documentation, technical and non-technical, kept separate. | Partly there: `docs/deploy.md` (technical, English) and `docs/admin.md` (dashboard guide, Romanian). Nothing yet for students or for the university's IT as one guide. |
@@ -34,8 +34,10 @@ state (version, database, push, backups, disk).
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Not started. |
 | B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Partly there: one picture per event, Markdown text, one link, drafts and a live preview. No galleries, buttons, forms or polls. |
 | B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the import wizard, the week grid editor and the compose pages. Needs a review with a non-technical eye. |
-| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Not started. The app keeps an offline copy after the first sync; it knows one server address. |
+| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Not started. The app keeps an offline copy after the first sync. It follows the server to a new address (A2), but uses one address at a time. |
 
 ## Done
 
-Nothing from this list yet.
+- A1, packaging: #42.
+- A2, the server's address and the proxy settings: #44. The address
+  itself waits for the university.

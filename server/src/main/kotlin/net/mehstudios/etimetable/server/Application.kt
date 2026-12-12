@@ -19,6 +19,8 @@ import io.ktor.server.plugins.calllogging.processingTimeMillis
 import io.ktor.server.plugins.compression.Compression
 import io.ktor.server.plugins.compression.gzip
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
+import io.ktor.server.plugins.origin
 import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.httpMethod
@@ -74,8 +76,13 @@ fun main() {
         LoggerFactory.getLogger("eTimetable").info("Created the first admin account, {}", config.firstAdminEmail)
     }
     val secureCookies = config.publicUrl?.startsWith("https://") == true
-    embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
-        module(services, secureCookies, config.downloads)
+    if (config.publicUrl == null) {
+        LoggerFactory.getLogger(
+            "eTimetable",
+        ).warn("ETT_PUBLIC_URL is not set: the apps cannot be told if this server moves")
+    }
+    embeddedServer(Netty, port = config.port, host = config.host) {
+        module(services, secureCookies, config.downloads, config.publicUrl, config.behindProxy)
     }.start(wait = true)
 }
 
@@ -126,10 +133,20 @@ class Services(
     val apiTokens = ApiTokens(db)
     val reports = TimetableReports(db)
     val pushTokens = PushTokens(db)
+    val identity = ServerIdentity(db)
     val push = PushNotifier(pushTokens, pushSenders, clockCheck)
 }
 
-fun Application.module(services: Services, secureCookies: Boolean = false, downloads: Downloads = Downloads()) {
+fun Application.module(
+    services: Services,
+    secureCookies: Boolean = false,
+    downloads: Downloads = Downloads(),
+    publicUrl: String? = null,
+    behindProxy: Boolean = false,
+) {
+    // Only behind a proxy: the client's address is then the last one the proxy added to
+    // X-Forwarded-For. Without a proxy those headers come from the client and mean nothing.
+    if (behindProxy) install(XForwardedHeaders) { useLastProxy() }
     install(ContentNegotiation) { json(AppJson) }
     install(Compression) { gzip() }
     install(CallLogging) {
@@ -165,9 +182,13 @@ fun Application.module(services: Services, secureCookies: Boolean = false, downl
         }
     }
     install(RateLimit) {
-        // Per client address. Behind a reverse proxy every request has the
-        // proxy's address; see docs/deploy.md before deploying that way.
-        register(AUTH_RATE_LIMIT) { rateLimiter(limit = 10, refillPeriod = 1.minutes) }
+        // Per client address; behind a reverse proxy that needs ETT_BEHIND_PROXY (docs/deploy.md),
+        // or every request has the proxy's address and all students share one limit.
+        register(AUTH_RATE_LIMIT) {
+            rateLimiter(limit = 10, refillPeriod = 1.minutes)
+            // without a key Ktor keeps one bucket for the whole server
+            requestKey { call -> call.request.origin.remoteAddress }
+        }
         // per student: the app sends its token only when Firebase changes it
         register(PUSH_TOKEN_RATE_LIMIT) {
             rateLimiter(limit = 10, refillPeriod = 1.hours)
@@ -191,7 +212,7 @@ fun Application.module(services: Services, secureCookies: Boolean = false, downl
     monitor.subscribe(ApplicationStopped) { services.push.close() }
     routing {
         siteRoutes(services, downloads)
-        apiRoutes(services)
+        apiRoutes(services, publicUrl)
         adminApiRoutes(services)
         adminRoutes(services)
     }
