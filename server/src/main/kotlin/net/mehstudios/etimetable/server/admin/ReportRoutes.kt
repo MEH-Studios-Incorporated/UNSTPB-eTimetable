@@ -37,12 +37,14 @@ internal fun Route.reportRoutes(services: Services) {
         val report = services.reports.find(id) ?: return@page call.respond(HttpStatusCode.NotFound)
         reportsPage(services, admin, report.id, forceClosed = report.status != ReportStatus.OPEN)
     }
-    page("/reports.csv", services) { _ ->
+    page("/reports.csv", services) { admin ->
         val closed = call.parameters["status"] == "closed"
         val semester = call.parameters["semester"]?.takeIf { it.isNotBlank() }
         val text = call.parameters["q"].orEmpty()
-        val total = services.reports.count(closed, semester, text)
-        val rows = services.reports.page(closed, 0, total, semester, text)
+        val seeStudent = admin.role != AdminRole.SUPPORT
+        val total = services.reports.count(closed, semester, text, searchStudent = seeStudent)
+        val rows = services.reports.page(closed, 0, total, semester, text, searchStudent = seeStudent)
+            .map { it.hideStudent(admin.role) }
         call.response.header(
             HttpHeaders.ContentDisposition,
             "attachment; filename=\"probleme-de-orar-${if (closed) "inchise" else "deschise"}.csv\"",
@@ -91,12 +93,14 @@ private suspend fun RoutingContext.reportsPage(
     val closed = forceClosed || call.parameters["status"] == "closed"
     val semester = call.parameters["semester"]?.takeIf { it.isNotBlank() }
     val text = call.parameters["q"].orEmpty().trim()
-    val openCount = services.reports.count(closed = false, semesterId = semester, text = text)
-    val closedCount = services.reports.count(closed = true, semesterId = semester, text = text)
+    val seeStudent = admin.role != AdminRole.SUPPORT
+    val openCount = services.reports.count(false, semester, text, searchStudent = seeStudent)
+    val closedCount = services.reports.count(true, semester, text, searchStudent = seeStudent)
     val paging = call.parameters.paging(if (closed) closedCount else openCount)
-    val reports = services.reports.page(closed, paging.offset, paging.size, semester, text)
+    val reports = services.reports.page(closed, paging.offset, paging.size, semester, text, searchStudent = seeStudent)
+        .map { it.hideStudent(admin.role) }
     val semesters = services.reports.semesters()
-    val chosen = selectedId?.let { services.reports.find(it) }
+    val chosen = selectedId?.let { services.reports.find(it) }?.hideStudent(admin.role)
     val dataset = chosen?.let { services.datasets.dataset(it.semesterId) }
     val others = chosen?.let { services.reports.openFor(it.semesterId, it.activityId, it.id) } ?: 0
     val csrf = call.sessions.get<AdminCookie>()?.token?.let(::reportCsrf).orEmpty()
@@ -167,7 +171,7 @@ private suspend fun RoutingContext.reportsPage(
                                 if (status != null) hiddenInput(name = "status") { value = status }
                                 searchInput(name = "q") {
                                     value = text
-                                    placeholder = "Materie, student sau text"
+                                    placeholder = if (seeStudent) "Materie, student sau text" else "Materie sau text"
                                     attributes["aria-label"] = "Caută în probleme"
                                 }
                                 if (semesters.size > 1) {
@@ -433,6 +437,13 @@ private fun String.preview(limit: Int): String {
     if (codePointCount(0, length) <= limit) return this
     return substring(0, offsetByCodePoints(0, limit)).trimEnd() + "..."
 }
+
+/**
+ * Hides the student who sent a report from the support role (AGENTS.md, section 1): the problem
+ * and the class stay, the name and email go. Everyone else sees the report whole.
+ */
+private fun TimetableReport.hideStudent(role: AdminRole): TimetableReport =
+    if (role == AdminRole.SUPPORT) copy(studentName = "Student (ascuns pentru suport)", studentEmail = "") else this
 
 private fun reportId(value: String?): UUID? = runCatching { UUID.fromString(value) }.getOrNull()
 

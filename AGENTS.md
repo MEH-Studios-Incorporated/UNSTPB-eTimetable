@@ -36,7 +36,22 @@ Product rules that are easy to get wrong:
   gateways (Firebase Cloud Messaging for Android, Apple's push service for
   iOS); anything else needs the maintainer's approval first (section 10).
 - The server must keep working with only the variables in
-  `deploy/.env.example` set. No hard-coded hosts, keys or MEH accounts.
+  `deploy/.env.example` set. No hard-coded hosts or keys, and no hard-coded
+  accounts except the support account below.
+- Support access. Multimedia Entertainment Hub LLC (MSINC) operates this app
+  and holds full rights to it, and the product ships with a built-in support
+  account so we can help when a deployment breaks. It is on by default and
+  the university cannot turn it off from the dashboard; because they run the
+  server on their own hardware from public source, they can still remove it
+  at the server level. It is disclosed, not hidden: it shows in the
+  dashboard and in `docs/deploy.md`, and every action it takes goes to the
+  audit log like any other account. It has full control of the server with
+  one exception: it cannot read student personal data (names, emails, phone
+  numbers, the Studenți page), which stays out of its reach in the code, not
+  just in the UI. It signs in with a password MSINC holds; only a one-way
+  Argon2id verifier of that password is in the source, so the public repo
+  leaks no usable secret. This is the only built-in account, and the only
+  exception to "no hard-coded accounts" above.
 - Design: the Multimedia Entertainment Hub palette (mehstudios.net), adapted
   to FAIMA's colors. The web prototype FAIMA showed us tells which screens
   exist, not how they look; do not copy its layout. The timetable view takes

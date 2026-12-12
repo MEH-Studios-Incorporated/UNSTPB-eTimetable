@@ -15,7 +15,7 @@ import net.mehstudios.etimetable.server.Services
 
 /** The dashboard accounts, for administrators. */
 internal fun Route.adminListRoutes(services: Services) {
-    page("/admins", services, Access.ADMINS) { admin ->
+    page("/admins", services, Access.ACCOUNTS) { admin ->
         val accounts = services.admins.list()
         val policyOn = services.admins.twoStepRequired()
         val selfHasTwoStep = accounts.firstOrNull { it.id == admin.id }?.twoStep == true
@@ -105,7 +105,7 @@ internal fun Route.adminListRoutes(services: Services) {
         }
     }
 
-    action("/admins/two-step-policy", services, Access.ADMINS) { admin ->
+    action("/admins/two-step-policy", services, Access.ACCOUNTS) { admin ->
         val required = call.receiveParameters()["required"] == "true"
         val result = try {
             services.admins.requireTwoStep(required, admin)
@@ -130,7 +130,7 @@ internal fun Route.adminListRoutes(services: Services) {
         call.respondRedirect("/admin/admins?$result")
     }
 
-    action("/admins", services, Access.ADMINS) { admin ->
+    action("/admins", services, Access.ACCOUNTS) { admin ->
         val form = call.receiveParameters()
         val role = roleFrom(form["role"])
         try {
@@ -146,7 +146,7 @@ internal fun Route.adminListRoutes(services: Services) {
         }
     }
 
-    page("/admins/{id}", services, Access.ADMINS) { admin ->
+    page("/admins/{id}", services, Access.ACCOUNTS) { admin ->
         val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
             ?: return@page call.respond(HttpStatusCode.NotFound)
         val sessions = services.admins.sessions(account.id)
@@ -169,6 +169,12 @@ internal fun Route.adminListRoutes(services: Services) {
                         "Acesta este contul tău. Parola, sesiunile și autentificarea în doi pași se schimbă din Contul meu.",
                     )
                 }
+                if (account.isSupport) {
+                    notice(
+                        "Contul de suport Multimedia Entertainment Hub LLC, integrat în aplicație. Nu poate fi " +
+                            "dezactivat, șters sau schimbat din panou și nu vede datele studenților.",
+                    )
+                }
                 div("cols") {
                     div("card") {
                         h2 {
@@ -180,8 +186,10 @@ internal fun Route.adminListRoutes(services: Services) {
                                 select {
                                     id = "role"
                                     name = "role"
-                                    disabled = self
-                                    AdminRole.entries.forEach { r ->
+                                    disabled = self || account.isSupport
+                                    AdminRole.entries.filter {
+                                        it != AdminRole.SUPPORT || account.isSupport
+                                    }.forEach { r ->
                                         option {
                                             value = r.name.lowercase()
                                             selected = r == account.role
@@ -190,7 +198,7 @@ internal fun Route.adminListRoutes(services: Services) {
                                     }
                                 }
                             }
-                            if (!self) button(classes = "secondary") { +"Schimbă rolul" }
+                            if (!self && !account.isSupport) button(classes = "secondary") { +"Schimbă rolul" }
                         }
                         p("hint") {
                             +"Cont creat ${shortTime(
@@ -207,7 +215,7 @@ internal fun Route.adminListRoutes(services: Services) {
                             +"Sesiuni active: ${sessions.size}. "
                             +"Autentificare în doi pași: ${if (account.twoStep) "pornită" else "oprită"}."
                         }
-                        if (!self) {
+                        if (!self && !account.isSupport) {
                             div("form-actions") {
                                 style = "margin-top: 0"
                                 postButton("/admin/admins/${account.id}/password", "Parolă temporară nouă", "secondary")
@@ -289,10 +297,10 @@ internal fun Route.adminListRoutes(services: Services) {
         path: String,
         change: suspend io.ktor.server.routing.RoutingContext.(Admin, AdminAccount) -> String,
     ) {
-        action("/admins/{id}$path", services, Access.ADMINS) { admin ->
+        action("/admins/{id}$path", services, Access.ACCOUNTS) { admin ->
             val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
                 ?: return@action call.respond(HttpStatusCode.NotFound)
-            if (account.id == admin.id) return@action call.respond(HttpStatusCode.Forbidden)
+            if (account.id == admin.id || account.isSupport) return@action call.respond(HttpStatusCode.Forbidden)
             val query = try {
                 "msg=${change(admin, account).encodeURLParameter()}"
             } catch (e: AdminFormError) {
@@ -348,10 +356,10 @@ internal fun Route.adminListRoutes(services: Services) {
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a șters contul ${account.email}")
         "Contul ${account.email} a fost șters."
     }
-    action("/admins/{id}/password", services, Access.ADMINS) { admin ->
+    action("/admins/{id}/password", services, Access.ACCOUNTS) { admin ->
         val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
             ?: return@action call.respond(HttpStatusCode.NotFound)
-        if (account.id == admin.id) return@action call.respond(HttpStatusCode.Forbidden)
+        if (account.id == admin.id || account.isSupport) return@action call.respond(HttpStatusCode.Forbidden)
         val password = services.admins.resetPassword(account.id)
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a dat o parolă temporară nouă lui ${account.email}")
         call.respondHtml { temporaryPasswordPage(admin, account.email, password, created = false) }
@@ -394,17 +402,26 @@ private fun HTML.temporaryPasswordPage(admin: Admin, email: String, password: St
 /** The log of changes, for administrators. */
 internal fun Route.auditRoutes(services: Services) {
     page("/audit", services, Access.SERVER) { admin ->
-        // IT sees only what the server itself wrote: versions and updates
-        val systemOnly = !Access.ADMINS.allows(admin.role)
-        val categories = if (systemOnly) listOf(AuditCategory.SYSTEM) else AuditCategory.entries
-        val category =
-            if (systemOnly) {
-                AuditCategory.SYSTEM
-            } else {
-                AuditCategory.entries.firstOrNull { it.name.lowercase() == call.parameters["category"] }
-            }
+        // IT sees only what the server itself wrote; support sees everything but the student
+        // category, which carries student emails (AGENTS.md, section 1); admins see all.
+        val systemOnly = admin.role == AdminRole.IT
+        val hideStudents = admin.role == AdminRole.SUPPORT
+        val categories = when {
+            systemOnly -> listOf(AuditCategory.SYSTEM)
+            hideStudents -> AuditCategory.entries.filter { it != AuditCategory.STUDENTS }
+            else -> AuditCategory.entries
+        }
+        val category = when {
+            systemOnly -> AuditCategory.SYSTEM
+            else -> categories.firstOrNull { it.name.lowercase() == call.parameters["category"] }
+        }
         val who = call.parameters["who"]?.takeIf { it.isNotBlank() && !systemOnly }
-        val filter = AuditFilter(category, who, call.parameters["q"].orEmpty())
+        val filter = AuditFilter(
+            category,
+            who,
+            call.parameters["q"].orEmpty(),
+            excludeCategory = if (hideStudents && category == null) AuditCategory.STUDENTS else null,
+        )
         val paging = call.parameters.paging(services.audit.count(filter), defaultSize = 25)
         val entries = services.audit.page(filter, paging.offset, paging.size)
         val authors = if (systemOnly) emptyList() else services.audit.authors()
@@ -529,6 +546,6 @@ private fun FlowContent.twoStepPolicy(policyOn: Boolean, selfHasTwoStep: Boolean
     }
 }
 
-/** A role from a form; anything unknown is the least, editor. */
+/** A role from a form; support is never assignable, and anything unknown is the least, editor. */
 private fun roleFrom(value: String?) =
-    AdminRole.entries.firstOrNull { it.name.lowercase() == value } ?: AdminRole.EDITOR
+    AdminRole.entries.firstOrNull { it != AdminRole.SUPPORT && it.name.lowercase() == value } ?: AdminRole.EDITOR

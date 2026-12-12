@@ -27,8 +27,29 @@ import kotlin.time.toKotlinInstant
 /** What `--reset-admin` did: the account's [email] as stored, whether it is new, and its temporary password. */
 data class MachineReset(val email: String, val created: Boolean, val password: String)
 
-/** Administrators can do everything; editors the faculty's work; IT only the server's state. */
-enum class AdminRole { ADMIN, EDITOR, IT }
+/**
+ * Administrators can do everything; editors the faculty's work; IT only the server's state;
+ * support everything an administrator can except student personal data (AGENTS.md, section 1).
+ */
+enum class AdminRole { ADMIN, EDITOR, IT, SUPPORT }
+
+/**
+ * The built-in support account Multimedia Entertainment Hub LLC operates (AGENTS.md, section 1).
+ * On by default, visible in the dashboard, not disableable from it, and blocked from student
+ * personal data. It signs in with a password MSINC holds; only the one-way Argon2id verifier
+ * below is in the source, so the public repo leaks no usable secret.
+ *
+ * [PASSWORD_HASH] ships as the hash of a random password that was discarded, so no known login
+ * works until the maintainer replaces it with the hash of the chosen support password
+ * (`bin/server --hash-password`). The account still exists and shows in the dashboard meanwhile.
+ */
+object SupportAccount {
+    const val EMAIL = "support@mehstudios.net"
+
+    // Replace with the hash of the real support password: bin/server --hash-password
+    const val PASSWORD_HASH =
+        "\$argon2id\$v=19\$m=19456,t=2,p=1\$nhjBmy7MDvnPLBAOdJvrdg\$NaeUJjaWcTDXJl/KPytGh4RVmRn5AuCmB79zU5RXq84"
+}
 
 data class Admin(
     val id: UUID,
@@ -62,6 +83,8 @@ data class AdminAccount(
     val twoStep: Boolean,
     val lastSignIn: Instant?,
     val createdAt: Instant,
+    /** The one built-in support account; the dashboard cannot disable, delete or demote it. */
+    val isSupport: Boolean = false,
 )
 
 data class AdminSession(
@@ -105,7 +128,7 @@ class AdminAccounts(
      */
     suspend fun bootstrap(email: String?, password: String?): Boolean {
         if (email.isNullOrBlank() || password.isNullOrBlank()) return false
-        if (list().isNotEmpty()) return false
+        if (list().any { !it.isSupport }) return false
         val admin =
             insert(
                 email,
@@ -177,8 +200,9 @@ class AdminAccounts(
         c.query(
             """
             SELECT a.id, a.email, a.role, a.disabled_at IS NOT NULL, a.totp_enabled_at IS NOT NULL,
-                (SELECT max(at) FROM admin_login_attempt l WHERE l.admin_id = a.id AND l.ok), a.created_at
-            FROM admin a ORDER BY lower(a.email)
+                (SELECT max(at) FROM admin_login_attempt l WHERE l.admin_id = a.id AND l.ok), a.created_at,
+                a.is_support
+            FROM admin a ORDER BY a.is_support, lower(a.email)
             """.trimIndent(),
         ) {
             AdminAccount(
@@ -189,6 +213,7 @@ class AdminAccounts(
                 it.getBoolean(5),
                 it.instant(6),
                 it.instant(7)!!,
+                isSupport = it.getBoolean(8),
             )
         }
     }
@@ -274,7 +299,7 @@ class AdminAccounts(
         val admin = c.query(
             """
             SELECT a.id, a.email, a.role, a.must_change_password, s.id,
-                a.totp_enabled_at IS NULL AND coalesce(
+                a.is_support = false AND a.totp_enabled_at IS NULL AND coalesce(
                     (SELECT value = 'true' FROM dashboard_setting WHERE key = '$REQUIRE_TWO_STEP'), false
                 )
             FROM admin_session s JOIN admin a ON a.id = s.admin_id
@@ -456,13 +481,18 @@ class AdminAccounts(
      */
     suspend fun resetFromMachine(email: String): MachineReset {
         val clean = email.trim()
-        val (existing, stored) = db.transaction { c ->
-            c.query("SELECT id, email FROM admin WHERE lower(email) = lower(?)", clean) {
-                it.getObject(1, UUID::class.java) to it.getString(2)
+        val row = db.transaction { c ->
+            c.query("SELECT id, email, is_support FROM admin WHERE lower(email) = lower(?)", clean) {
+                Triple(it.getObject(1, UUID::class.java), it.getString(2), it.getBoolean(3))
             }
-        }.firstOrNull() ?: return createWithTemporaryPassword(clean, AdminRole.ADMIN).let { (admin, password) ->
-            MachineReset(admin.email, created = true, password = password)
+        }.firstOrNull()
+        if (row?.third == true) {
+            throw AdminFormError("$clean is the support account; pick a university administrator's email instead.")
         }
+        val (existing, stored) = row?.let { it.first to it.second }
+            ?: return createWithTemporaryPassword(clean, AdminRole.ADMIN).let { (admin, password) ->
+                MachineReset(admin.email, created = true, password = password)
+            }
         val password = temporaryPassword()
         db.transaction { c ->
             c.update(
@@ -478,6 +508,43 @@ class AdminAccounts(
             c.update("DELETE FROM admin_session WHERE admin_id = ?", existing)
         }
         return MachineReset(stored, created = false, password = password)
+    }
+
+    /**
+     * Makes sure the one built-in support account exists, with [email] and [passwordHash], on
+     * every start (AGENTS.md, section 1). The hash is rewritten each time from the source, so the
+     * university cannot lock support out by changing it in the database. Returns true on first
+     * creation. [passwordHash] is a one-way Argon2id verifier; the plaintext stays with
+     * Multimedia Entertainment Hub LLC.
+     */
+    suspend fun ensureSupportAccount(
+        email: String = SupportAccount.EMAIL,
+        passwordHash: String = SupportAccount.PASSWORD_HASH,
+    ): Boolean = db.transaction { c ->
+        val id = c.query("SELECT id FROM admin WHERE is_support") { it.getObject(1, UUID::class.java) }.firstOrNull()
+        if (id == null) {
+            c.update(
+                """
+                INSERT INTO admin (id, email, password_hash, role, must_change_password, is_support)
+                VALUES (?, ?, ?, 'support', false, true)
+                """.trimIndent(),
+                UUID.randomUUID(),
+                email,
+                passwordHash,
+            )
+            true
+        } else {
+            c.update(
+                """
+                UPDATE admin SET email = ?, password_hash = ?, role = 'support', disabled_at = NULL,
+                    must_change_password = false WHERE id = ?
+                """.trimIndent(),
+                email,
+                passwordHash,
+                id,
+            )
+            false
+        }
     }
 
     /** An admin gives [id] a new temporary password; the person is signed out everywhere. */

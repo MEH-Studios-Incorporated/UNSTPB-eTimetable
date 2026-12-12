@@ -6,6 +6,14 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- A built-in support account that Multimedia Entertainment Hub LLC uses to
+  help when a server breaks. It is on by default, shows on the Administratori
+  page, and cannot be disabled, deleted or changed from the dashboard. It can
+  do everything an administrator can except see the students' personal data:
+  the Students page is closed to it, the log hides student entries, and
+  problem reports drop the student's name and email. Everything it does is in
+  the log. The Server page gains a diagnostics download (the server's state,
+  the settings without secrets, and recent log lines).
 - "Delete account" at the bottom of the profile in the Android app. It
   asks once more, then deletes the account on the faculty's server, with
   the picked classes and the timetable reports, and signs the phone out.
@@ -25,7 +33,8 @@ Each section is also the text of the matching GitHub release.
   faculty's management. The guide for the university's IT now also covers
   restoring a backup, the network the server needs, lost access to the
   dashboard, removing the server and what to do when something goes wrong.
-- The server updates itself when MEH publishes a release. Every hour it
+- The server updates itself when Multimedia Entertainment Hub LLC publishes a
+  release. Every hour it
   checks for a new version, backs up the database, builds the new version
   from source on its own machine and switches to it. If the new version
   does not start, the old one comes back. Every update, and every failed

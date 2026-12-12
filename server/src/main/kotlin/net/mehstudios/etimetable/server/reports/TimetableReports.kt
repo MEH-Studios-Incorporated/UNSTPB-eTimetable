@@ -142,9 +142,17 @@ class TimetableReports(private val db: DataSource) {
         c.query("SELECT count(*) FROM timetable_report WHERE status = 'open'") { it.getInt(1) }.single()
     }
 
-    /** How many reports match, for the dashboard's tabs and pages. */
-    suspend fun count(closed: Boolean, semesterId: String? = null, text: String = ""): Int = db.transaction { c ->
-        val (where, args) = filter(closed, semesterId, text)
+    /**
+     * How many reports match, for the dashboard's tabs and pages. [searchStudent] false keeps the
+     * free-text search off the student's email and name, so support cannot use it to confirm one.
+     */
+    suspend fun count(
+        closed: Boolean,
+        semesterId: String? = null,
+        text: String = "",
+        searchStudent: Boolean = true,
+    ): Int = db.transaction { c ->
+        val (where, args) = filter(closed, semesterId, text, searchStudent)
         c.query(
             "SELECT count(*) FROM timetable_report r JOIN student s ON s.id = r.student_id WHERE $where",
             *args.toTypedArray(),
@@ -158,8 +166,9 @@ class TimetableReports(private val db: DataSource) {
         limit: Int,
         semesterId: String? = null,
         text: String = "",
+        searchStudent: Boolean = true,
     ): List<TimetableReport> = db.transaction { c ->
-        val (where, args) = filter(closed, semesterId, text)
+        val (where, args) = filter(closed, semesterId, text, searchStudent)
         c.query(
             """
             SELECT r.*, s.email AS student_email, NULL AS reviewer_email,
@@ -173,7 +182,12 @@ class TimetableReports(private val db: DataSource) {
     }
 
     // A plain comparison on status, so the planner can use timetable_report_queue.
-    private fun filter(closed: Boolean, semesterId: String?, text: String): Pair<String, List<Any>> {
+    private fun filter(
+        closed: Boolean,
+        semesterId: String?,
+        text: String,
+        searchStudent: Boolean = true,
+    ): Pair<String, List<Any>> {
         val parts = mutableListOf(if (closed) "r.status <> 'open'" else "r.status = 'open'")
         val args = mutableListOf<Any>()
         if (!semesterId.isNullOrBlank()) {
@@ -181,10 +195,13 @@ class TimetableReports(private val db: DataSource) {
             args += semesterId
         }
         if (text.isNotBlank()) {
-            parts += """
-                lower(concat_ws(' ', r.snapshot ->> 'subjectName', r.description, s.email,
-                    s.profile ->> 'firstName', s.profile ->> 'lastName')) LIKE ?
-            """.trimIndent()
+            val fields = if (searchStudent) {
+                "r.snapshot ->> 'subjectName', r.description, s.email, " +
+                    "s.profile ->> 'firstName', s.profile ->> 'lastName'"
+            } else {
+                "r.snapshot ->> 'subjectName', r.description"
+            }
+            parts += "lower(concat_ws(' ', $fields)) LIKE ?"
             args += "%" + text.trim().lowercase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         }
         return parts.joinToString(" AND ") to args
