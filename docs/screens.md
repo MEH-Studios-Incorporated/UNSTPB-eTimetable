@@ -7,14 +7,15 @@ differs from it, this list is right.
 ## Navigation
 
 A bottom bar with five tabs: Timetable, Subjects, Professors,
-Announcements, Events. The profile opens from the top bar on every tab.
+Announcements, Events (in English the Announcements tab says "News", the
+only label that fits). The profile opens from the top bar on every tab.
 Tapping a subject, room or professor anywhere opens its page.
 
 The apps run in portrait only. A timetable reads top to bottom and every
 screen is laid out for a phone held upright; a sideways version of each
 would only be more to build and test. Android 16 and newer ignore the lock on screens at least
-600 dp wide (tablets, unfolded foldables), where the screens stretch to
-the width as they do on a wide phone.
+600 dp wide (tablets, unfolded foldables); there the app keeps a width of
+at most 600 dp, centred, so cards and lines of text stay a phone's size.
 
 ## First start
 
@@ -22,7 +23,9 @@ the width as they do on a wide phone.
    last name, email, phone number and the password typed twice. A "remember
    me" box keeps the session; without it the session ends when the app is
    closed. Each password field has its own show or hide control, so the
-   confirmation can be checked without exposing both fields. The FAIMA seal
+   confirmation can be checked without exposing both fields. The button
+   is always tappable; with fields still empty it names them ("Completează:
+   Telefon, Parolă") and outlines them in red. The FAIMA seal
    sits above the form; the footer is a small Multimedia Entertainment Hub
    credit (mark and copyright, no links; those are on the About page). A RO /
    EN switch in the top corner changes the language before signing in.
@@ -64,7 +67,9 @@ Every choice can be changed later from the profile. Nothing is checked.
     a tag: "Sală schimbată, era BN 024", "Oră schimbată, era 10:00 -
     12:00", "Zi schimbată, era luni, 10:00", "Săptămâni schimbate, erau
     săptămâni impare", "Profesor schimbat, era Conf. dr. I. Marinescu",
-    "Nou în orarul tău"; with several changes, "Schimbat: sala, ora";
+    "Nou în orarul tău", and "Sală stabilită" or "Profesor stabilit" when
+    the timetable named none before; with several changes, "Schimbat:
+    sala, ora";
   - where there is no room for a tag (the week grid, the week table, the
     dense rows, an hour long block on the timeline) a yellow dot that reads
     out the same text;
@@ -128,7 +133,8 @@ Locations are inferred from the timetable, not tracked from the professor.
 
 - A searchable list with each professor's current status in one line:
   teaching (subject, room, until when), office hours (room, until when),
-  next activity today, or nothing more today.
+  next activity today, or, with nothing more today, their next slot in the
+  coming two weeks ("Liber acum. Următoarea dată: luni 14 dec., la 08:00").
 - The professor page: status, the week's schedule (the coming week on a
   weekend), office hours, office, email.
 
@@ -248,7 +254,7 @@ university.
 ## Offline
 
 After the first sync every screen works without a connection. A thin bar
-under the status bar says "Offline. Datele sunt din <date and time>" while
+under the status bar says "Fără internet. Datele sunt din <date and time>" while
 there is no connection, with the weekday in lower case as it is
 mid-sentence; nothing else changes. When the phone is online but the last
 sync could not reach the server (the server is down, or answers with an
@@ -263,12 +269,12 @@ shows.
 
 ## Widgets
 
-One widget, "Orarul de azi", that changes its layout with the size it is
-given on the home screen (design/mockups/Widgets.png):
+One widget, "Orarul tău" ("Your timetable"), that changes its layout with
+the size it is given on the home screen (design/mockups/Widgets.png):
 
 | Size | Shows |
 | --- | --- |
-| Small (2 x 2) | The class happening now ("Acum, până la 14:00") or the next one ("În 25 min", "Azi", "Mâine", a day name): time, subject, type and room |
+| Small (2 x 2) | The class happening now ("Acum, până la 14:00") or the next one ("În 25 min", "Azi", "Mâine", or a day and its date, "Joi, 17 dec."): time, subject, type and room |
 | Medium (4 x 2) | The date and the teaching week, then the rest of today, one line per class with its room; once today is over, the next day with classes |
 | Large (4 x 4) | Today's remaining classes in full, then the next day with classes |
 

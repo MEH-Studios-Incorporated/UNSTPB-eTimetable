@@ -98,7 +98,7 @@ to the event's page, when it has one.
 
 ## The widget
 
-You can put the "Today's timetable" widget on your home screen (hold the
+You can put the "Your timetable" widget on your home screen (hold the
 home screen, then "Widgets", eTimetable). It shows the class now or the
 next one and, made larger, the rest of the day and the next day. It works
 offline too.

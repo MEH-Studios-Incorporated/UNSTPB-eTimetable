@@ -99,7 +99,7 @@ la pagina evenimentului, dacă are una.
 
 ## Widgetul
 
-Pe ecranul principal al telefonului poți pune widgetul "Orarul de azi"
+Pe ecranul principal al telefonului poți pune widgetul "Orarul tău"
 (ține apăsat pe ecran, apoi "Widgeturi", eTimetable). Arată ora de acum sau
 pe următoarea și, dacă îl faci mai mare, restul zilei și ziua următoare.
 Merge și fără internet.

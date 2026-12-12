@@ -229,7 +229,7 @@ Each section is also the text of the matching GitHub release.
 - Romanian and English inside the app, chosen in the profile or on the
   sign-in screen, whatever the phone's language.
 - Light or dark theme in the profile, or the phone's setting (the default).
-- A home screen widget, "Orarul de azi", in three sizes: the class now or
+- A home screen widget, "Orarul tău", in three sizes: the class now or
   next ("În 25 min"), the rest of the day, or today and the next day with
   classes. It works offline, follows the phone's light or dark theme and
   opens the app when tapped.
@@ -264,6 +264,24 @@ Each section is also the text of the matching GitHub release.
 
 ### Changed
 
+- A professor with nothing more today says when they are next in ("Liber
+  acum. Următoarea dată: luni 14 dec., la 08:00") instead of only
+  "Nothing more today", which on a weekend was every professor.
+- Creating an account or signing in with fields still empty names them
+  and outlines them in red; the button used to stay disabled without
+  saying why.
+- In the Erasmus picker a subject's name stays at the top while its slots
+  scroll under it.
+- The home screen widget is called "Orarul tău" ("Your timetable"), and a
+  day further than tomorrow shows its date ("Joi, 17 dec.").
+- A class that gets a room or a teacher where the timetable had none is
+  tagged "Sală stabilită" or "Profesor stabilit" instead of "Sală
+  schimbată".
+- The onboarding chips show a choice with a blue outline, like the cards
+  above them, instead of a grey fill.
+- On a tablet the app keeps a phone's width, centred, instead of
+  stretching cards and text across the screen.
+- In Romanian the offline bar says "Fără internet" instead of "Offline".
 - A group's page in the dashboard holds its settings; its week opens in
   Gestionare orar, the one week view with the editing panel.
 - Choosing a group shows the programme's name instead of its code
@@ -341,6 +359,8 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- In English the Announcements tab label was cut to "Announcement" and
+  drawn smaller than the others; the tab now says "News".
 - The offline bar in the Android app was drawn over the status bar, on top
   of the clock, and could not be read. It now sits under it.
 - The offline bar wrote the weekday with a capital in mid-sentence
