@@ -64,3 +64,7 @@ class TeachingCalendar(val semester: Semester) {
 
 fun LocalDate.mondayOfWeek(): LocalDate =
     minus(dayOfWeek.isoDayNumber - DayOfWeek.MONDAY.isoDayNumber, DateTimeUnit.DAY)
+
+/** The day whose week is shown as the current one: on Saturday and Sunday, the coming Monday. */
+fun LocalDate.shownWeekDay(): LocalDate =
+    if (dayOfWeek.isoDayNumber >= DayOfWeek.SATURDAY.isoDayNumber) mondayOfWeek().plus(7, DateTimeUnit.DAY) else this

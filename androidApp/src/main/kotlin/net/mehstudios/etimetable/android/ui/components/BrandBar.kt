@@ -30,17 +30,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.isoDayNumber
-import kotlinx.datetime.plus
 import net.mehstudios.etimetable.android.R
 import net.mehstudios.etimetable.android.ui.signin.invertInDark
 import net.mehstudios.etimetable.android.ui.theme.LocalDarkTheme
 import net.mehstudios.etimetable.android.ui.theme.TimeStyle
 import net.mehstudios.etimetable.model.Parity
 import net.mehstudios.etimetable.schedule.TeachingCalendar
-import net.mehstudios.etimetable.schedule.mondayOfWeek
+import net.mehstudios.etimetable.schedule.shownWeekDay
 
 /** The seal and the app's name at the top of the main screens; [trailing] sits on the right. */
 @Composable
@@ -78,7 +75,7 @@ fun BrandBar(modifier: Modifier = Modifier, trailing: @Composable RowScope.() ->
  */
 @Composable
 fun WeekBadge(calendar: TeachingCalendar, today: LocalDate) {
-    val day = if (today.dayOfWeek.isoDayNumber >= 6) today.mondayOfWeek().plus(7, DateTimeUnit.DAY) else today
+    val day = today.shownWeekDay()
     val week = calendar.weekOf(day)
     if (week == null && calendar.breakOn(day) == null) return
     val shape = RoundedCornerShape(10.dp)

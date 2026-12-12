@@ -19,6 +19,7 @@ import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import net.mehstudios.etimetable.schedule.TeachingCalendar
 import net.mehstudios.etimetable.schedule.facultyNow
 import net.mehstudios.etimetable.schedule.meetsOn
+import net.mehstudios.etimetable.schedule.shownWeekDay
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.reports.TimetableReport
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
@@ -104,8 +105,9 @@ internal suspend fun RoutingContext.overview(services: Services, admin: Admin) {
 
 private fun FlowContent.weekStrip(dataset: Dataset, today: LocalDate, lastChange: AuditEntry?, students: Int) {
     val calendar = TeachingCalendar(dataset.semester)
-    val week = calendar.weekOf(today)
-    val pause = calendar.breakOn(today)
+    // on a weekend the coming week, as in the apps and on the public page
+    val week = calendar.weekOf(today.shownWeekDay())
+    val pause = calendar.breakOn(today.shownWeekDay())
     val nextBreak = dataset.semester.breaks.filter { it.firstDay > today }.minByOrNull { it.firstDay }
     section("weekstrip") {
         attributes["aria-label"] = "Săptămâna curentă"

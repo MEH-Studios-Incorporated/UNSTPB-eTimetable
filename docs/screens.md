@@ -309,7 +309,7 @@ professor on an hour grid. Clicking a class opens a panel beside the grid
 activity form; a save returns to the same view with the class selected.
 
 A dark sidebar with the sections, each page with a title, a context line and
-its main actions on the right: an overview (today's week, counts, a list of
+its main actions on the right: an overview (the current week, the coming one on Saturday and Sunday, counts, a list of
 what still needs doing), semesters with their calendar, CSV export and a
 four-step import (upload, columns matched by name with a select per column
 and the first rows, a preview of the classes added, changed and removed

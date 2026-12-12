@@ -31,7 +31,7 @@ for everyone.
 
 | # | Item | Where it stands |
 | --- | --- | --- |
-| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | In progress: the Android app on an emulator, first round on 12 December 2026. Done: "Delete account" in the Android app's profile (Google Play requires it). Fixed so far: the offline bar over the status bar, the weekday capital mid-sentence, no message when the server is down, Back on the group page, the table layout with a large font. Open findings and what is still to test are listed below. |
+| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | In progress: the Android app on an emulator, first round on 12 December 2026. Done: "Delete account" in the Android app's profile (Google Play requires it). Fixed so far: the offline bar over the status bar, the weekday capital mid-sentence, no message when the server is down, Back on the group page, the table layout with a large font, the dashboard's week on a weekend. Open findings and what is still to test are listed below. |
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Not started. |
 | B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Partly there: one picture per event, Markdown text, one link, drafts and a live preview. No galleries, buttons, forms or polls. |
 | B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the import wizard, the week grid editor and the compose pages. Needs a review with a non-technical eye. |
@@ -45,8 +45,6 @@ and English, light and dark, against the development server's seed data.
 Open:
 
 - The app has no "forgot password"; students go to the secretariat.
-- On a weekend the public page shows the coming week and the dashboard
-  the past one.
 - About the app lacks the terms of use, the open source licenses (the
   Apache-licensed libraries and Libre Franklin's OFL ask for their notices
   to ship with the app), "report a problem" and the last sync, all listed

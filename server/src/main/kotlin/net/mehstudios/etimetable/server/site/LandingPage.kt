@@ -10,7 +10,6 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.html.FlowContent
 import kotlinx.html.HTML
@@ -48,7 +47,7 @@ import net.mehstudios.etimetable.model.Parity
 import net.mehstudios.etimetable.model.Semester
 import net.mehstudios.etimetable.schedule.TeachingCalendar
 import net.mehstudios.etimetable.schedule.facultyNow
-import net.mehstudios.etimetable.schedule.mondayOfWeek
+import net.mehstudios.etimetable.schedule.shownWeekDay
 import net.mehstudios.etimetable.server.Downloads
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.admin.BASE_STYLES
@@ -78,7 +77,7 @@ internal data class WeekTicket(val number: Int?, val text: String)
  */
 internal fun weekTicket(semester: Semester, today: LocalDate, english: Boolean): WeekTicket? {
     val t = if (english) EN else RO
-    val day = if (today.dayOfWeek.isoDayNumber >= 6) today.mondayOfWeek().plus(7, DateTimeUnit.DAY) else today
+    val day = today.shownWeekDay()
     val calendar = TeachingCalendar(semester)
     calendar.weekOf(day)?.let { week ->
         val parity = if (week.parity == Parity.ODD) t.oddWeek else t.evenWeek

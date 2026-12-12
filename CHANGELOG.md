@@ -338,6 +338,10 @@ Each section is also the text of the matching GitHub release.
   app said nothing, and a pull to refresh failed without a word. The bar
   now says "Serverul nu răspunde" and how old the data is, until a sync
   works.
+- On Saturday and Sunday the dashboard showed the week that had just
+  ended, in the sidebar and on its start page, while the apps and the
+  public page already showed the coming one. All of them now show the
+  coming week.
 - With a large font, the table layout's day view broke the class's time
   in the middle ("10:00-12:0" and "0" on the next line). The time now
   stays on one line and the subject's name gives way.

@@ -67,4 +67,12 @@ class TeachingCalendarTest {
         assertEquals(setOf(1, 3, 5, 7, 9, 11, 13), calendar.weekNumbers(WeekRule.Odd))
         assertEquals(setOf(2, 4), calendar.weekNumbers(WeekRule.Only(setOf(2, 4, 20))))
     }
+
+    @Test
+    fun theWeekendShowsTheComingWeek() {
+        assertEquals(LocalDate(2026, 12, 11), LocalDate(2026, 12, 11).shownWeekDay())
+        assertEquals(LocalDate(2026, 12, 14), LocalDate(2026, 12, 12).shownWeekDay())
+        assertEquals(LocalDate(2026, 12, 14), LocalDate(2026, 12, 13).shownWeekDay())
+        assertEquals(LocalDate(2026, 12, 14), LocalDate(2026, 12, 14).shownWeekDay())
+    }
 }

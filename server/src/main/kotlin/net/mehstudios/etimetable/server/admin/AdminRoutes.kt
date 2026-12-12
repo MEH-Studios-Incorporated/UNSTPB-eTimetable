@@ -39,6 +39,7 @@ import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import net.mehstudios.etimetable.schedule.TeachingCalendar
 import net.mehstudios.etimetable.schedule.baseActivities
 import net.mehstudios.etimetable.schedule.facultyNow
+import net.mehstudios.etimetable.schedule.shownWeekDay
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
 import kotlin.time.Clock
@@ -555,12 +556,13 @@ private suspend fun RoutingContext.shell(services: Services): Shell {
     val theme = call.request.cookies[THEME_COOKIE]?.takeIf { it == "light" || it == "dark" }
     val dataset = services.datasets.current()?.dataset
         ?: return Shell(openReports = services.reports.openCount(), theme = theme)
-    val today = Clock.System.facultyNow().date
+    // on a weekend the coming week, as in the apps and on the public page
+    val day = Clock.System.facultyNow().date.shownWeekDay()
     val calendar = TeachingCalendar(dataset.semester)
-    val week = calendar.weekOf(today)
+    val week = calendar.weekOf(day)
     val label = when {
         week != null -> "Săptămâna ${if (week.parity == Parity.ODD) "impară" else "pară"}"
-        else -> calendar.breakOn(today)?.name?.ro
+        else -> calendar.breakOn(day)?.name?.ro
     }
     return Shell(
         week = week?.number,
