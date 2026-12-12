@@ -50,12 +50,28 @@ jobs:
             ${FIREBASE_APP_ID:+-PfirebaseAppId="$FIREBASE_APP_ID"} \
             ${FIREBASE_API_KEY:+-PfirebaseApiKey="$FIREBASE_API_KEY"} \
             ${FIREBASE_PROJECT_ID:+-PfirebaseProjectId="$FIREBASE_PROJECT_ID"} \
-            :androidApp:assembleRelease :server:installDist
+            :androidApp:assembleRelease :server:distZip
           cp androidApp/build/outputs/apk/release/androidApp-release*.apk "etimetable-$GITHUB_REF_NAME.apk"
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      # Built from source by server/Dockerfile, for x86 and ARM servers
       - name: Publish the server image
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build -t "$IMAGE:${GITHUB_REF_NAME#v}" -t "$IMAGE:latest" server
-          docker push --all-tags "$IMAGE"
+          version="${GITHUB_REF_NAME#v}"
+          docker buildx build --platform linux/amd64,linux/arm64 -f server/Dockerfile \
+            --build-arg VERSION="$version" \
+            -t "$IMAGE:$version" -t "$IMAGE:${version%.*}" -t "$IMAGE:latest" --push .
+      # The university pulls without a GitHub account. A new package starts private;
+      # the maintainer makes it public once in its settings on GitHub.
+      - name: The image can be pulled without signing in
+        run: |
+          docker logout ghcr.io
+          if ! docker manifest inspect "$IMAGE:${GITHUB_REF_NAME#v}" >/dev/null 2>&1; then
+            echo "::warning::$IMAGE is not public: servers cannot pull it until the package is made public"
+          fi
       - name: Publish the release
-        run: gh release create "$GITHUB_REF_NAME" "etimetable-$GITHUB_REF_NAME.apk" --title "$GITHUB_REF_NAME" --notes-file notes.md
+        run: |
+          gh release create "$GITHUB_REF_NAME" "etimetable-$GITHUB_REF_NAME.apk" \
+            "server/build/distributions/etimetable-server-${GITHUB_REF_NAME#v}.zip" \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md

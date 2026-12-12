@@ -6,6 +6,13 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- The server can be installed without Docker, on Linux or Windows: each
+  release has `etimetable-server-X.Y.Z.zip`, which needs Java 21 and
+  PostgreSQL and reads its settings from `conf/etimetable.env`, with a
+  systemd unit and a Windows service definition included. With Docker, the
+  image now exists for x86 and ARM servers and can also be built on the
+  server itself from the release's source with `docker compose up --build`.
+
 - Groups and half-groups are managed in the dashboard without importing the
   timetable again: "Adaugă o grupă" on the semester page, and on each
   group's page renaming it, adding and deleting half-groups and deleting the

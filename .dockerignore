@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Multimedia Entertainment Hub LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+#
+# What server/Dockerfile does not need from the repository: build output,
+# local settings, the apps' own sources and the Git history.
+**/build/
+**/.gradle/
+**/.kotlin/
+.git/
+.idea/
+local.properties
+deploy/.env
+iosApp/
+design/
+androidApp/src/
+tools/faima-timetable/.venv/
+**/node_modules/

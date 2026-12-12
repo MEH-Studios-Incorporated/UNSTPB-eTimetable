@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Multimedia Entertainment Hub LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+#
+# systemd unit for an install without Docker, unpacked in
+# /opt/etimetable-server and run as the user etimetable:
+#   sudo cp service/etimetable.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now etimetable
+# Change the paths below if the server lives elsewhere. Java 21 must be on
+# the PATH, or set JAVA_HOME with an Environment= line.
+[Unit]
+Description=eTimetable server
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=etimetable
+WorkingDirectory=/opt/etimetable-server
+ExecStart=/opt/etimetable-server/bin/server
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -16,6 +16,12 @@ plugins {
 // CI passes it as -PappVersion=1.2.3; local builds are 0.0.0.
 val appVersion = providers.gradleProperty("appVersion").getOrElse("0.0.0")
 
+// PowerShell cuts an unquoted -PappVersion=1.2.3 at the first dot, which
+// would otherwise surface as an index error deep in the Android build.
+require(Regex("""\d+\.\d+\.\d+""").matches(appVersion)) {
+    "appVersion must look like 1.2.3, not \"$appVersion\". In PowerShell, quote it: \"-PappVersion=1.2.3\""
+}
+
 subprojects {
     version = appVersion
     apply(plugin = "org.jlleitschuh.gradle.ktlint")

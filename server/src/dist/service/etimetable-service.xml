@@ -1,0 +1,25 @@
+<!--
+  Copyright (c) 2026 Multimedia Entertainment Hub LLC
+  SPDX-License-Identifier: LicenseRef-Proprietary
+
+  Windows service definition for WinSW (https://github.com/winsw/winsw), for an
+  install without Docker. Put WinSW's exe next to this file, renamed to
+  etimetable-service.exe, then in an administrator prompt:
+    service\etimetable-service.exe install
+    service\etimetable-service.exe start
+  Java 21 must be installed, with JAVA_HOME set for the whole machine.
+-->
+<service>
+  <id>etimetable</id>
+  <name>eTimetable server</name>
+  <description>The UNSTPB eTimetable server for the FAIMA apps and dashboard.</description>
+  <executable>%BASE%\..\bin\server.bat</executable>
+  <workingdirectory>%BASE%\..</workingdirectory>
+  <logpath>%BASE%\..\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+  <onfailure action="restart" delay="10 sec"/>
+  <startmode>Automatic</startmode>
+</service>

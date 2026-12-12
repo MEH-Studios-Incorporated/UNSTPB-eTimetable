@@ -82,19 +82,92 @@ jobs:
       - name: Test and build the release server
         run: |
           ./gradlew -PappVersion=0.0.1 :shared:verifySqlDelightMigration :shared:allTests \
-            :server:test :server:installDist
+            :server:test :server:distZip
+      - name: The install without Docker starts from its settings file
+        run: |
+          docker run -d --name bundle-db -p 5433:5432 -e POSTGRES_DB=etimetable \
+            -e POSTGRES_USER=etimetable -e POSTGRES_PASSWORD=ci-only-password postgres:17-alpine
+          unzip -q server/build/distributions/etimetable-server-0.0.1.zip -d "$RUNNER_TEMP"
+          home="$RUNNER_TEMP/etimetable-server-0.0.1"
+          cp "$home/conf/etimetable.env.example" "$home/conf/etimetable.env"
+          sed -i -e 's/^ETT_PORT=.*/ETT_PORT=8090/' \
+            -e 's#^ETT_DB_URL=.*#ETT_DB_URL=jdbc:postgresql://localhost:5433/etimetable#' \
+            -e "s/^ETT_DB_PASSWORD=.*/ETT_DB_PASSWORD='ci-only-password'/" "$home/conf/etimetable.env"
+          for _ in $(seq 1 30); do docker exec bundle-db pg_isready -q && break; sleep 1; done
+          "$home/bin/server" >"$RUNNER_TEMP/bundle.log" 2>&1 &
+          for _ in $(seq 1 60); do curl -sf localhost:8090/api/v1/health && break; sleep 2; done
+          tail -n 20 "$RUNNER_TEMP/bundle.log"
+          curl -sf localhost:8090/api/v1/health | grep -q '"version":"0.0.1"'
+          grep -q 'settings from the settings file' "$RUNNER_TEMP/bundle.log"
+          kill %1
+          docker rm -f bundle-db
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      # The image built from source for both architectures, as the release builds it
+      # and as a server builds it when upgraded; the x86 one is then loaded from cache.
+      - name: Build the server image from source
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 -f server/Dockerfile --build-arg VERSION=0.0.1 .
+          docker buildx build --platform linux/amd64 -f server/Dockerfile --build-arg VERSION=0.0.1 \
+            -t etimetable-server:ci --load .
       - name: Server and database start with docker compose
         env:
           ETT_IMAGE: etimetable-server:ci
         run: |
           cp deploy/.env.example deploy/.env
-          sed -i 's/^ETT_DB_PASSWORD=.*/ETT_DB_PASSWORD=ci-only-password/' deploy/.env
-          docker compose -f deploy/docker-compose.yml up -d --build
+          sed -i -e 's/^ETT_DB_PASSWORD=.*/ETT_DB_PASSWORD=ci-only-password/' \
+            -e 's/^ETT_VERSION=.*/ETT_VERSION=0.0.1/' deploy/.env
+          docker compose -f deploy/docker-compose.yml up -d
           for _ in $(seq 1 60); do curl -sf localhost:8080/api/v1/health && break; sleep 2; done
           docker compose -f deploy/docker-compose.yml logs server | tail -n 20
           curl -sf localhost:8080/api/v1/health | grep -q '"version":"0.0.1"'
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/dataset)" = 404
           docker compose -f deploy/docker-compose.yml down -v
+
+  # The install without Docker on Windows: built from source with gradlew.bat and
+  # no Android SDK, then started with bin\server.bat against the runner's PostgreSQL.
+  windows:
+    name: windows server
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build the install without Docker
+        env:
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
+        # quoted: PowerShell would cut -PappVersion=0.0.1 at the first dot
+        run: ./gradlew.bat "-PappVersion=0.0.1" :server:distZip
+      - name: It starts with server.bat and its settings file
+        run: |
+          $pg = Get-CimInstance Win32_Service -Filter "Name LIKE 'postgresql%'" | Select-Object -First 1
+          Set-Service -Name $pg.Name -StartupType Manual
+          Start-Service -Name $pg.Name
+          & "$env:PGBIN\psql.exe" -c "CREATE USER etimetable PASSWORD 'ci-only-password'"
+          & "$env:PGBIN\psql.exe" -c "CREATE DATABASE etimetable OWNER etimetable"
+          Expand-Archive server\build\distributions\etimetable-server-0.0.1.zip -DestinationPath $env:RUNNER_TEMP
+          $home_ = Join-Path $env:RUNNER_TEMP 'etimetable-server-0.0.1'
+          # with a byte order mark, as Notepad saves it
+          Set-Content -Encoding utf8BOM -Path "$home_\conf\etimetable.env" -Value @(
+            'ETT_PORT=8090',
+            'ETT_DB_URL=jdbc:postgresql://localhost:5432/etimetable',
+            'ETT_DB_USER=etimetable',
+            "ETT_DB_PASSWORD='ci-only-password'"
+          )
+          $log = Join-Path $env:RUNNER_TEMP 'bundle.log'
+          $server = Start-Process -FilePath "$home_\bin\server.bat" -RedirectStandardOutput $log -PassThru -NoNewWindow
+          $health = $null
+          foreach ($i in 1..60) {
+            try { $health = Invoke-RestMethod http://localhost:8090/api/v1/health; break } catch { Start-Sleep 2 }
+          }
+          Get-Content $log -Tail 20
+          if ($health.version -ne '0.0.1') { throw "the server did not answer as 0.0.1" }
+          if (-not (Select-String -Path $log -Pattern 'settings from the settings file' -Quiet)) { throw 'the settings file was not read' }
+          Stop-Process -Id $server.Id -Force
 
   ios:
     # a fixed image: macos-latest has twice waited 15 minutes without a runner
@@ -126,13 +199,13 @@ jobs:
   # The required check. A skipped job counts as passed for GitHub, so this
   # job runs always and fails unless every job above succeeded.
   build:
-    needs: [checks, android, server, ios]
+    needs: [checks, android, server, windows, ios]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: All jobs passed
         env:
-          RESULTS: ${{ needs.checks.result }} ${{ needs.android.result }} ${{ needs.server.result }} ${{ needs.ios.result }}
+          RESULTS: ${{ needs.checks.result }} ${{ needs.android.result }} ${{ needs.server.result }} ${{ needs.windows.result }} ${{ needs.ios.result }}
         run: |
           echo "$RESULTS"
-          test "$RESULTS" = "success success success success"
+          test "$RESULTS" = "success success success success success"
