@@ -142,8 +142,9 @@ Serverul facultății păstrează emailul, o amprentă a parolei (nu parola
 ești conectat, codul telefonului pentru notificări. Anunțurile și
 evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la
 Google, care duce titlul și primele rânduri. Nu păstrează locația,
-contactele sau ce faci în aplicație. Totul este și în "Profil", "Despre
-aplicație".
+contactele sau ce faci în aplicație. Contul îl poți șterge oricând din
+profil, cu tot ce ai ales și cu sesizările tale. Totul este și în
+"Profil", "Despre aplicație".
 
 ## Ajutor
 

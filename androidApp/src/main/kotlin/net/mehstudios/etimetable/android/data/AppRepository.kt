@@ -243,13 +243,16 @@ class AppRepository(
         readStore(signedIn = false, email = null)
     }
 
-    /** Online only: the phone signs out once the server confirms; its push tokens go with the sessions. */
+    /**
+     * Online only: the phone signs out once the server confirms; its push tokens go with the
+     * sessions. Only the request can fail as no connection: once the server has deleted the
+     * account, a failure clearing this phone is logged and the result is still done.
+     */
     suspend fun deleteAccount(): ActionResult {
         val token = session.token() ?: return ActionResult.Refused(ErrorCodes.UNAUTHORIZED)
         val result = withContext(Dispatchers.IO) {
             try {
                 api.deleteAccount(token)
-                signOutLocally()
                 ActionResult.Done
             } catch (e: CancellationException) {
                 throw e
@@ -259,7 +262,18 @@ class AppRepository(
                 ActionResult.NoConnection
             }
         }
-        if (result == ActionResult.Done) readStore(signedIn = false, email = null)
+        if (result == ActionResult.Done) {
+            withContext(Dispatchers.IO) {
+                try {
+                    signOutLocally()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Account deleted, but clearing this phone failed", e)
+                }
+            }
+            readStore(signedIn = false, email = null)
+        }
         return result
     }
 

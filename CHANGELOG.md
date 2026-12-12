@@ -17,7 +17,8 @@ Each section is also the text of the matching GitHub release.
 - "Delete account" at the bottom of the profile in the Android app. It
   asks once more, then deletes the account on the faculty's server, with
   the picked classes and the timetable reports, and signs the phone out.
-  Until now only the secretariat could delete an account.
+  Until now only the secretariat could delete an account. The privacy note
+  in About says where to find it.
 - A dashboard role for the university's IT. An IT account sees only the new
   Server page and the system part of the log: the version and its updates,
   the settings the server runs with (passwords and keys hidden), the
