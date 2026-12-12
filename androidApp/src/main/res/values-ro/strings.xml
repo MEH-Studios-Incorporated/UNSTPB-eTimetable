@@ -296,4 +296,11 @@
         <item quantity="few">%d anunțuri necitite</item>
         <item quantity="other">%d de anunțuri necitite</item>
     </plurals>
+    <string name="terms_title">Condiții de folosire</string>
+    <string name="terms_text">Orarul din aplicație are rol informativ. Când diferă de un anunț oficial al facultății, anunțul facultății are prioritate. Aplicația este gratuită pentru studenții FAIMA și este oferită ca atare, fără garanția că e mereu disponibilă sau lipsită de erori.</string>
+    <string name="report_problem">Raportează o problemă</string>
+    <string name="report_problem_subject">eTimetable %1$s: o problemă</string>
+    <string name="report_problem_body">Ce s-a întâmplat și ce te așteptai să se întâmple?\n\n\n---\neTimetable %1$s, Android %2$s, %3$s</string>
+    <string name="licenses">Licențe open source</string>
+    <string name="licenses_intro">eTimetable folosește aceste biblioteci și fonturi open source. Atinge una ca să-i citești licența.</string>
 </resources>

@@ -294,4 +294,11 @@
         <item quantity="one">%d unread announcement</item>
         <item quantity="other">%d unread announcements</item>
     </plurals>
+    <string name="terms_title">Terms of use</string>
+    <string name="terms_text">The timetable in the app is for information. Where it differs from an official announcement of the faculty, the announcement prevails. The app is free for FAIMA students and comes as it is, without a guarantee that it is always available or free of errors.</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="report_problem_subject">eTimetable %1$s: a problem</string>
+    <string name="report_problem_body">What happened, and what did you expect?\n\n\n---\neTimetable %1$s, Android %2$s, %3$s</string>
+    <string name="licenses">Open source licenses</string>
+    <string name="licenses_intro">eTimetable is built with these open source libraries and fonts. Tap one to read its license.</string>
 </resources>

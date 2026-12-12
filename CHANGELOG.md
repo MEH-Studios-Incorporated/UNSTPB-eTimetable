@@ -6,6 +6,14 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- A page on the server for deleting an account without the app, at
+  `/sterge-contul`, linked from the public page's privacy note and footer.
+  It asks for the account's email and password; Google Play needs this
+  address for the app's listing.
+- About the app has the terms of use, "Raportează o problemă" (an email
+  to support with the app and phone details filled in) and the open
+  source licenses of every library in the app, with the full Apache 2.0
+  and font license texts.
 - A built-in support account that Multimedia Entertainment Hub LLC uses to
   help when a server breaks. It is on by default, shows on the Administratori
   page, and cannot be disabled, deleted or changed from the dashboard. It can
@@ -82,10 +90,6 @@ Each section is also the text of the matching GitHub release.
   without loading the page again; the address still changes, so Back and
   links to a class work as before.
 
-### Changed
-
-- A group's page in the dashboard holds its settings; its week opens in
-  Gestionare orar, the one week view with the editing panel.
 - The Android app tells you when the faculty changes one of your classes:
   a yellow tag on the class ("Sală schimbată, era BN 024", "Oră schimbată,
   era 10:00 - 12:00", "Profesor schimbat", "Nou în orarul tău") in the day
@@ -260,6 +264,8 @@ Each section is also the text of the matching GitHub release.
 
 ### Changed
 
+- A group's page in the dashboard holds its settings; its week opens in
+  Gestionare orar, the one week view with the editing panel.
 - Choosing a group shows the programme's name instead of its code
   ("Inginerie economică în domeniul electric", not "IEDEEE"), and a
   faculty with one programme has it chosen already.

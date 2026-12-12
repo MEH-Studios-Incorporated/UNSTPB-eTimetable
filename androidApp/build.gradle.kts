@@ -4,6 +4,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // the open source licenses shown in About, collected at build time into res/raw
+    alias(libs.plugins.aboutlibraries)
 }
 
 // "1.2.3" -> 10203; versionCode must grow with every release

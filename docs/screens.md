@@ -217,8 +217,8 @@ drawn again in the new language.
 
 ## About and legal
 
-Opened from the profile. It shows the FAIMA seal, the app version and the
-last sync, then:
+Opened from the profile. It shows the FAIMA seal and the app version (the
+last sync is on the profile itself, under "Sincronizează acum"), then:
 
 - Privacy policy: what the server keeps (email, password hash, name, phone
   number, enrollment, group or picked slots, language, the phone's push
@@ -230,10 +230,13 @@ last sync, then:
   deleted with the account.
 - Terms of use: the timetable is for information; the faculty's official
   announcements prevail.
-- Open source licenses: generated at build time from the dependencies,
-  plus Libre Franklin (SIL Open Font License).
-- Report a problem: a form that sends a description and an optional
-  screenshot.
+- Report a problem: opens an email to support@mehstudios.net with the app
+  version, the Android version and the phone's model filled in.
+- Open source licenses: a page listing every library with its version and
+  license, from the list the AboutLibraries Gradle plugin writes at build
+  time, plus Libre Franklin (SIL Open Font License). Tapping one opens the
+  full text for Apache 2.0 and the OFL, which ship with the app in
+  `assets/licenses/`, and the license's page for the others.
 - FAIMA's website.
 
 Then the MEH mark next to "Multimedia Entertainment Hub LLC" and "© 2026.
@@ -291,8 +294,16 @@ light and uses FAIMA's red, lilac and yellow; "Cum funcționează" as four sente
 "Ce face aplicația" as the two main uses and a list of the rest;
 "Pentru secretariat" with the way to the dashboard next to the privacy note
 from the app; and a footer with the faculty and the university, "Dezvoltată de
-Multimedia Entertainment Hub LLC", the copyright, privacy, support and the
-other language.
+Multimedia Entertainment Hub LLC", the copyright, privacy, support, "Șterge
+contul" and the other language.
+
+At `/sterge-contul` (also `?lang=en`), linked from the privacy note and the
+footer: deleting an account without the app, the address the Google Play
+listing gives for it. It says what is deleted, that the app does it from
+the profile, and asks for the account's email and password. A wrong pair
+deletes nothing and says so; the right one deletes the account as the app
+does, and phones signed in to it sign out at their next sync. The sign-in
+rate limit applies (10 a minute per address).
 
 ## Admin dashboard (web, part of the server)
 
