@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -240,7 +241,9 @@ private fun CompactRow(dataset: Dataset, occurrence: Occurrence, now: LocalDateT
             "${activity.slot.start}-${activity.slot.end}",
             style = TimeStyle.copy(fontWeight = FontWeight.Medium),
             color = colors.muted,
-            modifier = Modifier.width(92.dp),
+            softWrap = false,
+            // grows with a large font instead of breaking the time; the subject gives way
+            modifier = Modifier.widthIn(min = 92.dp),
         )
         TypeLetter(activity.type, colors.bar)
         Text(
