@@ -268,6 +268,7 @@ private fun Route.semesterRoutes(services: Services) {
                         +"Cel mai simplu: descarcă orarul actual, modifică-l și importă-l înapoi."
                     }
                     fileInput(name = "sheet") {
+                        attributes["aria-label"] = "Fișierul cu orarul"
                         accept = ".csv,text/csv"
                         required = true
                     }

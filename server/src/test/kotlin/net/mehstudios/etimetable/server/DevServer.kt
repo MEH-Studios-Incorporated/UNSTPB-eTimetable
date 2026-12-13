@@ -7,7 +7,9 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
+import net.mehstudios.etimetable.api.PushPlatform
 import net.mehstudios.etimetable.server.db.migrate
+import net.mehstudios.etimetable.server.push.FcmSender
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
 import java.io.File
 
@@ -37,11 +39,15 @@ fun main() {
     val db = postgres.postgresDatabase
     migrate(db)
     // push is on when ETT_FCM_SERVICE_ACCOUNT is set, as on a real deployment
-    val services = Services(db, pushSenders(env["ETT_FCM_SERVICE_ACCOUNT"]), googleClockCheck())
+    val senders = pushSenders(env["ETT_FCM_SERVICE_ACCOUNT"])
+    // as main() sets them up, so the Server page and Administratori show what a real install does
+    val setup = ServerSetup(pushProject = (senders[PushPlatform.ANDROID] as? FcmSender)?.projectId)
+    val services = Services(db, senders, googleClockCheck(), setup)
     runBlocking {
         if (services.admins.bootstrap(DEV_ADMIN_EMAIL, DEV_ADMIN_PASSWORD)) {
             println("Dashboard: http://localhost:8080/admin, $DEV_ADMIN_EMAIL / $DEV_ADMIN_PASSWORD")
         }
+        services.admins.ensureSupportAccount()
         val faima = File("build/faima-timetable.csv")
         if (faima.exists()) {
             // FAIMA's real timetable from tools/faima-timetable/update.sh, on the sample calendar

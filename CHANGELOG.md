@@ -264,6 +264,11 @@ Each section is also the text of the matching GitHub release.
 
 ### Changed
 
+- The dashboard refuses a semester longer than a year, which until now it
+  saved without a word when the year of the first or last day was mistyped.
+- The Students page counts an Erasmus student's picks as chosen classes
+  ("Erasmus, 3 clase alese") instead of "3 ore", and an activity's Grupe
+  field says that a course for the whole series takes the series code.
 - A professor with nothing more today says when they are next in ("Liber
   acum. Următoarea dată: luni 14 dec., la 08:00") instead of only
   "Nothing more today", which on a weekend was every professor.

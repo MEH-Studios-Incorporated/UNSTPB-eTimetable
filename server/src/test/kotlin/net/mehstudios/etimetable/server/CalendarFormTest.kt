@@ -57,5 +57,11 @@ class CalendarFormTest {
             }
         assertFailsWith<AdminFormError> { CalendarForm.parse(base, "2026-1") }
         assertFailsWith<AdminFormError> { CalendarForm.parse(base, "bad id!") }
+        val tooLong = parameters {
+            append("name_ro", "S")
+            append("first_day", "2026-09-28")
+            append("last_day", "2027-12-01")
+        }
+        assertFailsWith<AdminFormError> { CalendarForm.parse(tooLong, "2026-1") }
     }
 }
