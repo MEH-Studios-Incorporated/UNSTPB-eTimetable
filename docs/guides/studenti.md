@@ -99,7 +99,7 @@ la pagina evenimentului, dacă are una.
 
 ## Widgetul
 
-Pe ecranul principal al telefonului poți pune widgetul "Orarul de azi"
+Pe ecranul principal al telefonului poți pune widgetul "Orarul tău"
 (ține apăsat pe ecran, apoi "Widgeturi", eTimetable). Arată ora de acum sau
 pe următoarea și, dacă îl faci mai mare, restul zilei și ziua următoare.
 Merge și fără internet.
@@ -134,6 +134,9 @@ când ai conexiune.
   întreabă o dată, apoi scoate contul de pe serverul facultății, cu tot ce
   ai ales și cu sesizările tale, și deconectează telefonul. Are nevoie de
   internet. Poți face oricând un cont nou.
+- Fără aplicație (de exemplu, dacă ai șters-o deja): pe pagina serverului
+  facultății, la "Șterge contul" jos în pagină, scrii emailul și parola
+  contului.
 
 ## Ce date păstrează
 
@@ -149,5 +152,9 @@ profil, cu tot ce ai ales și cu sesizările tale. Totul este și în
 ## Ajutor
 
 Pentru orar, grupe și cont: secretariatul FAIMA. Pentru o problemă cu
-aplicația în sine: support@mehstudios.net, cu modelul telefonului,
-versiunea aplicației (din "Despre aplicație") și ce s-a întâmplat.
+aplicația în sine: "Profil", "Despre aplicație", "Raportează o problemă".
+Se deschide un email către support@mehstudios.net cu versiunea aplicației
+și modelul telefonului deja scrise; adaugă ce s-a întâmplat.
+
+Tot în "Despre aplicație" sunt condițiile de folosire și licențele open
+source ale bibliotecilor din aplicație.

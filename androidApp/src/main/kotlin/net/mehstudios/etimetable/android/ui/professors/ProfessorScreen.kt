@@ -53,8 +53,10 @@ import net.mehstudios.etimetable.android.ui.components.PageBar
 import net.mehstudios.etimetable.android.ui.components.dayName
 import net.mehstudios.etimetable.android.ui.components.label
 import net.mehstudios.etimetable.android.ui.components.longLabel
+import net.mehstudios.etimetable.android.ui.components.shortDate
 import net.mehstudios.etimetable.android.ui.components.subjectColor
 import net.mehstudios.etimetable.android.ui.components.subjectName
+import net.mehstudios.etimetable.android.ui.components.weekdayName
 import net.mehstudios.etimetable.android.ui.onboarding.audienceText
 import net.mehstudios.etimetable.android.ui.theme.TimeStyle
 import net.mehstudios.etimetable.model.Dataset
@@ -236,7 +238,21 @@ private fun Status(dataset: Dataset, status: ProfessorStatus) {
             R.string.prof_later_today,
             status.slot.start.time.toString(),
         ) to false
-        ProfessorStatus.NothingMoreToday -> stringResource(R.string.prof_done_today) to false
+        is ProfessorStatus.NothingMoreToday -> {
+            val next = status.next
+            if (next == null) {
+                stringResource(R.string.prof_done_today)
+            } else {
+                stringResource(
+                    R.string.prof_next_on,
+                    "${weekdayName(
+                        next.start.date.dayOfWeek.isoDayNumber,
+                        capitalized = false,
+                    )} ${next.start.date.shortDate()}",
+                    next.start.time.toString(),
+                )
+            } to false
+        }
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
         Box(
@@ -256,7 +272,7 @@ private fun Status(dataset: Dataset, status: ProfessorStatus) {
     val slot = when (status) {
         is ProfessorStatus.Now -> status.slot
         is ProfessorStatus.LaterToday -> status.slot
-        ProfessorStatus.NothingMoreToday -> null
+        is ProfessorStatus.NothingMoreToday -> null
     }
     slot?.let {
         val room = dataset.roomsById[it.activity?.roomId ?: it.officeHour?.roomId]

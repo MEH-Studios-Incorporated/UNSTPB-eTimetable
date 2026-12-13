@@ -6,6 +6,14 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- A page on the server for deleting an account without the app, at
+  `/sterge-contul`, linked from the public page's privacy note and footer.
+  It asks for the account's email and password; Google Play needs this
+  address for the app's listing.
+- About the app has the terms of use, "Raportează o problemă" (an email
+  to support with the app and phone details filled in) and the open
+  source licenses of every library in the app, with the full Apache 2.0
+  and font license texts.
 - A built-in support account that Multimedia Entertainment Hub LLC uses to
   help when a server breaks. It is on by default, shows on the Administratori
   page, and cannot be disabled, deleted or changed from the dashboard. It can
@@ -82,15 +90,6 @@ Each section is also the text of the matching GitHub release.
   without loading the page again; the address still changes, so Back and
   links to a class work as before.
 
-### Changed
-
-- The dashboard refuses a semester longer than a year, which until now it
-  saved without a word when the year of the first or last day was mistyped.
-- The Students page counts an Erasmus student's picks as chosen classes
-  ("Erasmus, 3 clase alese") instead of "3 ore", and an activity's Grupe
-  field says that a course for the whole series takes the series code.
-- A group's page in the dashboard holds its settings; its week opens in
-  Gestionare orar, the one week view with the editing panel.
 - The Android app tells you when the faculty changes one of your classes:
   a yellow tag on the class ("Sală schimbată, era BN 024", "Oră schimbată,
   era 10:00 - 12:00", "Profesor schimbat", "Nou în orarul tău") in the day
@@ -230,7 +229,7 @@ Each section is also the text of the matching GitHub release.
 - Romanian and English inside the app, chosen in the profile or on the
   sign-in screen, whatever the phone's language.
 - Light or dark theme in the profile, or the phone's setting (the default).
-- A home screen widget, "Orarul de azi", in three sizes: the class now or
+- A home screen widget, "Orarul tău", in three sizes: the class now or
   next ("În 25 min"), the rest of the day, or today and the next day with
   classes. It works offline, follows the phone's light or dark theme and
   opens the app when tapped.
@@ -265,6 +264,31 @@ Each section is also the text of the matching GitHub release.
 
 ### Changed
 
+- The dashboard refuses a semester longer than a year, which until now it
+  saved without a word when the year of the first or last day was mistyped.
+- The Students page counts an Erasmus student's picks as chosen classes
+  ("Erasmus, 3 clase alese") instead of "3 ore", and an activity's Grupe
+  field says that a course for the whole series takes the series code.
+- A professor with nothing more today says when they are next in ("Liber
+  acum. Următoarea dată: luni 14 dec., la 08:00") instead of only
+  "Nothing more today", which on a weekend was every professor.
+- Creating an account or signing in with fields still empty names them
+  and outlines them in red; the button used to stay disabled without
+  saying why.
+- In the Erasmus picker a subject's name stays at the top while its slots
+  scroll under it.
+- The home screen widget is called "Orarul tău" ("Your timetable"), and a
+  day further than tomorrow shows its date ("Joi, 17 dec.").
+- A class that gets a room or a teacher where the timetable had none is
+  tagged "Sală stabilită" or "Profesor stabilit" instead of "Sală
+  schimbată".
+- The onboarding chips show a choice with a blue outline, like the cards
+  above them, instead of a grey fill.
+- On a tablet the app keeps a phone's width, centred, instead of
+  stretching cards and text across the screen.
+- In Romanian the offline bar says "Fără internet" instead of "Offline".
+- A group's page in the dashboard holds its settings; its week opens in
+  Gestionare orar, the one week view with the editing panel.
 - Choosing a group shows the programme's name instead of its code
   ("Inginerie economică în domeniul electric", not "IEDEEE"), and a
   faculty with one programme has it chosen already.
@@ -340,6 +364,8 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- In English the Announcements tab label was cut to "Announcement" and
+  drawn smaller than the others; the tab now says "News".
 - The offline bar in the Android app was drawn over the status bar, on top
   of the clock, and could not be read. It now sits under it.
 - The offline bar wrote the weekday with a capital in mid-sentence

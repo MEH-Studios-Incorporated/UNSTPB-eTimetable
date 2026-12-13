@@ -3,9 +3,11 @@
 
 package net.mehstudios.etimetable.schedule
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.atTime
+import kotlinx.datetime.plus
 import net.mehstudios.etimetable.model.Activity
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.OfficeHour
@@ -23,7 +25,8 @@ sealed interface ProfessorStatus {
 
     data class LaterToday(val slot: ProfessorSlot) : ProfessorStatus
 
-    data object NothingMoreToday : ProfessorStatus
+    /** [next] is their first slot in the coming two weeks, if any. */
+    data class NothingMoreToday(val next: ProfessorSlot?) : ProfessorStatus
 }
 
 fun TeachingCalendar.professorDay(dataset: Dataset, professorId: String, date: LocalDate): List<ProfessorSlot> {
@@ -40,5 +43,8 @@ fun TeachingCalendar.professorStatus(dataset: Dataset, professorId: String, at: 
     val day = professorDay(dataset, professorId, at.date)
     day.firstOrNull { it.start <= at && at < it.end }?.let { return ProfessorStatus.Now(it) }
     day.firstOrNull { it.start > at }?.let { return ProfessorStatus.LaterToday(it) }
-    return ProfessorStatus.NothingMoreToday
+    val next = (1..14).asSequence()
+        .map { at.date.plus(it, DateTimeUnit.DAY) }
+        .firstNotNullOfOrNull { professorDay(dataset, professorId, it).firstOrNull() }
+    return ProfessorStatus.NothingMoreToday(next)
 }

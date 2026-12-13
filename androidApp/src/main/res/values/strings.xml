@@ -9,6 +9,8 @@
     <string name="tagline">FAIMA timetable, professors and announcements</string>
     <string name="tab_timetable">Timetable</string>
     <string name="tab_announcements">Announcements</string>
+    <!-- the tab bar has room for about ten letters -->
+    <string name="tab_announcements_short">News</string>
     <string name="profile">Profile</string>
     <string name="back">Back</string>
     <string name="save">Save</string>
@@ -28,6 +30,7 @@
     <string name="password_repeat">Password again</string>
     <string name="remember_me">Remember me on this phone</string>
     <string name="error_passwords_differ">The two passwords are not the same.</string>
+    <string name="error_fields_missing">Fill in: %1$s.</string>
     <string name="error_missing_name">Fill in your first and last name.</string>
     <string name="error_invalid_phone">This does not look like a phone number.</string>
     <string name="password">Password</string>
@@ -107,6 +110,7 @@
     <string name="prof_now_office">Office hours now, until %1$s</string>
     <string name="prof_later_today">Free now. Next today at %1$s</string>
     <string name="prof_done_today">Nothing more today.</string>
+    <string name="prof_next_on">Free now. Next: %1$s at %2$s</string>
     <string name="prof_this_week">This week</string>
     <string name="prof_next_week">Next week</string>
     <string name="prof_week_empty">Nothing in the timetable.</string>
@@ -160,7 +164,7 @@
     <string name="settings_general">General</string>
     <string name="menu_studies">Group and timetable</string>
     <string name="menu_app">App</string>
-    <string name="widget_label">Today\'s timetable</string>
+    <string name="widget_label">Your timetable</string>
     <string name="widget_description">Your next class, the rest of the day, and tomorrow when there is room.</string>
     <string name="widget_now">Now, until %1$s</string>
     <string name="widget_in_minutes">In %1$d min</string>
@@ -258,9 +262,9 @@
     <string name="announcements_mark_all">Mark all as read</string>
     <string name="announcements_no_matches">No announcements match these filters.</string>
     <string name="change_room_was">Room changed, was %1$s</string>
-    <string name="change_room">Room changed</string>
+    <string name="change_room_set">Room set</string>
+    <string name="change_teacher_set">Teacher set</string>
     <string name="change_teacher_was">Teacher changed, was %1$s</string>
-    <string name="change_teacher">Teacher changed</string>
     <string name="change_time">Time changed</string>
     <string name="change_day_was">Day changed, was %1$s</string>
     <string name="change_time_was">Time changed, was %1$s</string>
@@ -294,4 +298,11 @@
         <item quantity="one">%d unread announcement</item>
         <item quantity="other">%d unread announcements</item>
     </plurals>
+    <string name="terms_title">Terms of use</string>
+    <string name="terms_text">The timetable in the app is for information. Where it differs from an official announcement of the faculty, the announcement prevails. The app is free for FAIMA students and comes as it is, without a guarantee that it is always available or free of errors.</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="report_problem_subject">eTimetable %1$s: a problem</string>
+    <string name="report_problem_body">What happened, and what did you expect?\n\n\n---\neTimetable %1$s, Android %2$s, %3$s</string>
+    <string name="licenses">Open source licenses</string>
+    <string name="licenses_intro">eTimetable is built with these open source libraries and fonts. Tap one to read its license.</string>
 </resources>

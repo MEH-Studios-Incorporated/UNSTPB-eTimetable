@@ -98,7 +98,7 @@ to the event's page, when it has one.
 
 ## The widget
 
-You can put the "Today's timetable" widget on your home screen (hold the
+You can put the "Your timetable" widget on your home screen (hold the
 home screen, then "Widgets", eTimetable). It shows the class now or the
 next one and, made larger, the rest of the day and the next day. It works
 offline too.
@@ -133,6 +133,9 @@ class. It is not sent offline: try again when you have a connection.
   Deleting asks once more, then removes your account from the faculty's
   server with everything you picked and your reports, and signs the phone
   out. It needs a connection. You can make a new account at any time.
+- Without the app (if you already removed it, for example): on the
+  faculty server's page, "Delete your account" at the bottom, enter the
+  account's email and password.
 
 ## What data is kept
 
@@ -148,5 +151,9 @@ reports. The same is in "Profile", "About the app".
 ## Help
 
 For the timetable, groups and your account: the FAIMA secretariat. For a
-problem with the app itself: support@mehstudios.net, with your phone's
-model, the app's version (in "About the app") and what happened.
+problem with the app itself: "Profile", "About the app", "Report a
+problem". It opens an email to support@mehstudios.net with the app's
+version and your phone's model already filled in; add what happened.
+
+"About the app" also has the terms of use and the open source licenses of
+the libraries in the app.
