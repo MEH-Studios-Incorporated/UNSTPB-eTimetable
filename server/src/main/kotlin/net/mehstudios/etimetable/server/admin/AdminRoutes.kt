@@ -6,11 +6,13 @@ package net.mehstudios.etimetable.server.admin
 import io.ktor.http.CacheControl
 import io.ktor.http.Cookie
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import io.ktor.server.html.respondHtml
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.request.header
+import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.header
@@ -695,8 +697,14 @@ private const val THEME_COOKIE = "ett_theme"
 private suspend fun RoutingContext.shell(services: Services): Shell {
     val theme = call.request.cookies[THEME_COOKIE]?.takeIf { it == "light" || it == "dark" }
     val lang = adminLang()
+    val canSwitchLanguage = call.request.httpMethod == HttpMethod.Get
     val dataset = services.datasets.current()?.dataset
-        ?: return Shell(openReports = services.reports.openCount(), theme = theme, lang = lang)
+        ?: return Shell(
+            openReports = services.reports.openCount(),
+            theme = theme,
+            lang = lang,
+            canSwitchLanguage = canSwitchLanguage,
+        )
     // on a weekend the coming week, as in the apps and on the public page
     val day = Clock.System.facultyNow().date.shownWeekDay()
     val calendar = TeachingCalendar(dataset.semester)
@@ -712,6 +720,7 @@ private suspend fun RoutingContext.shell(services: Services): Shell {
         openReports = services.reports.openCount(),
         theme = theme,
         lang = lang,
+        canSwitchLanguage = canSwitchLanguage,
     )
 }
 

@@ -46,7 +46,6 @@ class ServerAddress(private val built: String, private val healthAt: suspend (St
         val targetHealth = runCatching { healthAt(target) }.getOrNull() ?: return staying
         if (targetHealth.status != "ok" || targetHealth.serverId != id) return staying
         val targetFallbacks = validFallbacks(targetHealth.fallbackAddresses, target, exclude = target)
-            .ifEmpty { validFallbacks(health.fallbackAddresses, target, exclude = target) }
         return if (target == normalise(built)) {
             KnownAddress(serverId = id, fallbacks = targetFallbacks)
         } else {
@@ -74,7 +73,6 @@ class ServerAddress(private val built: String, private val healthAt: suspend (St
             val there = runCatching { healthAt(candidate) }.getOrNull() ?: continue
             if (there.status == "ok" && there.serverId == id) {
                 val nextFallbacks = validFallbacks(there.fallbackAddresses, candidate, exclude = candidate)
-                    .ifEmpty { validFallbacks(known.fallbacks, candidate, exclude = candidate) }
                 return if (candidate == normBuilt) {
                     KnownAddress(serverId = id, fallbacks = nextFallbacks)
                 } else {

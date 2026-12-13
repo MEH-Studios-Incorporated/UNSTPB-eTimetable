@@ -253,15 +253,21 @@ internal fun Route.eventRoutes(services: Services) {
     page("/events/{id}", services) { admin ->
         val event = services.events.byId(call.parameters["id"].orEmpty())
             ?: return@page call.respond(HttpStatusCode.NotFound)
-        call.respondHtml { composeEvent(admin, event, EventDraft.of(event), null) }
+        val anonymousLocked =
+            event.form?.let { it.anonymous && services.interactions.formResponseCount(it.id) > 0 } == true
+        call.respondHtml { composeEvent(admin, event, EventDraft.of(event), null, anonymousLocked = anonymousLocked) }
     }
     action("/events/{id}", services) { admin ->
         val lang = admin.lang
         val event = services.events.byId(call.parameters["id"].orEmpty())
             ?: return@action call.respond(HttpStatusCode.NotFound)
+        val anonymousLocked =
+            event.form?.let { it.anonymous && services.interactions.formResponseCount(it.id) > 0 } == true
         val draft = receiveDraft(services, existing = event, lang = lang)
         if (draft.preview || draft.actionHandled || draft.error != null) {
-            return@action call.respondHtml { composeEvent(admin, event, draft, null) }
+            return@action call.respondHtml {
+                composeEvent(admin, event, draft, null, anonymousLocked = anonymousLocked)
+            }
         }
         services.events.update(event.id, draft.fields!!, draft.imageHash!!)
         services.audit.record(admin, AuditCategory.EVENTS, "a modificat evenimentul ${draft.fields!!.title}")
@@ -581,6 +587,7 @@ private fun HTML.composeEvent(
     saved: ComposeDraft?,
     msg: String? = null,
     err: String? = null,
+    anonymousLocked: Boolean = false,
 ) {
     val lang = admin.lang
     val isNew = existing == null
@@ -630,7 +637,7 @@ private fun HTML.composeEvent(
                 ) {
                     attributes["data-compose"] = ""
                     draftIdField(saved)
-                    div("fields") { eventFields(draft, isNew, lang) }
+                    div("fields") { eventFields(draft, isNew, lang, anonymousLocked) }
                     composeActions(
                         if (isNew) lang.t("Publică", "Publish") else lang.t("Salvează", "Save"),
                         LIST,
@@ -681,7 +688,12 @@ private fun HTML.composeEvent(
     }
 }
 
-private fun FlowContent.eventFields(draft: EventDraft, isNew: Boolean, lang: AdminLang) {
+private fun FlowContent.eventFields(
+    draft: EventDraft,
+    isNew: Boolean,
+    lang: AdminLang,
+    anonymousLocked: Boolean = false,
+) {
     countedField("title", lang.t("Titlu", "Title"), draft.value("title").length, MAX_TITLE) {
         textInput(name = "title") {
             id = "title"
@@ -805,7 +817,7 @@ private fun FlowContent.eventFields(draft: EventDraft, isNew: Boolean, lang: Adm
             )
         }
     }
-    richComposeSections(draft.rich, isEvent = true, lang = lang)
+    richComposeSections(draft.rich, isEvent = true, lang = lang, anonymousLocked = anonymousLocked)
     if (isNew) {
         label("check notify") {
             checkBoxInput(name = "notify") { checked = draft.notify }

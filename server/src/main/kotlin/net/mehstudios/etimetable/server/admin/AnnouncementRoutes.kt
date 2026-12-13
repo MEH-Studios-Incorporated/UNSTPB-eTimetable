@@ -178,16 +178,30 @@ internal fun Route.announcementRoutes(services: Services) {
         val announcement =
             services.announcements.byId(call.parameters["id"].orEmpty())
                 ?: return@page call.respond(HttpStatusCode.NotFound)
-        call.respondHtml { composeAnnouncement(admin, announcement, Draft.of(announcement, admin.lang), null) }
+        val anonymousLocked =
+            announcement.form?.let { it.anonymous && services.interactions.formResponseCount(it.id) > 0 } == true
+        call.respondHtml {
+            composeAnnouncement(
+                admin,
+                announcement,
+                Draft.of(announcement, admin.lang),
+                null,
+                anonymousLocked = anonymousLocked,
+            )
+        }
     }
     action("/announcements/{id}", services) { admin ->
         val lang = admin.lang
         val announcement =
             services.announcements.byId(call.parameters["id"].orEmpty())
                 ?: return@action call.respond(HttpStatusCode.NotFound)
+        val anonymousLocked =
+            announcement.form?.let { it.anonymous && services.interactions.formResponseCount(it.id) > 0 } == true
         val draft = receiveAnnouncementDraft(services, lang)
         if (draft.preview || draft.actionHandled || draft.error != null) {
-            return@action call.respondHtml { composeAnnouncement(admin, announcement, draft, null) }
+            return@action call.respondHtml {
+                composeAnnouncement(admin, announcement, draft, null, anonymousLocked = anonymousLocked)
+            }
         }
         services.announcements.update(
             announcement.id,
@@ -421,6 +435,7 @@ private fun HTML.composeAnnouncement(
     saved: ComposeDraft?,
     msg: String? = null,
     err: String? = null,
+    anonymousLocked: Boolean = false,
 ) {
     val lang = admin.lang
     val action = if (existing == null) LIST else "$LIST/${existing.id}"
@@ -476,7 +491,7 @@ private fun HTML.composeAnnouncement(
                 ) {
                     attributes["data-compose"] = ""
                     draftIdField(saved)
-                    div("fields") { announcementFields(draft, lang) }
+                    div("fields") { announcementFields(draft, lang, anonymousLocked) }
                     composeActions(
                         if (existing == null) lang.t("Publică", "Publish") else lang.t("Salvează", "Save"),
                         LIST,
@@ -514,7 +529,7 @@ private fun HTML.composeAnnouncement(
     }
 }
 
-private fun FlowContent.announcementFields(draft: Draft, lang: AdminLang) {
+private fun FlowContent.announcementFields(draft: Draft, lang: AdminLang, anonymousLocked: Boolean = false) {
     countedField("title", lang.t("Titlu", "Title"), draft.title.length, MAX_TITLE) {
         textInput(name = "title") {
             id = "title"
@@ -554,7 +569,7 @@ private fun FlowContent.announcementFields(draft: Draft, lang: AdminLang) {
         checkBoxInput(name = "pinned") { checked = draft.pinned }
         +lang.t("Fixat sus în listă", "Pin to top of list")
     }
-    richComposeSections(draft.rich, isEvent = false, lang = lang)
+    richComposeSections(draft.rich, isEvent = false, lang = lang, anonymousLocked = anonymousLocked)
 }
 
 /** "Marți, 10 noiembrie, 14:30 · Secretariat", as the app writes it under a post. */

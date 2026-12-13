@@ -147,6 +147,7 @@ fun HTML.adminPage(
     context: (FlowContent.() -> Unit)? = null,
     actions: (FlowContent.() -> Unit)? = null,
     pageLang: AdminLang = admin.lang,
+    allowLangSwitch: Boolean = admin?.shell?.canSwitchLanguage != false,
     content: FlowContent.() -> Unit,
 ) {
     lang = pageLang.code
@@ -164,7 +165,7 @@ fun HTML.adminPage(
         if (admin != null) {
             sidebar(admin, current, pageLang)
             div("page") {
-                topBar(admin.shell, pageLang)
+                topBar(admin.shell, pageLang, allowLangSwitch)
                 main {
                     header("page-head") {
                         div {
@@ -177,7 +178,7 @@ fun HTML.adminPage(
                 }
             }
         } else {
-            div("plain-top") { langToggle(pageLang) }
+            div("plain-top") { langToggle(pageLang, enabled = allowLangSwitch) }
             main { content() }
         }
     }
@@ -243,7 +244,11 @@ private fun FlowContent.sidebar(admin: Admin, current: Section?, lang: AdminLang
     }
 }
 
-internal fun FlowContent.langToggle(lang: AdminLang, buttonClasses: String = "secondary small") {
+internal fun FlowContent.langToggle(
+    lang: AdminLang,
+    buttonClasses: String = "secondary small",
+    enabled: Boolean = true,
+) {
     form(action = "/admin/lang", method = FormMethod.post, classes = "inline lang-switch") {
         hiddenInput(name = "lang") { value = lang.other.code }
         hiddenInput(name = "next") {
@@ -251,14 +256,24 @@ internal fun FlowContent.langToggle(lang: AdminLang, buttonClasses: String = "se
             attributes["data-lang-next"] = ""
         }
         button(type = ButtonType.submit, classes = buttonClasses) {
-            attributes["aria-label"] = lang.t("Switch to English", "Schimbă în română")
+            if (!enabled) {
+                disabled = true
+                val why = lang.t(
+                    "Revino la pagină înainte de a schimba limba",
+                    "Return to the page before switching language",
+                )
+                attributes["aria-label"] = why
+                title = why
+            } else {
+                attributes["aria-label"] = lang.t("Switch to English", "Schimbă în română")
+            }
             +lang.other.code.uppercase()
         }
     }
 }
 
 /** The teaching week as the app shows it, the semester, language switch, and the theme switch. */
-private fun FlowContent.topBar(shell: Shell?, lang: AdminLang) {
+private fun FlowContent.topBar(shell: Shell?, lang: AdminLang, allowLangSwitch: Boolean = true) {
     div("topbar") {
         if (shell?.week != null) {
             span("ticket") {
@@ -270,7 +285,7 @@ private fun FlowContent.topBar(shell: Shell?, lang: AdminLang) {
         }
         if (shell?.semester != null) span("semester") { +shell.semester }
         span("spacer")
-        langToggle(lang)
+        langToggle(lang, enabled = allowLangSwitch)
         button(type = ButtonType.button, classes = "secondary small theme-toggle") {
             attributes["data-theme-toggle"] = ""
             attributes["hidden"] = ""
@@ -528,7 +543,8 @@ form.building input { width: auto; flex: 1 1 200px; }
 body.plain { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1E1E1E; position: relative; }
 body.plain .plain-top { position: absolute; top: 16px; right: 20px; }
 body.plain .plain-top button { background: rgba(255, 255, 255, 0.08); color: #EDEDED; border-color: rgba(255, 255, 255, 0.22); }
-body.plain .plain-top button:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.4); }
+body.plain .plain-top button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.4); }
+.lang-switch button:disabled, body.plain .plain-top button:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
 body.plain main { width: 100%; max-width: 400px; padding: 24px 16px; }
 .login { background: var(--surface); border-radius: 10px; padding: 28px 28px 24px; }
 .login img { display: block; width: 88px; height: 88px; margin: 0 auto 14px; }

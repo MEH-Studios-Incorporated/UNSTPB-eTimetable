@@ -3,6 +3,7 @@
 
 package net.mehstudios.etimetable.android.ui.signin
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -80,7 +81,8 @@ private const val FIELDS_MISSING = "fields_missing"
 fun SignInScreen(
     signIn: suspend (email: String, password: String, remember: Boolean) -> ActionResult,
     signUp: suspend (form: SignupRequest, remember: Boolean) -> ActionResult,
-    passwordResetEnabled: Boolean = false,
+    passwordResetEnabled: Boolean? = null,
+    refreshPasswordReset: suspend () -> Boolean? = { passwordResetEnabled },
     requestPasswordReset: suspend (email: String) -> ActionResult = { ActionResult.NoConnection },
     confirmPasswordReset: suspend (email: String, code: String, newPassword: String) -> ActionResult =
         { _, _, _ -> ActionResult.NoConnection },
@@ -90,6 +92,7 @@ fun SignInScreen(
     var resetCode by rememberSaveable { mutableStateOf("") }
     var resetNotice by rememberSaveable { mutableStateOf<String?>(null) }
     var showUnavailableDialog by rememberSaveable { mutableStateOf(false) }
+    var showUnknownDialog by rememberSaveable { mutableStateOf(false) }
     var firstName by rememberSaveable { mutableStateOf("") }
     var lastName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
@@ -189,6 +192,18 @@ fun SignInScreen(
             busy = false
         }
     }
+
+    fun exitReset() {
+        resetStep = 0
+        resetCode = ""
+        password = ""
+        repeat = ""
+        lastResult = null
+        resetNotice = null
+        showMissing = false
+    }
+
+    BackHandler(enabled = resetStep > 0 && !busy) { exitReset() }
 
     Scaffold { padding ->
         Column(
@@ -357,11 +372,8 @@ fun SignInScreen(
                 if (resetStep > 0) {
                     OutlinedButton(
                         shape = ButtonShape,
-                        onClick = {
-                            resetStep = 0
-                            lastResult = null
-                            showMissing = false
-                        },
+                        enabled = !busy,
+                        onClick = ::exitReset,
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                     ) {
                         Text(stringResource(R.string.back_to_sign_in))
@@ -381,14 +393,25 @@ fun SignInScreen(
                     }
                     if (!creating) {
                         TextButton(
+                            enabled = !busy,
                             onClick = {
                                 lastResult = null
                                 resetNotice = null
                                 showMissing = false
-                                if (passwordResetEnabled) {
-                                    resetStep = 1
-                                } else {
-                                    showUnavailableDialog = true
+                                when (passwordResetEnabled) {
+                                    true -> resetStep = 1
+                                    false -> showUnavailableDialog = true
+                                    null -> {
+                                        busy = true
+                                        scope.launch {
+                                            when (runCatching { refreshPasswordReset() }.getOrNull()) {
+                                                true -> resetStep = 1
+                                                false -> showUnavailableDialog = true
+                                                null -> showUnknownDialog = true
+                                            }
+                                            busy = false
+                                        }
+                                    }
                                 }
                             },
                             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -405,6 +428,16 @@ fun SignInScreen(
                     text = { Text(stringResource(R.string.password_reset_unavailable_hint)) },
                     confirmButton = {
                         TextButton(onClick = { showUnavailableDialog = false }) { Text(stringResource(R.string.ok)) }
+                    },
+                )
+            }
+            if (showUnknownDialog) {
+                AlertDialog(
+                    onDismissRequest = { showUnknownDialog = false },
+                    title = { Text(stringResource(R.string.password_reset_unavailable_title)) },
+                    text = { Text(stringResource(R.string.password_reset_unknown_hint)) },
+                    confirmButton = {
+                        TextButton(onClick = { showUnknownDialog = false }) { Text(stringResource(R.string.ok)) }
                     },
                 )
             }

@@ -509,7 +509,12 @@ internal fun FlowContent.markdownToolbar(lang: AdminLang = AdminLang.RO) {
 }
 
 /** Progressive sections for gallery images, custom action buttons, poll, and form. */
-internal fun FlowContent.richComposeSections(rich: RichInput, isEvent: Boolean, lang: AdminLang = AdminLang.RO) {
+internal fun FlowContent.richComposeSections(
+    rich: RichInput,
+    isEvent: Boolean,
+    lang: AdminLang = AdminLang.RO,
+    anonymousLocked: Boolean = false,
+) {
     div("rich-sections") {
         // 1. Gallery / extra images
         details("rich-box") {
@@ -753,11 +758,25 @@ internal fun FlowContent.richComposeSections(rich: RichInput, isEvent: Boolean, 
                         }
                     }
                     label("check") {
-                        checkBoxInput(name = "form_anonymous") { checked = rich.form.anonymous }
+                        if (anonymousLocked) {
+                            hiddenInput(name = "form_anonymous") { value = "on" }
+                        }
+                        checkBoxInput(name = "form_anonymous") {
+                            checked = rich.form.anonymous || anonymousLocked
+                            disabled = anonymousLocked
+                        }
                         +lang.t(
-                            "Răspunsuri anonime (nu se salvează numele și emailul studentului)",
-                            "Anonymous responses (student name and email are not stored)",
+                            "Răspunsuri anonime (numele și emailul studentului sunt ascunse pentru personal)",
+                            "Anonymous responses (student name and email are hidden from staff)",
                         )
+                    }
+                    if (anonymousLocked) {
+                        p("hint") {
+                            +lang.t(
+                                "Anonimitatea nu poate fi dezactivată deoarece formularul are deja răspunsuri înregistrate.",
+                                "Anonymity cannot be turned off because this form already has submitted responses.",
+                            )
+                        }
                     }
                     div("pair") {
                         field("form_close_date", lang.t("Se închide la data (opțional)", "Closes on date (optional)")) {

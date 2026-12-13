@@ -118,4 +118,16 @@ class ServerAddressTest {
         val spoofed = at(backup to health("B"))
         assertEquals(learned, spoofed.failover(learned))
     }
+
+    @Test
+    fun clearsFallbacksWhenServerStopsListingAny() = runTest {
+        val backup = "https://backup.faima.test"
+        val learned = KnownAddress(serverId = "A", fallbacks = listOf(backup))
+
+        val clearedCheck = at(built to health("A")).check(learned)
+        assertEquals(emptyList(), clearedCheck.fallbacks)
+
+        val clearedFailover = at(backup to health("A")).failover(learned)
+        assertEquals(emptyList(), clearedFailover.fallbacks)
+    }
 }

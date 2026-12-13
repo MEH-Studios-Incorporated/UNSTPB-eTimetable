@@ -5,7 +5,9 @@ package net.mehstudios.etimetable.server
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
@@ -227,5 +229,49 @@ class AdminLanguageTest {
         assertTrue("data-gallery-pending" in composeHtml)
         assertTrue("data-gallery-count" in composeHtml)
         assertTrue("data-gallery-limit" in composeHtml)
+    }
+
+    @Test
+    fun rejectsControlCharsInRedirectTargetAndDisablesSwitchOnPostPages() = withApp { _, browser ->
+        val failedLogin = browser.submitForm(
+            "/admin/login",
+            parameters {
+                append("email", "admin@faima.test")
+                append("password", "wrong-password")
+            },
+        )
+        assertEquals(HttpStatusCode.Unauthorized, failedLogin.status)
+        val loginPostHtml = failedLogin.bodyAsText()
+        assertTrue(
+            """<button type="submit" class="secondary small" disabled="disabled"""" in loginPostHtml,
+            loginPostHtml,
+        )
+
+        assertEquals(HttpStatusCode.Found, browser.login().status)
+
+        listOf("/\t/evil.com", "/admin\r\nfoo", "//evil.com").forEach { badNext ->
+            val res = browser.submitForm(
+                "/admin/lang",
+                parameters {
+                    append("lang", "en")
+                    append("next", badNext)
+                },
+            )
+            assertEquals(HttpStatusCode.Found, res.status)
+            assertEquals("/admin", res.headers[HttpHeaders.Location])
+        }
+
+        // POST-rendered validation error disables the language switch button so GET will not discard input
+        val failedCreate = browser.submitFormWithBinaryData(
+            "/admin/announcements",
+            formData {
+                append("title", "")
+                append("body", "Corp")
+                append("author", "Secretariat")
+            },
+        )
+        assertEquals(HttpStatusCode.OK, failedCreate.status)
+        val postHtml = failedCreate.bodyAsText()
+        assertTrue("""<button type="submit" class="secondary small" disabled="disabled"""" in postHtml, postHtml)
     }
 }

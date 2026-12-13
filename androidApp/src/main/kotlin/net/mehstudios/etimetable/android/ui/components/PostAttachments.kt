@@ -58,6 +58,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.mehstudios.etimetable.android.R
@@ -243,22 +244,30 @@ internal fun FullscreenGalleryDialog(images: List<PostImage>, initialIndex: Int,
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActionButtonsRow(buttons: List<ActionButton>, modifier: Modifier = Modifier) {
-    if (buttons.isEmpty()) return
+    val safeButtons = buttons.filter { isSafeExternalUrl(it.url) }
+    if (safeButtons.isEmpty()) return
     val uri = LocalUriHandler.current
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        buttons.forEach { btn ->
+        safeButtons.forEach { btn ->
             val label = btn.label.ifBlank { stringResource(R.string.event_open_link) }
+            val target = btn.url.trim()
+            val open = { if (isSafeExternalUrl(target)) runCatching { uri.openUri(target) } }
             if (btn.primary) {
-                Button(onClick = { runCatching { uri.openUri(btn.url) } }, shape = ButtonShape) { Text(label) }
+                Button(onClick = open, shape = ButtonShape) { Text(label) }
             } else {
-                OutlinedButton(onClick = { runCatching { uri.openUri(btn.url) } }, shape = ButtonShape) { Text(label) }
+                OutlinedButton(onClick = open, shape = ButtonShape) { Text(label) }
             }
         }
     }
+}
+
+internal fun isSafeExternalUrl(raw: String): Boolean {
+    val url = runCatching { Url(raw.trim()) }.getOrNull() ?: return false
+    return url.protocol.name.lowercase() in setOf("http", "https") && url.host.isNotBlank()
 }
 
 @Composable
@@ -473,7 +482,7 @@ private fun FormCard(
     var submission by remember(form.id) { mutableStateOf<FormSubmissionState?>(null) }
     var online by remember(form.id) { mutableStateOf(true) }
     var answers by remember(form.id) { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
-    var draftLoaded by remember(form.id) { mutableStateOf(false) }
+    var draftDirty by remember(form.id) { mutableStateOf(false) }
     var closedByServer by remember(form.id) { mutableStateOf(false) }
     var submitting by remember(form.id) { mutableStateOf(false) }
     var validationError by remember(form.id) { mutableStateOf(false) }
@@ -485,17 +494,17 @@ private fun FormCard(
         submission = loaded.value
         online = loaded.online
         answers = if (loaded.value?.submitted == true) loaded.value.answers else draft
-        draftLoaded = true
-    }
-
-    LaunchedEffect(answers, draftLoaded, submission?.submitted) {
-        if (!draftLoaded || submission?.submitted == true) return@LaunchedEffect
-        delay(350)
-        saveFormDraft(form.id, answers)
+        draftDirty = false
     }
 
     val submitted = submission?.submitted == true
     val isClosed = closedByServer || (!submitted && form.closesAt != null && Clock.System.now() >= form.closesAt!!)
+
+    LaunchedEffect(answers, draftDirty, submitted, isClosed) {
+        if (!draftDirty || submitted || isClosed) return@LaunchedEffect
+        delay(350)
+        saveFormDraft(form.id, answers)
+    }
 
     Surface(
         shape = RoundedCornerShape(8.dp),
@@ -549,16 +558,19 @@ private fun FormCard(
                         onChange = { next ->
                             validationError = false
                             submitError = null
+                            draftDirty = true
                             answers = if (next.isEmpty()) answers - field.id else answers + (field.id to next)
                         },
                     )
                 }
 
-                Text(
-                    stringResource(R.string.form_draft_saved),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (!isClosed && answers.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.form_draft_saved),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 if (validationError) {
                     Text(
@@ -590,7 +602,7 @@ private fun FormCard(
                             }
                                 .filterValues { it.isNotEmpty() }
                             scope.launch {
-                                saveFormDraft(form.id, answers)
+                                if (draftDirty && !isClosed) saveFormDraft(form.id, answers)
                                 when (val res = submitForm(form.id, payload)) {
                                     ActionResult.Done -> {
                                         val refreshed = loadForm(form.id)

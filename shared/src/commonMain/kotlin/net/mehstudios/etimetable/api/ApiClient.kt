@@ -11,6 +11,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.expectSuccess
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -68,7 +69,13 @@ class ApiClient(engine: HttpClientEngine, private val baseUrl: () -> String) {
     suspend fun health(): Health = http.get(url("/api/v1/health")).body()
 
     /** The health answer of a server at another [address], to check it before moving there. */
-    suspend fun healthAt(address: String): Health = http.get("${address.trimEnd('/')}/api/v1/health").body()
+    suspend fun healthAt(address: String): Health = http.get("${address.trimEnd('/')}/api/v1/health") {
+        timeout {
+            requestTimeoutMillis = 5_000
+            connectTimeoutMillis = 3_000
+            socketTimeoutMillis = 5_000
+        }
+    }.body()
 
     /** The current semester's dataset, or [DatasetFetch.NotModified] when [etag] still matches. */
     suspend fun dataset(etag: String?): DatasetFetch {

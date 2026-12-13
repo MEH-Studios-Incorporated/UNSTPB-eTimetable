@@ -440,4 +440,36 @@ class RichPostsTest {
             support.get("/admin/announcements/${announcement.id}/responses.csv").status,
         )
     }
+
+    @Test
+    fun anonymousCheckboxIsDisabledInComposeOnceFormHasResponses() = withApp { services, browser ->
+        val form = PostForm(
+            id = "form-lock-ui",
+            title = "Feedback",
+            submitLabel = "Trimite",
+            fields = listOf(FormField("f1", "Comentariu", FormFieldKinds.SHORT_TEXT, required = true)),
+            anonymous = true,
+        )
+        val announcement = services.announcements.publish(
+            "Anunt",
+            "Corp",
+            "Secretariat",
+            attachments = PostAttachments(form = form),
+        )
+
+        val beforeHtml = browser.get("/admin/announcements/${announcement.id}").bodyAsText()
+        assertFalse("Anonimitatea nu poate fi dezactivată" in beforeHtml)
+
+        val student = browser.signupStudent("student-lock@faima.test", "Ana")
+        val submitted = browser.post("/api/v1/forms/form-lock-ui/responses") {
+            bearerAuth(student)
+            contentType(ContentType.Application.Json)
+            setBody(FormSubmitRequest(mapOf("f1" to listOf("Bine"))))
+        }
+        assertEquals(HttpStatusCode.Created, submitted.status)
+
+        val afterHtml = browser.get("/admin/announcements/${announcement.id}").bodyAsText()
+        assertTrue("""name="form_anonymous" checked="checked" disabled="disabled"""" in afterHtml, afterHtml)
+        assertTrue("Anonimitatea nu poate fi dezactivată" in afterHtml)
+    }
 }

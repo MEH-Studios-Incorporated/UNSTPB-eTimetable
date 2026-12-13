@@ -352,5 +352,6 @@
     <string name="error_invalid_reset_code">The code is invalid or has expired. Request a new code.</string>
     <string name="password_reset_unavailable_title">Password reset</string>
     <string name="password_reset_unavailable_hint">Email password reset is not active on this server. Contact the FAIMA secretariat to reset your password.</string>
+    <string name="password_reset_unknown_hint">Could not check whether email password reset is enabled on the server. Connect to the internet and try again, or contact the FAIMA secretariat.</string>
     <string name="ok">OK</string>
 </resources>

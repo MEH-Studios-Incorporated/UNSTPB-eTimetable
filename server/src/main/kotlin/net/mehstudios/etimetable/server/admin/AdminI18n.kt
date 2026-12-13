@@ -92,6 +92,7 @@ internal fun weeksLabel(rule: WeekRule, lang: AdminLang = AdminLang.RO): String?
 internal fun safeAdminRedirectTarget(raw: String?, fallback: String = "/admin"): String {
     val trimmed = raw?.trim().orEmpty()
     if (trimmed.isEmpty()) return fallback
+    if (trimmed.any { it.code < 0x20 || it.code == 0x7F }) return fallback
     if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.contains('\\')) {
         return trimmed
     }

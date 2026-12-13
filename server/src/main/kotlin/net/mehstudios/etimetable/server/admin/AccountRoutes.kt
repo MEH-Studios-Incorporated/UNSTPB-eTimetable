@@ -113,6 +113,7 @@ private fun Route.loginRoutes(services: Services) {
                     error = lang.t("Email sau parolă greșită.", "Wrong email or password."),
                     email = email,
                     lang = lang,
+                    allowLangSwitch = false,
                 )
             }
             LoginResult.Disabled -> call.respondHtml(HttpStatusCode.Unauthorized) {
@@ -123,10 +124,11 @@ private fun Route.loginRoutes(services: Services) {
                     ),
                     email = email,
                     lang = lang,
+                    allowLangSwitch = false,
                 )
             }
             is LoginResult.Locked -> call.respondHtml(HttpStatusCode.TooManyRequests) {
-                loginPage(error = lockedText(result.minutes, lang), email = email, lang = lang)
+                loginPage(error = lockedText(result.minutes, lang), email = email, lang = lang, allowLangSwitch = false)
             }
         }
     }
@@ -144,7 +146,7 @@ private fun Route.loginRoutes(services: Services) {
         when (val result = services.admins.verifySecondStep(token, code, client())) {
             is LoginResult.Ok -> call.respondRedirect("/admin")
             is LoginResult.Locked -> call.respondHtml(HttpStatusCode.TooManyRequests) {
-                codePage(lockedText(result.minutes, lang), lang = lang)
+                codePage(lockedText(result.minutes, lang), lang = lang, allowLangSwitch = false)
             }
             else -> {
                 if (services.admins.pendingFor(token) == null) return@post call.respondRedirect("/admin/login")
@@ -152,6 +154,7 @@ private fun Route.loginRoutes(services: Services) {
                     codePage(
                         lang.t("Codul nu este corect sau a expirat.", "The code is invalid or expired."),
                         lang = lang,
+                        allowLangSwitch = false,
                     )
                 }
             }
@@ -596,8 +599,19 @@ private fun HTML.recoveryCodesPage(admin: Admin, codes: List<String>) {
     }
 }
 
-private fun HTML.loginPage(error: String?, email: String = "", lang: AdminLang = AdminLang.RO) {
-    adminPage(lang.t("Administrare eTimetable", "eTimetable Administration"), null, null, pageLang = lang) {
+private fun HTML.loginPage(
+    error: String?,
+    email: String = "",
+    lang: AdminLang = AdminLang.RO,
+    allowLangSwitch: Boolean = true,
+) {
+    adminPage(
+        lang.t("Administrare eTimetable", "eTimetable Administration"),
+        null,
+        null,
+        pageLang = lang,
+        allowLangSwitch = allowLangSwitch,
+    ) {
         div("login") {
             seal(lang)
             h1 { +lang.t("Administrare eTimetable", "eTimetable Administration") }
@@ -626,8 +640,14 @@ private fun HTML.loginPage(error: String?, email: String = "", lang: AdminLang =
     }
 }
 
-private fun HTML.codePage(error: String?, lang: AdminLang = AdminLang.RO) {
-    adminPage(lang.t("Codul de autentificare", "Verification code"), null, null, pageLang = lang) {
+private fun HTML.codePage(error: String?, lang: AdminLang = AdminLang.RO, allowLangSwitch: Boolean = true) {
+    adminPage(
+        lang.t("Codul de autentificare", "Verification code"),
+        null,
+        null,
+        pageLang = lang,
+        allowLangSwitch = allowLangSwitch,
+    ) {
         div("login") {
             seal(lang)
             h1 { +lang.t("Codul de autentificare", "Verification code") }

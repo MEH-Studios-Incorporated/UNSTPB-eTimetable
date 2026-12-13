@@ -183,6 +183,11 @@ fun EtRoot(
                                 signIn = repository::signIn,
                                 signUp = repository::signUp,
                                 passwordResetEnabled = passwordResetEnabled,
+                                refreshPasswordReset = {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) { container.address.refreshCapabilities() }
+                                    }.getOrNull()
+                                },
                                 requestPasswordReset = repository::requestPasswordReset,
                                 confirmPasswordReset = repository::confirmPasswordReset,
                             )

@@ -25,7 +25,11 @@ Prima pagină după conectare arată:
 
 Bara de sus arată săptămâna de predare, ca în aplicație, și semestrul
 curent. Butonul **RO / EN** comută panoul între română și engleză pe toate
-paginile, iar preferința se sincronizează cu pagina publică. Butonul
+paginile, iar preferința se sincronizează cu pagina publică; înregistrările
+din jurnalul de audit, erorile de rând la import și antetele fișierelor CSV
+exportate pentru răspunsuri rămân în română, iar schimbarea limbii este
+dezactivată pe ecranele rezultate direct dintr-o trimitere de formular pentru
+a nu pierde previzualizările sau erorile afișate. Butonul
 **Temă** trece panoul între tema luminoasă și cea întunecată; până îl apeși,
 panoul urmează setarea calculatorului. În meniu, lângă **Probleme de
 orar**, apare câte probleme așteaptă verificarea.

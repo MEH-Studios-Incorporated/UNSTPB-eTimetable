@@ -354,5 +354,6 @@
     <string name="error_invalid_reset_code">Codul este greșit sau a expirat. Cere un cod nou.</string>
     <string name="password_reset_unavailable_title">Resetare parolă</string>
     <string name="password_reset_unavailable_hint">Resetarea prin email nu este activată pe acest server. Contactează secretariatul FAIMA pentru resetarea parolei.</string>
+    <string name="password_reset_unknown_hint">Nu am putut verifica dacă resetarea prin email este activată pe server. Conectează-te la internet și încearcă din nou, sau contactează secretariatul FAIMA.</string>
     <string name="ok">OK</string>
 </resources>

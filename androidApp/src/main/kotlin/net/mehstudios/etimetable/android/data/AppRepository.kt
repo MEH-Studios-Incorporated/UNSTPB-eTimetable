@@ -148,10 +148,7 @@ class AppRepository(
                 val update = sync.refreshDataset()
                 _state.update { it.copy(noSemester = update == DatasetUpdate.NO_SEMESTER) }
             }
-            part(SyncPart.ANNOUNCEMENTS) {
-                sync.refreshAnnouncements()
-                newAnnouncements = true
-            }
+            part(SyncPart.ANNOUNCEMENTS) { newAnnouncements = sync.refreshAnnouncements() }
             part(SyncPart.EVENTS) { newEvents = refreshEvents() }
             session.token()?.let { token ->
                 part(SyncPart.PROFILE) {
@@ -187,14 +184,18 @@ class AppRepository(
         _state.update { it.copy(lastSyncFailed = nothing, partsFailed = if (nothing) emptySet() else failed) }
         if (newEvents || newAnnouncements) {
             val paths = buildList {
-                _state.value.announcements.forEach { stored ->
-                    stored.announcement.images.forEach { add(it.path) }
+                if (newAnnouncements) {
+                    _state.value.announcements.forEach { stored ->
+                        stored.announcement.images.forEach { add(it.path) }
+                    }
                 }
-                _state.value.events.forEach { event ->
-                    event.allImages.forEach { add(it.path) }
+                if (newEvents) {
+                    _state.value.events.forEach { event ->
+                        event.allImages.forEach { add(it.path) }
+                    }
                 }
             }.distinct()
-            prefetchImages(paths)
+            if (paths.isNotEmpty()) prefetchImages(paths)
         }
         return failed.isEmpty()
     }
@@ -422,6 +423,7 @@ class AppRepository(
         try {
             val fresh = api.formSubmission(token, formId)
             store.saveFormSubmission(fresh, Clock.System.now())
+            if (fresh.submitted) store.deleteFormDraft(formId)
             CachedFetch(fresh, online = true)
         } catch (e: CancellationException) {
             throw e
@@ -442,7 +444,13 @@ class AppRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ResponseException) {
-                if (e.response.status.value == 401) ActionResult.Refused(ErrorCodes.UNAUTHORIZED) else e.toRefused()
+                if (e.response.status.value == 401) {
+                    ActionResult.Refused(ErrorCodes.UNAUTHORIZED)
+                } else {
+                    val refused = e.toRefused()
+                    if (refused.code == ErrorCodes.FORM_ALREADY_SUBMITTED) store.deleteFormDraft(formId)
+                    refused
+                }
             } catch (e: Exception) {
                 ActionResult.NoConnection
             }
@@ -455,7 +463,11 @@ class AppRepository(
 
     suspend fun saveFormDraft(formId: String, answers: Map<String, List<String>>) {
         withContext(Dispatchers.IO) {
-            store.saveFormDraft(formId, answers, Clock.System.now())
+            if (answers.isEmpty()) {
+                store.deleteFormDraft(formId)
+            } else {
+                store.saveFormDraft(formId, answers, Clock.System.now())
+            }
         }
     }
 

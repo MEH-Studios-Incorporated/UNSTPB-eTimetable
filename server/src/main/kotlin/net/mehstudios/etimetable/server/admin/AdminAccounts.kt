@@ -73,6 +73,7 @@ data class Shell(
     val openReports: Int = 0,
     val theme: String? = null,
     val lang: AdminLang = AdminLang.RO,
+    val canSwitchLanguage: Boolean = true,
 )
 
 /** An account as the Administratori page lists it. */
