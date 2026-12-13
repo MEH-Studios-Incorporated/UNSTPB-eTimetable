@@ -17,7 +17,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.mehstudios.etimetable.api.ApiClient
 import net.mehstudios.etimetable.api.ErrorCodes
+import net.mehstudios.etimetable.api.FormSubmissionState
 import net.mehstudios.etimetable.api.LoginRequest
+import net.mehstudios.etimetable.api.PollState
 import net.mehstudios.etimetable.api.PushPlatform
 import net.mehstudios.etimetable.api.SignupRequest
 import net.mehstudios.etimetable.api.TimetableReportRequest
@@ -30,6 +32,7 @@ import net.mehstudios.etimetable.store.LocalStore
 import net.mehstudios.etimetable.store.StoredAnnouncement
 import net.mehstudios.etimetable.sync.DatasetUpdate
 import net.mehstudios.etimetable.sync.Sync
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 data class AppState(
@@ -68,6 +71,8 @@ sealed interface ActionResult {
     data object NoConnection : ActionResult
 }
 
+data class CachedFetch<T>(val value: T?, val online: Boolean)
+
 /** The app's state: the offline copy plus the session, and every change to them. */
 class AppRepository(
     private val store: LocalStore,
@@ -78,10 +83,12 @@ class AppRepository(
     private val pushToken: suspend () -> String? = { null },
     /** Follows the server if it has moved (`ServerAddressStore`); a check that fails changes nothing. */
     private val checkAddress: suspend () -> Unit = {},
+    /** Switches to a verified secondary address when a full sync fails; true when switched. */
+    private val tryFailover: suspend () -> Boolean = { false },
     /** The announcement notifications in the status bar. */
     private val notifications: PostedNotifications = PostedNotifications.None,
-    /** Fetches event pictures into the image cache, so the Events tab works offline. */
-    private val prefetchImages: (List<Event>) -> Unit = {},
+    /** Fetches announcement and event pictures into the image cache for offline viewing. */
+    private val prefetchImages: (List<String>) -> Unit = {},
     /** Called after every change to what the app shows, so the widgets can follow. */
     private val changed: () -> Unit = {},
 ) {
@@ -119,11 +126,12 @@ class AppRepository(
 
     private suspend fun syncOnce(): Boolean {
         var newEvents = false
+        var newAnnouncements = false
         val tried = mutableSetOf<SyncPart>()
         val failed = mutableSetOf<SyncPart>()
-        withContext(Dispatchers.IO) {
-            // each part on its own: a timetable this version cannot read must not hold back the
-            // announcement that asks students to update
+        suspend fun runParts() {
+            tried.clear()
+            failed.clear()
             suspend fun part(part: SyncPart, block: suspend () -> Unit) {
                 tried += part
                 try {
@@ -135,20 +143,15 @@ class AppRepository(
                     failed += part
                 }
             }
-            try {
-                checkAddress()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // the address stays as it is; the parts below say whether the server answers
-                Log.w(TAG, "Address check failed", e)
-            }
             endSessionOnServer()
             part(SyncPart.TIMETABLE) {
                 val update = sync.refreshDataset()
                 _state.update { it.copy(noSemester = update == DatasetUpdate.NO_SEMESTER) }
             }
-            part(SyncPart.ANNOUNCEMENTS) { sync.refreshAnnouncements() }
+            part(SyncPart.ANNOUNCEMENTS) {
+                sync.refreshAnnouncements()
+                newAnnouncements = true
+            }
             part(SyncPart.EVENTS) { newEvents = refreshEvents() }
             session.token()?.let { token ->
                 part(SyncPart.PROFILE) {
@@ -165,10 +168,34 @@ class AppRepository(
             }
             registerPush()
         }
+        withContext(Dispatchers.IO) {
+            try {
+                checkAddress()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // the address stays as it is; the parts below say whether the server answers
+                Log.w(TAG, "Address check failed", e)
+            }
+            runParts()
+            if (failed == tried && runCatching { tryFailover() }.getOrDefault(false)) {
+                runParts()
+            }
+        }
         readStore(signedIn = session.token() != null, email = session.email())
         val nothing = failed == tried
         _state.update { it.copy(lastSyncFailed = nothing, partsFailed = if (nothing) emptySet() else failed) }
-        if (newEvents) prefetchImages(_state.value.events)
+        if (newEvents || newAnnouncements) {
+            val paths = buildList {
+                _state.value.announcements.forEach { stored ->
+                    stored.announcement.images.forEach { add(it.path) }
+                }
+                _state.value.events.forEach { event ->
+                    event.allImages.forEach { add(it.path) }
+                }
+            }.distinct()
+            prefetchImages(paths)
+        }
         return failed.isEmpty()
     }
 
@@ -186,6 +213,35 @@ class AppRepository(
 
     suspend fun signUp(form: SignupRequest, remember: Boolean): ActionResult =
         authenticate(form.email, remember) { api.signup(form).token }
+
+    suspend fun requestPasswordReset(email: String): ActionResult = withContext(Dispatchers.IO) {
+        try {
+            api.requestPasswordReset(email.trim())
+            ActionResult.Done
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ResponseException) {
+            e.toRefused()
+        } catch (e: Exception) {
+            Log.w(TAG, "Password reset request failed", e)
+            ActionResult.NoConnection
+        }
+    }
+
+    suspend fun confirmPasswordReset(email: String, code: String, newPassword: String): ActionResult =
+        withContext(Dispatchers.IO) {
+            try {
+                api.confirmPasswordReset(email.trim(), code.trim(), newPassword)
+                ActionResult.Done
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ResponseException) {
+                e.toRefused()
+            } catch (e: Exception) {
+                Log.w(TAG, "Password reset confirmation failed", e)
+                ActionResult.NoConnection
+            }
+        }
 
     private suspend fun authenticate(email: String, remember: Boolean, call: suspend () -> String): ActionResult {
         val result = withContext(Dispatchers.IO) {
@@ -326,6 +382,81 @@ class AppRepository(
         notifications.cancelAll()
         withContext(Dispatchers.IO) { store.markAllRead() }
         readStore(signedIn = _state.value.signedIn, email = _state.value.email)
+    }
+
+    suspend fun pollState(pollId: String): CachedFetch<PollState> = withContext(Dispatchers.IO) {
+        val cached = store.pollState(pollId)
+        val token = session.token() ?: return@withContext CachedFetch(cached, online = false)
+        try {
+            val fresh = api.pollState(token, pollId)
+            store.savePollState(fresh, Clock.System.now())
+            CachedFetch(fresh, online = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Loading poll state failed", e)
+            CachedFetch(cached, online = false)
+        }
+    }
+
+    suspend fun votePoll(pollId: String, optionIds: List<String>): ActionResult {
+        val token = session.token() ?: return ActionResult.Refused(ErrorCodes.UNAUTHORIZED)
+        return withContext(Dispatchers.IO) {
+            try {
+                val fresh = api.votePoll(token, pollId, optionIds)
+                store.savePollState(fresh, Clock.System.now())
+                ActionResult.Done
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ResponseException) {
+                if (e.response.status.value == 401) ActionResult.Refused(ErrorCodes.UNAUTHORIZED) else e.toRefused()
+            } catch (e: Exception) {
+                ActionResult.NoConnection
+            }
+        }
+    }
+
+    suspend fun formSubmission(formId: String): CachedFetch<FormSubmissionState> = withContext(Dispatchers.IO) {
+        val cached = store.formSubmission(formId)
+        val token = session.token() ?: return@withContext CachedFetch(cached, online = false)
+        try {
+            val fresh = api.formSubmission(token, formId)
+            store.saveFormSubmission(fresh, Clock.System.now())
+            CachedFetch(fresh, online = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Loading form submission failed", e)
+            CachedFetch(cached, online = false)
+        }
+    }
+
+    suspend fun submitForm(formId: String, answers: Map<String, List<String>>): ActionResult {
+        val token = session.token() ?: return ActionResult.Refused(ErrorCodes.UNAUTHORIZED)
+        return withContext(Dispatchers.IO) {
+            try {
+                val fresh = api.submitForm(token, formId, answers)
+                store.saveFormSubmission(fresh, Clock.System.now())
+                store.deleteFormDraft(formId)
+                ActionResult.Done
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ResponseException) {
+                if (e.response.status.value == 401) ActionResult.Refused(ErrorCodes.UNAUTHORIZED) else e.toRefused()
+            } catch (e: Exception) {
+                ActionResult.NoConnection
+            }
+        }
+    }
+
+    suspend fun formDraft(formId: String): Map<String, List<String>> = withContext(Dispatchers.IO) {
+        store.formDraft(formId).orEmpty()
+    }
+
+    suspend fun saveFormDraft(formId: String, answers: Map<String, List<String>>) {
+        withContext(Dispatchers.IO) {
+            store.saveFormDraft(formId, answers, Clock.System.now())
+        }
     }
 
     /** Ends a session left over from signing out offline; tried again on every sync until it works. */

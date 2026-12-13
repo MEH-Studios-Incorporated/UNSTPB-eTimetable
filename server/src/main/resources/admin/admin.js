@@ -6,6 +6,18 @@
   "use strict";
 
   var root = document.documentElement;
+  var isEn = root.lang === "en";
+
+  // Keep language toggle redirecting back to the exact current path and query string.
+  document.querySelectorAll("input[data-lang-next]").forEach(function (input) {
+    var current = location.pathname + location.search;
+    input.value = current;
+    if (input.form) {
+      input.form.addEventListener("submit", function () {
+        input.value = location.pathname + location.search;
+      });
+    }
+  });
 
   function isDark() {
     var set = root.getAttribute("data-theme");
@@ -93,7 +105,9 @@
       all.checked = ticked > 0 && ticked === boxes.length;
       all.indeterminate = ticked > 0 && ticked < boxes.length;
       counts.forEach(function (count) {
-        count.textContent = ticked === 0 ? "" : ticked === 1 ? "1 selectată" : ticked + " selectate";
+        if (ticked === 0) count.textContent = "";
+        else if (isEn) count.textContent = ticked + " selected";
+        else count.textContent = ticked === 1 ? "1 selectată" : ticked + " selectate";
       });
     }
     all.hidden = false;
@@ -111,9 +125,14 @@
   if (phone && compose) livePreview(compose);
 
   function livePreview(form) {
-    var DAYS = ["Duminică", "Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă"];
-    var MONTHS = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august",
-      "septembrie", "octombrie", "noiembrie", "decembrie"];
+    var DAYS = isEn
+      ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+      : ["Duminică", "Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă"];
+    var MONTHS = isEn
+      ? ["January", "February", "March", "April", "May", "June", "July", "August",
+        "September", "October", "November", "December"]
+      : ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august",
+        "septembrie", "octombrie", "noiembrie", "decembrie"];
 
     function each(selector, action) {
       Array.prototype.forEach.call(document.querySelectorAll(selector), action);
@@ -149,7 +168,206 @@
       return withPlace && place ? line + " · " + place : line;
     }
 
+    var MAX_GALLERY = 8;
+    var pendingGallery = [];
+    var galleryLimitWarning = "";
+
+    function syncPendingInput() {
+      var gFile = form.elements.gallery_upload;
+      if (!gFile || typeof DataTransfer !== "function") return;
+      var dt = new DataTransfer();
+      pendingGallery.forEach(function (entry) { dt.items.add(entry.file); });
+      gFile.files = dt.files;
+    }
+
+    function stagedGalleryItems() {
+      var list = form.querySelector("[data-gallery-list]");
+      return list ? Array.prototype.slice.call(list.querySelectorAll(".gallery-item")) : [];
+    }
+
+    function renderPendingGallery() {
+      var pendingEl = form.querySelector("[data-gallery-pending]");
+      if (!pendingEl) return;
+      pendingEl.innerHTML = "";
+      pendingGallery.forEach(function (entry, idx) {
+        var row = document.createElement("div");
+        row.className = "gallery-item is-pending";
+
+        var img = document.createElement("img");
+        img.src = entry.url;
+        img.alt = entry.file.name;
+        row.appendChild(img);
+
+        var meta = document.createElement("div");
+        meta.className = "gallery-meta";
+
+        var name = document.createElement("div");
+        name.className = "gallery-file-name";
+        var kb = Math.max(1, Math.round(entry.file.size / 1024));
+        name.textContent = entry.file.name + " (" + kb + " KB)";
+        meta.appendChild(name);
+
+        var btns = document.createElement("div");
+        btns.className = "gallery-btns";
+        var rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "danger small";
+        rm.setAttribute("data-pending-remove", String(idx));
+        rm.textContent = isEn ? "Remove" : "Elimină";
+        btns.appendChild(rm);
+        meta.appendChild(btns);
+
+        row.appendChild(meta);
+        pendingEl.appendChild(row);
+      });
+      pendingEl.hidden = pendingGallery.length === 0;
+    }
+
+    function syncGalleryUi() {
+      var items = stagedGalleryItems();
+      items.forEach(function (item, idx) {
+        var up = item.querySelector("[data-gallery-up]");
+        if (up) up.hidden = idx === 0;
+      });
+      renderPendingGallery();
+      var total = items.length + pendingGallery.length;
+      each("[data-gallery-count]", function (badge) {
+        badge.textContent = String(total);
+        badge.hidden = total === 0;
+      });
+      each("[data-gallery-limit]", function (msg) {
+        msg.textContent = galleryLimitWarning;
+        msg.hidden = !galleryLimitWarning;
+      });
+    }
+
+    function syncToggles() {
+      each("[data-toggle-group]", function (group) {
+        var name = group.getAttribute("data-toggle-group");
+        var cb = form.elements[name];
+        group.hidden = !(cb && cb.checked);
+      });
+    }
+
+    function setRowFieldId(row, inputSelector, newId) {
+      var input = row.querySelector(inputSelector);
+      if (!input) return;
+      var oldId = input.id;
+      if (oldId && oldId !== newId) {
+        var lbl = row.querySelector('label[for="' + oldId + '"]');
+        if (lbl) lbl.setAttribute("for", newId);
+      }
+      input.id = newId;
+    }
+
+    function reindexRichRows() {
+      each("[data-button-row]", function (row, idx) {
+        setRowFieldId(row, 'input[name="button_label"]', "btn-label-" + idx);
+        setRowFieldId(row, 'input[name="button_url"]', "btn-url-" + idx);
+        var cb = row.querySelector('input[name="button_primary"]');
+        if (cb) cb.value = String(idx);
+      });
+      each("[data-poll-opt-row]", function (row, idx) {
+        var inp = row.querySelector('input[name="poll_option_label"]');
+        if (inp) {
+          var lbl = (isEn ? "Option " : "Varianta ") + (idx + 1);
+          inp.placeholder = lbl;
+          inp.setAttribute("aria-label", lbl);
+        }
+      });
+      each("[data-form-field-row]", function (row, idx) {
+        setRowFieldId(row, 'input[name="form_field_label"]', "ff-label-" + idx);
+        setRowFieldId(row, 'select[name="form_field_kind"]', "ff-kind-" + idx);
+        setRowFieldId(row, 'textarea[name="form_field_options"]', "ff-opts-" + idx);
+        var cb = row.querySelector('input[name="form_field_required"]');
+        if (cb) cb.value = String(idx);
+      });
+    }
+
+    function updateRichPreview() {
+      each("[data-preview-gallery]", function (container) {
+        container.innerHTML = "";
+        var srcs = [];
+        each("[data-gallery-list] .gallery-item img", function (img) {
+          if (img.getAttribute("src")) srcs.push({ src: img.getAttribute("src"), alt: img.alt || "" });
+        });
+        pendingGallery.forEach(function (entry) { srcs.push({ src: entry.url, alt: entry.file.name }); });
+        srcs.slice(0, MAX_GALLERY).forEach(function (item) {
+          var el = document.createElement("img");
+          el.src = item.src;
+          el.alt = item.alt;
+          container.appendChild(el);
+        });
+        container.hidden = srcs.length === 0;
+      });
+
+      each("[data-preview-buttons]", function (container) {
+        container.innerHTML = "";
+        var count = 0;
+        each("[data-button-row]", function (row) {
+          var labelInp = row.querySelector('input[name="button_label"]');
+          var priCb = row.querySelector('input[name="button_primary"]');
+          var label = labelInp ? labelInp.value.trim() : "";
+          if (!label) return;
+          var span = document.createElement("span");
+          span.className = priCb && priCb.checked ? "p-btn primary" : "p-btn";
+          span.textContent = label;
+          container.appendChild(span);
+          count++;
+        });
+        container.hidden = count === 0;
+      });
+
+      each("[data-preview-poll]", function (container) {
+        var on = !!value("poll_enabled");
+        container.hidden = !on;
+        if (!on) return;
+        container.innerHTML = "";
+        var title = document.createElement("strong");
+        title.textContent = value("poll_question") || (isEn ? "Poll question" : "Întrebarea sondajului");
+        container.appendChild(title);
+        var labels = [];
+        each('[data-poll-opt-row] input[name="poll_option_label"]', function (inp) {
+          var t = inp.value.trim();
+          if (t) labels.push(t);
+        });
+        if (!labels.length) labels = isEn ? ["Option 1", "Option 2"] : ["Varianta 1", "Varianta 2"];
+        labels.forEach(function (t) {
+          var opt = document.createElement("div");
+          opt.className = "p-opt";
+          opt.textContent = t;
+          container.appendChild(opt);
+        });
+      });
+
+      each("[data-preview-form]", function (container) {
+        var on = !!value("form_enabled");
+        container.hidden = !on;
+        if (!on) return;
+        container.innerHTML = "";
+        var title = document.createElement("strong");
+        title.textContent = value("form_title") || (isEn ? "Form" : "Formular");
+        container.appendChild(title);
+        var labels = [];
+        each('[data-form-field-row] input[name="form_field_label"]', function (inp) {
+          var t = inp.value.trim();
+          if (t) labels.push(t);
+        });
+        if (!labels.length) labels = [isEn ? "Question" : "Întrebare"];
+        labels.forEach(function (t) {
+          var wrap = document.createElement("div");
+          wrap.className = "p-field";
+          wrap.textContent = t;
+          var box = document.createElement("div");
+          box.className = "p-input";
+          wrap.appendChild(box);
+          container.appendChild(wrap);
+        });
+      });
+    }
+
     function fields() {
+      syncToggles();
       each("[data-preview-text]", function (el) { show(el, value(el.getAttribute("data-preview-text"))); });
       each("[data-preview-when]", function (el) { show(el, when(el.getAttribute("data-preview-when") === "full")); });
       each("[data-preview-show]", function (el) { el.hidden = !value(el.getAttribute("data-preview-show")); });
@@ -158,6 +376,8 @@
         var field = form.elements[el.getAttribute("data-count")];
         if (field) el.textContent = field.value.length + " / " + el.getAttribute("data-max");
       });
+      syncGalleryUi();
+      updateRichPreview();
     }
 
     // The list item shows the text without its marks, cut as markdownPreview cuts it.
@@ -230,11 +450,179 @@
       });
     }
 
+    var galleryInput = form.elements.gallery_upload;
+    if (galleryInput) {
+      galleryInput.addEventListener("change", function () {
+        var chosen = galleryInput.files ? Array.prototype.slice.call(galleryInput.files) : [];
+        var canUseDataTransfer = typeof DataTransfer === "function";
+        if (!canUseDataTransfer) {
+          pendingGallery.forEach(function (entry) { URL.revokeObjectURL(entry.url); });
+          pendingGallery = [];
+        }
+        galleryLimitWarning = "";
+        var stagedCount = stagedGalleryItems().length;
+        var seen = {};
+        pendingGallery.forEach(function (entry) { seen[entry.key] = true; });
+        var skippedForLimit = 0;
+        chosen.forEach(function (f) {
+          var key = f.name + ":" + f.size + ":" + f.lastModified;
+          if (seen[key]) return;
+          if (stagedCount + pendingGallery.length >= MAX_GALLERY) {
+            skippedForLimit++;
+            return;
+          }
+          seen[key] = true;
+          var url = window.URL && URL.createObjectURL ? URL.createObjectURL(f) : "";
+          pendingGallery.push({ file: f, url: url, key: key });
+        });
+        if (skippedForLimit > 0) {
+          galleryLimitWarning = isEn
+            ? "You can attach up to 8 images in total; extra files were ignored."
+            : "Poți atașa cel mult 8 imagini în total; fișierele în plus nu au fost adăugate.";
+        }
+        syncPendingInput();
+        fields();
+      });
+    }
+
+    window.addEventListener("pagehide", function () {
+      if (shown) URL.revokeObjectURL(shown);
+      pendingGallery.forEach(function (entry) {
+        if (entry.url) URL.revokeObjectURL(entry.url);
+      });
+    });
+
+    var mdToolbar = form.querySelector("[data-md-toolbar]");
+    if (mdToolbar && form.elements.body) {
+      mdToolbar.hidden = false;
+      mdToolbar.addEventListener("click", function (event) {
+        var btn = event.target.closest("button[data-md]");
+        if (!btn) return;
+        var kind = btn.getAttribute("data-md");
+        var ta = form.elements.body;
+        var start = ta.selectionStart || 0;
+        var end = ta.selectionEnd || 0;
+        var sel = ta.value.slice(start, end);
+        var insert = "";
+        if (kind === "bold") insert = "**" + (sel || "text") + "**";
+        else if (kind === "italic") insert = "*" + (sel || "text") + "*";
+        else if (kind === "list") insert = (start > 0 && ta.value.charAt(start - 1) !== "\n" ? "\n" : "") + "- " + (sel || (isEn ? "item" : "element"));
+        else if (kind === "link") insert = "[" + (sel || "link") + "](https://faima.upb.ro)";
+        ta.setRangeText(insert, start, end, "end");
+        ta.focus();
+        fields();
+        markdown();
+      });
+    }
+
+    function appendClonedRow(listSelector, rowSelector, maxCount, resetRow) {
+      var list = form.querySelector(listSelector);
+      if (!list) return;
+      var rows = list.querySelectorAll(rowSelector);
+      if (rows.length >= maxCount || !rows.length) return;
+      var clone = rows[0].cloneNode(true);
+      resetRow(clone);
+      list.appendChild(clone);
+      reindexRichRows();
+      fields();
+    }
+
+    form.addEventListener("click", function (event) {
+      var addBtn = event.target.closest("[data-add-button]");
+      if (addBtn) {
+        event.preventDefault();
+        appendClonedRow("[data-buttons-list]", "[data-button-row]", 5, function (row) {
+          row.querySelectorAll('input[type="text"], input[type="url"]').forEach(function (i) { i.value = ""; });
+          row.querySelectorAll('input[type="checkbox"]').forEach(function (i) { i.checked = false; });
+        });
+        return;
+      }
+      var addOpt = event.target.closest("[data-add-poll-option]");
+      if (addOpt) {
+        event.preventDefault();
+        appendClonedRow("[data-poll-options]", "[data-poll-opt-row]", 10, function (row) {
+          row.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+        });
+        return;
+      }
+      var addField = event.target.closest("[data-add-form-field]");
+      if (addField) {
+        event.preventDefault();
+        appendClonedRow("[data-form-fields]", "[data-form-field-row]", 15, function (row) {
+          row.querySelectorAll('input[type="hidden"], input[type="text"], textarea').forEach(function (i) { i.value = ""; });
+          row.querySelectorAll("select").forEach(function (s) { s.selectedIndex = 0; });
+          row.querySelectorAll('input[type="checkbox"]').forEach(function (c) { c.checked = false; });
+        });
+        return;
+      }
+      var galleryUpBtn = event.target.closest("[data-gallery-up]");
+      if (galleryUpBtn) {
+        event.preventDefault();
+        var item = galleryUpBtn.closest(".gallery-item");
+        var prev = item && item.previousElementSibling;
+        if (item && prev && prev.parentNode) {
+          prev.parentNode.insertBefore(item, prev);
+          fields();
+        }
+        return;
+      }
+      var galleryRemoveBtn = event.target.closest("[data-gallery-remove]");
+      if (galleryRemoveBtn) {
+        event.preventDefault();
+        var rmItem = galleryRemoveBtn.closest(".gallery-item");
+        if (rmItem) {
+          rmItem.remove();
+          galleryLimitWarning = "";
+          fields();
+        }
+        return;
+      }
+      var pendingRemoveBtn = event.target.closest("[data-pending-remove]");
+      if (pendingRemoveBtn) {
+        event.preventDefault();
+        var idx = parseInt(pendingRemoveBtn.getAttribute("data-pending-remove"), 10);
+        if (!isNaN(idx) && idx >= 0 && idx < pendingGallery.length) {
+          var removed = pendingGallery.splice(idx, 1)[0];
+          if (removed && removed.url) URL.revokeObjectURL(removed.url);
+          galleryLimitWarning = "";
+          syncPendingInput();
+          fields();
+        }
+        return;
+      }
+      var removeBtn = event.target.closest("[data-remove-row]");
+      if (removeBtn) {
+        var type = removeBtn.getAttribute("data-remove-row");
+        var cfg = type === "button"
+          ? { list: "[data-buttons-list]", row: "[data-button-row]", min: 1 }
+          : type === "poll-opt"
+            ? { list: "[data-poll-options]", row: "[data-poll-opt-row]", min: 2 }
+            : type === "form-field"
+              ? { list: "[data-form-fields]", row: "[data-form-field-row]", min: 1 }
+              : null;
+        if (!cfg) return;
+        event.preventDefault();
+        var list = form.querySelector(cfg.list);
+        var row = removeBtn.closest(cfg.row);
+        if (!list || !row) return;
+        var all = list.querySelectorAll(cfg.row);
+        if (all.length > cfg.min) {
+          row.remove();
+        } else if (type === "button") {
+          row.querySelectorAll('input[type="text"], input[type="url"]').forEach(function (i) { i.value = ""; });
+          row.querySelectorAll('input[type="checkbox"]').forEach(function (c) { c.checked = false; });
+        }
+        reindexRichRows();
+        fields();
+      }
+    });
+
     form.addEventListener("input", function (event) {
       fields();
       if (event.target.name === "body") markdown();
     });
     form.addEventListener("change", fields);
+    reindexRichRows();
     fields();
 
     // The phone starts in the dashboard's theme, also when that follows the system.
@@ -243,4 +631,47 @@
       if (dark) dark.checked = true;
     }
   }
+
+  // Show/hide password toggle on every password input.
+  var EYE_OPEN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+  var EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A10.6 10.6 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-4.3 4.8"/><path d="M6.6 6.6C4 8.3 2 12 2 12s3.5 6 10 6c1.5 0 2.9-.3 4.2-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  var showPwLabel = isEn ? "Show password" : "Arată parola";
+  var hidePwLabel = isEn ? "Hide password" : "Ascunde parola";
+
+  document.querySelectorAll('input[type="password"]').forEach(function (input) {
+    if (input.closest(".pw-wrap")) return;
+    var wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pw-toggle";
+    btn.setAttribute("aria-pressed", "false");
+    btn.setAttribute("aria-label", showPwLabel);
+    btn.title = showPwLabel;
+    btn.innerHTML = EYE_OPEN;
+    wrap.appendChild(btn);
+
+    btn.addEventListener("click", function () {
+      var reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      btn.setAttribute("aria-pressed", reveal ? "true" : "false");
+      var label = reveal ? hidePwLabel : showPwLabel;
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+      btn.innerHTML = reveal ? EYE_OFF : EYE_OPEN;
+    });
+
+    if (input.form) {
+      input.form.addEventListener("submit", function () {
+        input.type = "password";
+        btn.setAttribute("aria-pressed", "false");
+        btn.setAttribute("aria-label", showPwLabel);
+        btn.title = showPwLabel;
+        btn.innerHTML = EYE_OPEN;
+      });
+    }
+  });
 })();

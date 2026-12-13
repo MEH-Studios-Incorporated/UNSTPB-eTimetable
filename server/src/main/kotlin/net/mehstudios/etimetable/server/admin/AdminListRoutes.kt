@@ -16,16 +16,22 @@ import net.mehstudios.etimetable.server.Services
 /** The dashboard accounts, for administrators. */
 internal fun Route.adminListRoutes(services: Services) {
     page("/admins", services, Access.ACCOUNTS) { admin ->
+        val lang = admin.lang
         val accounts = services.admins.list()
         val policyOn = services.admins.twoStepRequired()
         val selfHasTwoStep = accounts.firstOrNull { it.id == admin.id }?.twoStep == true
         call.respondHtml {
             adminPage(
-                "Administratori",
+                lang.t("Administratori", "Admins"),
                 admin,
                 Section.ADMINS,
-                context = { +"Editorii schimbă orarul, anunțurile și evenimentele; administratorii, și conturile." },
-                actions = { a(href = "#new", classes = "btn") { +"Cont nou" } },
+                context = {
+                    +lang.t(
+                        "Editorii schimbă orarul, anunțurile și evenimentele; administratorii, și conturile.",
+                        "Editors edit the timetable, announcements and events; administrators also manage accounts.",
+                    )
+                },
+                actions = { a(href = "#new", classes = "btn") { +lang.t("Cont nou", "New account") } },
             ) {
                 notice(call.parameters["msg"])
                 notice(call.parameters["err"], error = true)
@@ -33,11 +39,11 @@ internal fun Route.adminListRoutes(services: Services) {
                     table {
                         thead {
                             tr {
-                                th { +"Cont" }
-                                th { +"Rol" }
-                                th { +"Doi pași" }
-                                th { +"Ultima conectare" }
-                                th { +"Stare" }
+                                th { +lang.t("Cont", "Account") }
+                                th { +lang.t("Rol", "Role") }
+                                th { +lang.t("Doi pași", "Two-step") }
+                                th { +lang.t("Ultima conectare", "Last sign-in") }
+                                th { +lang.t("Stare", "Status") }
                             }
                         }
                         tbody {
@@ -47,25 +53,39 @@ internal fun Route.adminListRoutes(services: Services) {
                                         a(href = "/admin/admins/${a.id}") { +a.email }
                                         if (a.id == admin.id) {
                                             +" "
-                                            span("tag current") { +"Tu" }
+                                            span("tag current") { +lang.t("Tu", "You") }
                                         }
                                     }
-                                    td { +roleName(a.role) }
-                                    td { +(if (a.twoStep) "Pornită" else "Oprită") }
-                                    td("tnum") { +(a.lastSignIn?.let(::shortTime) ?: "Niciodată") }
+                                    td { +roleName(a.role, lang) }
+                                    td { +(if (a.twoStep) lang.t("Pornită", "On") else lang.t("Oprită", "Off")) }
+                                    td("tnum") {
+                                        +(
+                                            a.lastSignIn?.let { shortTime(it, lang) }
+                                                ?: lang.t("Niciodată", "Never")
+                                            )
+                                    }
                                     td {
                                         span(if (a.disabled) "dot" else "dot ok")
-                                        +(if (a.disabled) "Dezactivat" else "Activ")
+                                        +(
+                                            if (a.disabled) {
+                                                lang.t(
+                                                    "Dezactivat",
+                                                    "Disabled",
+                                                )
+                                            } else {
+                                                lang.t("Activ", "Active")
+                                            }
+                                            )
                                     }
                                 }
                             }
                         }
                     }
                 }
-                twoStepPolicy(policyOn, selfHasTwoStep, accounts.count { !it.disabled && !it.twoStep })
+                twoStepPolicy(policyOn, selfHasTwoStep, accounts.count { !it.disabled && !it.twoStep }, lang)
                 h2 {
                     id = "new"
-                    +"Cont nou"
+                    +lang.t("Cont nou", "New account")
                 }
                 form(action = "/admin/admins", method = FormMethod.post, classes = "card") {
                     div("cols") {
@@ -76,36 +96,50 @@ internal fun Route.adminListRoutes(services: Services) {
                                 required = true
                             }
                         }
-                        field("role", "Rol") {
+                        field("role", lang.t("Rol", "Role")) {
                             select {
                                 id = "role"
                                 name = "role"
                                 option {
                                     value = "editor"
-                                    +"Editor: orar, anunțuri, evenimente"
+                                    +lang.t(
+                                        "Editor: orar, anunțuri, evenimente",
+                                        "Editor: timetable, announcements, events",
+                                    )
                                 }
                                 option {
                                     value = "admin"
-                                    +"Administrator: tot, inclusiv conturile"
+                                    +lang.t(
+                                        "Administrator: tot, inclusiv conturile",
+                                        "Administrator: everything, including accounts",
+                                    )
                                 }
                                 option {
                                     value = "it"
-                                    +"IT: starea serverului și jurnalul sistemului"
+                                    +lang.t(
+                                        "IT: starea serverului și jurnalul sistemului",
+                                        "IT: server status and system log",
+                                    )
                                 }
                             }
                         }
                     }
                     p("hint") {
-                        +"Panoul face o parolă temporară, pe care o vezi o singură dată. "
-                        +"Persoana își alege parola ei la prima conectare."
+                        +lang.t(
+                            "Panoul face o parolă temporară, pe care o vezi o singură dată. " +
+                                "Persoana își alege parola ei la prima conectare.",
+                            "The dashboard generates a temporary password shown once. " +
+                                "The person chooses their own password at first sign-in.",
+                        )
                     }
-                    div("form-actions") { button { +"Creează contul" } }
+                    div("form-actions") { button { +lang.t("Creează contul", "Create account") } }
                 }
             }
         }
     }
 
     action("/admins/two-step-policy", services, Access.ACCOUNTS) { admin ->
+        val lang = admin.lang
         val required = call.receiveParameters()["required"] == "true"
         val result = try {
             services.admins.requireTwoStep(required, admin)
@@ -119,18 +153,19 @@ internal fun Route.adminListRoutes(services: Services) {
                 },
             )
             val text = if (required) {
-                "Autentificarea în doi pași este obligatorie."
+                lang.t("Autentificarea în doi pași este obligatorie.", "Two-step sign-in is now required.")
             } else {
-                "Autentificarea în doi pași nu mai este obligatorie."
+                lang.t("Autentificarea în doi pași nu mai este obligatorie.", "Two-step sign-in is no longer required.")
             }
             "msg=" + text.encodeURLParameter()
         } catch (e: AdminFormError) {
-            "err=" + e.message.orEmpty().encodeURLParameter()
+            "err=" + translateAdminError(e.message.orEmpty(), lang).encodeURLParameter()
         }
         call.respondRedirect("/admin/admins?$result")
     }
 
     action("/admins", services, Access.ACCOUNTS) { admin ->
+        val lang = admin.lang
         val form = call.receiveParameters()
         val role = roleFrom(form["role"])
         try {
@@ -142,11 +177,14 @@ internal fun Route.adminListRoutes(services: Services) {
             )
             call.respondHtml { temporaryPasswordPage(admin, created.email, password, created = true) }
         } catch (e: AdminFormError) {
-            call.respondRedirect("/admin/admins?err=${e.message.orEmpty().encodeURLParameter()}")
+            call.respondRedirect(
+                "/admin/admins?err=${translateAdminError(e.message.orEmpty(), lang).encodeURLParameter()}",
+            )
         }
     }
 
     page("/admins/{id}", services, Access.ACCOUNTS) { admin ->
+        val lang = admin.lang
         val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
             ?: return@page call.respond(HttpStatusCode.NotFound)
         val sessions = services.admins.sessions(account.id)
@@ -158,31 +196,41 @@ internal fun Route.adminListRoutes(services: Services) {
                 admin,
                 Section.ADMINS,
                 context = {
-                    a(href = "/admin/admins") { +"Administratori" }
-                    +" · ${roleName(account.role)}, ${if (account.disabled) "dezactivat" else "activ"}"
+                    a(href = "/admin/admins") { +lang.t("Administratori", "Admins") }
+                    +" · ${roleName(
+                        account.role,
+                        lang,
+                    )}, ${if (account.disabled) lang.t("dezactivat", "disabled") else lang.t("activ", "active")}"
                 },
             ) {
                 notice(call.parameters["msg"])
                 notice(call.parameters["err"], error = true)
                 if (self) {
                     notice(
-                        "Acesta este contul tău. Parola, sesiunile și autentificarea în doi pași se schimbă din Contul meu.",
+                        lang.t(
+                            "Acesta este contul tău. Parola, sesiunile și autentificarea în doi pași se schimbă din Contul meu.",
+                            "This is your own account. Password, sessions and two-step sign-in are managed in My account.",
+                        ),
                     )
                 }
                 if (account.isSupport) {
                     notice(
-                        "Contul de suport Multimedia Entertainment Hub LLC, integrat în aplicație. Nu poate fi " +
-                            "dezactivat, șters sau schimbat din panou și nu vede datele studenților.",
+                        lang.t(
+                            "Contul de suport Multimedia Entertainment Hub LLC, integrat în aplicație. Nu poate fi " +
+                                "dezactivat, șters sau schimbat din panou și nu vede datele studenților.",
+                            "Built-in Multimedia Entertainment Hub LLC support account. It cannot be " +
+                                "disabled, deleted or edited from the dashboard and cannot read student data.",
+                        ),
                     )
                 }
                 div("cols") {
                     div("card") {
                         h2 {
                             style = "margin-top: 0"
-                            +"Rol"
+                            +lang.t("Rol", "Role")
                         }
                         form(action = "/admin/admins/${account.id}/role", method = FormMethod.post) {
-                            field("role", "Rol") {
+                            field("role", lang.t("Rol", "Role")) {
                                 select {
                                     id = "role"
                                     name = "role"
@@ -193,95 +241,140 @@ internal fun Route.adminListRoutes(services: Services) {
                                         option {
                                             value = r.name.lowercase()
                                             selected = r == account.role
-                                            +roleName(r)
+                                            +roleName(r, lang)
                                         }
                                     }
                                 }
                             }
-                            if (!self && !account.isSupport) button(classes = "secondary") { +"Schimbă rolul" }
+                            if (!self && !account.isSupport) {
+                                button(classes = "secondary") { +lang.t("Schimbă rolul", "Change role") }
+                            }
                         }
                         p("hint") {
-                            +"Cont creat ${shortTime(
-                                account.createdAt,
-                            )}. Ultima conectare: ${account.lastSignIn?.let(::shortTime) ?: "niciodată"}."
+                            +lang.t(
+                                "Cont creat ${shortTime(
+                                    account.createdAt,
+                                    lang,
+                                )}. Ultima conectare: ${account.lastSignIn?.let {
+                                    shortTime(it, lang)
+                                } ?: "niciodată"}.",
+                                "Created ${shortTime(
+                                    account.createdAt,
+                                    lang,
+                                )}. Last sign-in: ${account.lastSignIn?.let {
+                                    shortTime(it, lang)
+                                } ?: "never"}.",
+                            )
                         }
                     }
                     div("card") {
                         h2 {
                             style = "margin-top: 0"
-                            +"Acces"
+                            +lang.t("Acces", "Access")
                         }
                         p {
-                            +"Sesiuni active: ${sessions.size}. "
-                            +"Autentificare în doi pași: ${if (account.twoStep) "pornită" else "oprită"}."
+                            +lang.t(
+                                "Sesiuni active: ${sessions.size}. Autentificare în doi pași: ${if (account.twoStep) "pornită" else "oprită"}.",
+                                "Active sessions: ${sessions.size}. Two-step sign-in: ${if (account.twoStep) "on" else "off"}.",
+                            )
                         }
                         if (!self && !account.isSupport) {
                             div("form-actions") {
                                 style = "margin-top: 0"
-                                postButton("/admin/admins/${account.id}/password", "Parolă temporară nouă", "secondary")
+                                postButton(
+                                    "/admin/admins/${account.id}/password",
+                                    lang.t("Parolă temporară nouă", "New temporary password"),
+                                    "secondary",
+                                )
                                 if (account.twoStep) {
                                     postButton(
                                         "/admin/admins/${account.id}/two-step/reset",
-                                        "Resetează autentificarea în doi pași",
+                                        lang.t("Resetează autentificarea în doi pași", "Reset two-step sign-in"),
                                         "secondary",
-                                        confirm = "Persoana se va conecta doar cu parola, până o pornește din nou.",
+                                        confirm = lang.t(
+                                            "Persoana se va conecta doar cu parola, până o pornește din nou.",
+                                            "They will sign in with password only until they turn it back on.",
+                                        ),
                                     )
                                 }
                                 if (sessions.isNotEmpty()) {
                                     postButton(
                                         "/admin/admins/${account.id}/sessions/end",
-                                        "Închide sesiunile",
+                                        lang.t("Închide sesiunile", "End sessions"),
                                         "secondary",
                                     )
                                 }
                                 if (account.disabled) {
-                                    postButton("/admin/admins/${account.id}/enable", "Reactivează", "secondary")
+                                    postButton(
+                                        "/admin/admins/${account.id}/enable",
+                                        lang.t("Reactivează", "Re-enable"),
+                                        "secondary",
+                                    )
                                 } else {
                                     postButton(
                                         "/admin/admins/${account.id}/disable",
-                                        "Dezactivează",
+                                        lang.t("Dezactivează", "Disable"),
                                         "danger",
-                                        confirm = "Contul nu se va mai putea conecta până îl reactivezi.",
+                                        confirm = lang.t(
+                                            "Contul nu se va mai putea conecta până îl reactivezi.",
+                                            "This account will not be able to sign in until you re-enable it.",
+                                        ),
                                     )
                                 }
                                 postButton(
                                     "/admin/admins/${account.id}/delete",
-                                    "Șterge contul",
+                                    lang.t("Șterge contul", "Delete account"),
                                     "danger",
-                                    confirm = "Ștergi contul ${account.email}? Nu se poate anula.",
+                                    confirm = lang.t(
+                                        "Ștergi contul ${account.email}? Nu se poate anula.",
+                                        "Delete account ${account.email}? This cannot be undone.",
+                                    ),
                                 )
                             }
                             p("hint") {
-                                +"O parolă temporară nouă închide toate sesiunile; "
-                                +"persoana își alege alta la conectare."
+                                +lang.t(
+                                    "O parolă temporară nouă închide toate sesiunile; " +
+                                        "persoana își alege alta la conectare.",
+                                    "A new temporary password closes all sessions; " +
+                                        "the person chooses a new one on next sign-in.",
+                                )
                             }
                         }
                     }
                 }
-                h2 { +"Ultimele autentificări" }
+                h2 { +lang.t("Ultimele autentificări", "Recent sign-ins") }
                 tableCard {
                     if (logins.isEmpty()) {
-                        emptyState("Nicio autentificare înregistrată")
+                        emptyState(lang.t("Nicio autentificare înregistrată", "No sign-ins recorded"))
                     } else {
                         table {
                             thead {
                                 tr {
-                                    th { +"Când" }
-                                    th { +"Rezultat" }
+                                    th { +lang.t("Când", "When") }
+                                    th { +lang.t("Rezultat", "Result") }
                                     th { +"Browser" }
-                                    th { +"Adresă" }
+                                    th { +lang.t("Adresă", "Address") }
                                 }
                             }
                             tbody {
                                 logins.forEach { l ->
                                     tr {
-                                        td("tnum") { +shortTime(l.at) }
+                                        td("tnum") { +shortTime(l.at, lang) }
                                         td {
                                             span(if (l.ok) "dot ok" else "dot open")
-                                            +(if (l.ok) "Reușită" else "Parolă sau cod greșit")
+                                            +(
+                                                if (l.ok) {
+                                                    lang.t(
+                                                        "Reușită",
+                                                        "Succeeded",
+                                                    )
+                                                } else {
+                                                    lang.t("Parolă sau cod greșit", "Wrong password or code")
+                                                }
+                                                )
                                         }
-                                        td { +describeAgent(l.userAgent) }
-                                        td("tnum") { +(l.ip ?: "-") }
+                                        td { +describeAgent(l.userAgent, lang) }
+                                        td("tnum") { +(formatIpAddress(l.ip) ?: "-") }
                                     }
                                 }
                             }
@@ -298,13 +391,14 @@ internal fun Route.adminListRoutes(services: Services) {
         change: suspend io.ktor.server.routing.RoutingContext.(Admin, AdminAccount) -> String,
     ) {
         action("/admins/{id}$path", services, Access.ACCOUNTS) { admin ->
+            val lang = admin.lang
             val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
                 ?: return@action call.respond(HttpStatusCode.NotFound)
             if (account.id == admin.id || account.isSupport) return@action call.respond(HttpStatusCode.Forbidden)
             val query = try {
                 "msg=${change(admin, account).encodeURLParameter()}"
             } catch (e: AdminFormError) {
-                "err=${e.message.orEmpty().encodeURLParameter()}"
+                "err=${translateAdminError(e.message.orEmpty(), lang).encodeURLParameter()}"
             }
             val back = if (path == "/delete" &&
                 query.startsWith("msg")
@@ -325,17 +419,17 @@ internal fun Route.adminListRoutes(services: Services) {
             AuditCategory.ACCOUNTS,
             "a schimbat rolul lui ${account.email} în ${roleName(role).lowercase()}",
         )
-        "Rolul a fost schimbat."
+        admin.lang.t("Rolul a fost schimbat.", "Role updated.")
     }
     manage("/disable") { admin, account ->
         services.admins.setDisabled(account.id, true)
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a dezactivat contul ${account.email}")
-        "Contul a fost dezactivat și sesiunile lui s-au închis."
+        admin.lang.t("Contul a fost dezactivat și sesiunile lui s-au închis.", "Account disabled and sessions ended.")
     }
     manage("/enable") { admin, account ->
         services.admins.setDisabled(account.id, false)
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a reactivat contul ${account.email}")
-        "Contul a fost reactivat."
+        admin.lang.t("Contul a fost reactivat.", "Account re-enabled.")
     }
     manage("/two-step/reset") { admin, account ->
         services.admins.disableTotp(account.id, password = null)
@@ -344,17 +438,24 @@ internal fun Route.adminListRoutes(services: Services) {
             AuditCategory.ACCOUNTS,
             "a resetat autentificarea în doi pași pentru ${account.email}",
         )
-        "Autentificarea în doi pași a fost oprită pentru acest cont."
+        admin.lang.t(
+            "Autentificarea în doi pași a fost oprită pentru acest cont.",
+            "Two-step sign-in reset for this account.",
+        )
     }
     manage("/sessions/end") { admin, account ->
         val ended = services.admins.endSessions(account.id)
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a închis sesiunile lui ${account.email}")
-        "$ended ${plural(ended, "sesiune închisă", "sesiuni închise")}."
+        val lang = admin.lang
+        lang.t(
+            "$ended ${plural(ended, "sesiune închisă", "sesiuni închise")}.",
+            "$ended ${plural(ended, "sesiune închisă", "sesiuni închise", "session", "sessions", lang)} ended.",
+        )
     }
     manage("/delete") { admin, account ->
         services.admins.delete(account.id)
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a șters contul ${account.email}")
-        "Contul ${account.email} a fost șters."
+        admin.lang.t("Contul ${account.email} a fost șters.", "Account ${account.email} deleted.")
     }
     action("/admins/{id}/password", services, Access.ACCOUNTS) { admin ->
         val account = uuid(call.parameters["id"])?.let { services.admins.account(it) }
@@ -374,27 +475,38 @@ private fun FlowContent.postButton(action: String, label: String, kind: String, 
 }
 
 private fun HTML.temporaryPasswordPage(admin: Admin, email: String, password: String, created: Boolean) {
+    val lang = admin.lang
     adminPage(
-        if (created) "Cont creat" else "Parolă temporară",
+        if (created) lang.t("Cont creat", "Account created") else lang.t("Parolă temporară", "Temporary password"),
         admin,
         Section.ADMINS,
-        context = { a(href = "/admin/admins") { +"Administratori" } },
+        context = { a(href = "/admin/admins") { +lang.t("Administratori", "Admins") } },
     ) {
         div("card") {
             p {
-                +(
-                    if (created) {
-                        "Contul $email a fost creat. "
-                    } else {
-                        "Parola lui $email a fost înlocuită și sesiunile lui s-au închis. "
-                    }
+                +if (created) {
+                    lang.t("Contul $email a fost creat. ", "Account $email created. ")
+                } else {
+                    lang.t(
+                        "Parola lui $email a fost înlocuită și sesiunile lui s-au închis. ",
+                        "Password for $email has been replaced and its sessions were closed. ",
                     )
-                +"Dă-i persoanei parola temporară de mai jos pe o cale sigură: "
-                +"în persoană sau la telefon, nu în același email cu adresa."
+                }
+                +lang.t(
+                    "Dă-i persoanei parola temporară de mai jos pe o cale sigură: " +
+                        "în persoană sau la telefon, nu în același email cu adresa.",
+                    "Share the temporary password below through a separate channel: " +
+                        "in person or by phone, not in the same email as the account address.",
+                )
             }
             p("secret tnum") { +password }
-            p("hint") { +"Parola nu mai apare după ce pleci de pe pagină. La conectare, panoul îi cere o parolă nouă." }
-            div("form-actions") { a(href = "/admin/admins", classes = "btn") { +"Gata" } }
+            p("hint") {
+                +lang.t(
+                    "Parola nu mai apare după ce pleci de pe pagină. La conectare, panoul îi cere o parolă nouă.",
+                    "This password will not be shown again once you leave this page. On sign-in, the dashboard asks for a new password.",
+                )
+            }
+            div("form-actions") { a(href = "/admin/admins", classes = "btn") { +lang.t("Gata", "Done") } }
         }
     }
 }
@@ -402,6 +514,7 @@ private fun HTML.temporaryPasswordPage(admin: Admin, email: String, password: St
 /** The log of changes, for administrators. */
 internal fun Route.auditRoutes(services: Services) {
     page("/audit", services, Access.SERVER) { admin ->
+        val lang = admin.lang
         // IT sees only what the server itself wrote; support sees everything but the student
         // category, which carries student emails (AGENTS.md, section 1); admins see all.
         val systemOnly = admin.role == AdminRole.IT
@@ -427,43 +540,48 @@ internal fun Route.auditRoutes(services: Services) {
         val authors = if (systemOnly) emptyList() else services.audit.authors()
         call.respondHtml {
             adminPage(
-                "Jurnal",
+                lang.t("Jurnal", "Audit log"),
                 admin,
                 Section.AUDIT,
-                context = { +"Cine a schimbat ce și când. Intrările nu pot fi modificate sau șterse din panou." },
+                context = {
+                    +lang.t(
+                        "Cine a schimbat ce și când. Intrările nu pot fi modificate sau șterse din panou.",
+                        "Who changed what and when. Entries cannot be edited or deleted from the dashboard.",
+                    )
+                },
             ) {
                 tableCard(
                     filters = {
                         form(action = "/admin/audit", method = FormMethod.get, classes = "filters") {
                             searchInput(name = "q") {
                                 value = filter.text
-                                placeholder = "Caută în jurnal"
-                                attributes["aria-label"] = "Caută în jurnal"
+                                placeholder = lang.t("Caută în jurnal", "Search audit log")
+                                attributes["aria-label"] = lang.t("Caută în jurnal", "Search audit log")
                             }
                             select {
                                 name = "category"
-                                attributes["aria-label"] = "Categorie"
+                                attributes["aria-label"] = lang.t("Categorie", "Category")
                                 if (!systemOnly) {
                                     option {
                                         value = ""
-                                        +"Toate categoriile"
+                                        +lang.t("Toate categoriile", "All categories")
                                     }
                                 }
                                 categories.forEach { c ->
                                     option {
                                         value = c.name.lowercase()
                                         selected = c == category
-                                        +c.label
+                                        +auditCategoryLabel(c, lang)
                                     }
                                 }
                             }
                             if (!systemOnly) {
                                 select {
                                     name = "who"
-                                    attributes["aria-label"] = "Cine"
+                                    attributes["aria-label"] = lang.t("Cine", "Author")
                                     option {
                                         value = ""
-                                        +"Toți"
+                                        +lang.t("Toți", "All")
                                     }
                                     authors.forEach { e ->
                                         option {
@@ -474,24 +592,27 @@ internal fun Route.auditRoutes(services: Services) {
                                     }
                                 }
                             }
-                            button(classes = "secondary") { +"Filtrează" }
+                            button(classes = "secondary") { +lang.t("Filtrează", "Filter") }
                         }
                     },
-                    footer = { pager(paging, "/admin/audit", call.request.queryParameters) },
+                    footer = { pager(paging, "/admin/audit", call.request.queryParameters, lang) },
                 ) {
                     if (entries.isEmpty()) {
                         emptyState(
-                            "Nicio intrare",
-                            "Jurnalul începe cu prima modificare făcută după actualizarea panoului.",
+                            lang.t("Nicio intrare", "No entries"),
+                            lang.t(
+                                "Jurnalul începe cu prima modificare făcută după actualizarea panoului.",
+                                "Entries start appearing once changes are made in the dashboard.",
+                            ),
                         )
                     } else {
                         table {
                             thead {
                                 tr {
-                                    th { +"Când" }
-                                    th { +"Cine" }
-                                    th { +"Ce" }
-                                    th { +"Categorie" }
+                                    th { +lang.t("Când", "When") }
+                                    th { +lang.t("Cine", "Who") }
+                                    th { +lang.t("Ce", "What") }
+                                    th { +lang.t("Categorie", "Category") }
                                 }
                             }
                             tbody {
@@ -499,11 +620,11 @@ internal fun Route.auditRoutes(services: Services) {
                                     tr {
                                         td("tnum") {
                                             style = "white-space: nowrap"
-                                            +shortTime(e.at)
+                                            +shortTime(e.at, lang)
                                         }
                                         td { +e.adminEmail }
                                         td { +e.summary }
-                                        td { span("tag") { +e.category.label } }
+                                        td { span("tag") { +auditCategoryLabel(e.category, lang) } }
                                     }
                                 }
                             }
@@ -515,32 +636,55 @@ internal fun Route.auditRoutes(services: Services) {
     }
 }
 
-private fun FlowContent.twoStepPolicy(policyOn: Boolean, selfHasTwoStep: Boolean, without: Int) {
+private fun FlowContent.twoStepPolicy(policyOn: Boolean, selfHasTwoStep: Boolean, without: Int, lang: AdminLang) {
     form(action = "/admin/admins/two-step-policy", method = FormMethod.post, classes = "card") {
         h2 {
             style = "margin-top: 0"
-            +"Autentificare în doi pași pentru toate conturile"
+            +lang.t("Autentificare în doi pași pentru toate conturile", "Two-step sign-in for all accounts")
         }
         if (policyOn) {
             p {
                 span("dot ok")
-                +"Obligatorie. Un cont fără ea ajunge, după parolă, la pagina unde o pornește, și nu o poate opri."
+                +lang.t(
+                    "Obligatorie. Un cont fără ea ajunge, după parolă, la pagina unde o pornește, și nu o poate opri.",
+                    "Required. Accounts without it are sent to two-step setup after sign-in and cannot turn it off.",
+                )
             }
             if (without > 0) {
-                p("hint") { +"$without ${plural(without, "cont activ nu a", "conturi active nu au")} pornit-o încă." }
+                p("hint") {
+                    +lang.t(
+                        "$without ${plural(without, "cont activ nu a", "conturi active nu au")} pornit-o încă.",
+                        "$without active ${plural(
+                            without,
+                            "cont activ nu a",
+                            "conturi active nu au",
+                            "account has",
+                            "accounts have",
+                            lang,
+                        )} not enabled it yet.",
+                    )
+                }
             }
             hiddenInput(name = "required") { value = "false" }
-            button(classes = "secondary") { +"Nu o mai cere" }
+            button(classes = "secondary") { +lang.t("Nu o mai cere", "Make optional") }
         } else {
             p {
                 span("dot")
-                +"Opțională. Fiecare o pornește din Contul meu."
+                +lang.t(
+                    "Opțională. Fiecare o pornește din Contul meu.",
+                    "Optional. Each admin can turn it on from My account.",
+                )
             }
             hiddenInput(name = "required") { value = "true" }
             if (selfHasTwoStep) {
-                button { +"Cere-o pentru toate conturile" }
+                button { +lang.t("Cere-o pentru toate conturile", "Require for all accounts") }
             } else {
-                p("hint") { +"Ca s-o poți cere pentru toți, pornește-o întâi pentru contul tău, din Contul meu." }
+                p("hint") {
+                    +lang.t(
+                        "Ca s-o poți cere pentru toți, pornește-o întâi pentru contul tău, din Contul meu.",
+                        "To require it for everyone, enable it on your own account first under My account.",
+                    )
+                }
             }
         }
     }

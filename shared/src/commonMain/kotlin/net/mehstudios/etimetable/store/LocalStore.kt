@@ -4,7 +4,12 @@
 package net.mehstudios.etimetable.store
 
 import app.cash.sqldelight.db.SqlDriver
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import net.mehstudios.etimetable.api.AppJson
+import net.mehstudios.etimetable.api.FormSubmissionState
+import net.mehstudios.etimetable.api.PollState
 import net.mehstudios.etimetable.model.Announcement
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.Event
@@ -117,10 +122,55 @@ class LocalStore(driver: SqlDriver) {
         queries.deleteProfile()
         queries.deleteAllAnnouncements()
         queries.deleteAllChangeNotes()
+        queries.deleteAllPollStates()
+        queries.deleteAllFormSubmissions()
+        queries.deleteAllFormDrafts()
     }
 
     /** [dirty] marks changes made offline that still have to reach the server. */
     fun saveProfile(profile: Profile, dirty: Boolean) {
         queries.saveProfile(AppJson.encodeToString(profile), if (dirty) 1L else 0L)
+    }
+
+    fun pollState(pollId: String): PollState? = queries.selectPollState(pollId).executeAsOneOrNull()?.let {
+        AppJson.decodeFromString(PollState.serializer(), it)
+    }
+
+    fun savePollState(state: PollState, at: Instant) {
+        queries.savePollState(
+            state.pollId,
+            AppJson.encodeToString(PollState.serializer(), state),
+            at.toEpochMilliseconds(),
+        )
+    }
+
+    fun formSubmission(formId: String): FormSubmissionState? =
+        queries.selectFormSubmission(formId).executeAsOneOrNull()?.let {
+            AppJson.decodeFromString(FormSubmissionState.serializer(), it)
+        }
+
+    fun saveFormSubmission(state: FormSubmissionState, at: Instant) {
+        queries.saveFormSubmission(
+            state.formId,
+            AppJson.encodeToString(FormSubmissionState.serializer(), state),
+            at.toEpochMilliseconds(),
+        )
+    }
+
+    fun formDraft(formId: String): Map<String, List<String>>? =
+        queries.selectFormDraft(formId).executeAsOneOrNull()?.let {
+            AppJson.decodeFromString(FORM_DRAFT_SERIALIZER, it)
+        }
+
+    fun saveFormDraft(formId: String, answers: Map<String, List<String>>, at: Instant) {
+        queries.saveFormDraft(formId, AppJson.encodeToString(FORM_DRAFT_SERIALIZER, answers), at.toEpochMilliseconds())
+    }
+
+    fun deleteFormDraft(formId: String) {
+        queries.deleteFormDraft(formId)
+    }
+
+    private companion object {
+        val FORM_DRAFT_SERIALIZER = MapSerializer(String.serializer(), ListSerializer(String.serializer()))
     }
 }

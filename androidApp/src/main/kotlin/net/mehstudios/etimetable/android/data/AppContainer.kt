@@ -42,8 +42,9 @@ class AppContainer(context: Context) {
         pushToken = Push::token,
         notifications = AnnouncementNotifications.posted(context),
         checkAddress = address::checkIfDue,
-        prefetchImages = { events ->
-            events.forEach { images.enqueue(ImageRequest.Builder(context).data(imageUrl(it.image)).build()) }
+        tryFailover = address::tryFailover,
+        prefetchImages = { paths ->
+            paths.forEach { images.enqueue(ImageRequest.Builder(context).data(imageUrl(it)).build()) }
         },
     ) {
         // the home screen widgets show the same timetable

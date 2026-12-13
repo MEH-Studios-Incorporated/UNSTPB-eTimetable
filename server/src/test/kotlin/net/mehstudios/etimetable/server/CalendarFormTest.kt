@@ -63,5 +63,12 @@ class CalendarFormTest {
             append("last_day", "2027-12-01")
         }
         assertFailsWith<AdminFormError> { CalendarForm.parse(tooLong, "2026-1") }
+        val reversedBreak = parameters {
+            append("name_ro", "S")
+            append("first_day", "2026-09-28")
+            append("last_day", "2027-01-15")
+            append("breaks", "2027-01-03 2026-12-21 Vacanța")
+        }
+        assertFailsWith<AdminFormError> { CalendarForm.parse(reversedBreak, "2026-1") }
     }
 }

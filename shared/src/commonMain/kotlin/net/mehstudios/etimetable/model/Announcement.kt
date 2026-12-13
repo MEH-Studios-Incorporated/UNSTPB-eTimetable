@@ -15,4 +15,8 @@ data class Announcement(
     val publishedAt: Instant,
     val author: String,
     val pinned: Boolean = false,
+    val images: List<PostImage> = emptyList(),
+    val buttons: List<ActionButton> = emptyList(),
+    val poll: PostPoll? = null,
+    val form: PostForm? = null,
 )

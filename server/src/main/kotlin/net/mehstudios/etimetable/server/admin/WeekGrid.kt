@@ -113,11 +113,18 @@ private fun placeDay(entries: List<GridEntry>, origin: Int): List<Placement> {
 private fun minutes(time: LocalTime) = time.hour * 60 + time.minute
 
 /** The Toate / Impare / Pare switch; [param] is its value in the query string. */
-internal enum class WeekFilter(val param: String?, val label: String, val parity: Parity?) {
-    ALL(null, "Toate", null),
-    ODD("impare", "Impare", Parity.ODD),
-    EVEN("pare", "Pare", Parity.EVEN),
+internal enum class WeekFilter(
+    val param: String?,
+    val label: String,
+    private val enLabel: String,
+    val parity: Parity?,
+) {
+    ALL(null, "Toate", "All", null),
+    ODD("impare", "Impare", "Odd", Parity.ODD),
+    EVEN("pare", "Pare", "Even", Parity.EVEN),
     ;
+
+    fun label(lang: AdminLang): String = lang.t(label, enLabel)
 
     companion object {
         const val PARAM = "parity"
@@ -136,11 +143,11 @@ internal fun runsIn(rule: WeekRule, parity: Parity?, calendar: TeachingCalendar)
 }
 
 /** The mark on a block that does not meet every week. */
-internal fun weekMark(rule: WeekRule): String? = when (rule) {
+internal fun weekMark(rule: WeekRule, lang: AdminLang = AdminLang.RO): String? = when (rule) {
     WeekRule.All -> null
-    WeekRule.Odd -> "Impară"
-    WeekRule.Even -> "Pară"
-    is WeekRule.Only -> "Săpt. ${rule.weeks.sorted().joinToString(", ")}"
+    WeekRule.Odd -> lang.t("Impară", "Odd")
+    WeekRule.Even -> lang.t("Pară", "Even")
+    is WeekRule.Only -> "${lang.t("Săpt.", "Wks.")} ${rule.weeks.sorted().joinToString(", ")}"
 }
 
 /** A class as a block: the subject's colour, its type, room and [who]. */
@@ -152,11 +159,12 @@ internal fun classEntry(
     kindSuffix: String? = null,
     showRoom: Boolean = true,
     who: String? = null,
+    lang: AdminLang = AdminLang.RO,
 ): GridEntry = GridEntry(
     id = activity.id,
     slot = activity.slot,
-    title = dataset.subjectsById[activity.subjectId]?.name?.ro ?: activity.subjectId,
-    kind = listOfNotNull(TYPE_NAMES.getValue(activity.type), kindSuffix).joinToString(" · "),
+    title = dataset.subjectsById[activity.subjectId]?.name?.get(lang.code) ?: activity.subjectId,
+    kind = listOfNotNull(typeName(activity.type, lang), kindSuffix).joinToString(" · "),
     room = if (showRoom) dataset.roomsById[activity.roomId]?.code else null,
     roomless = showRoom && activity.roomId == null,
     who = who,
@@ -174,14 +182,20 @@ internal fun halvesOf(dataset: Dataset, group: Group, activity: Activity): Strin
 }
 
 /** Office hours as a neutral block, titled with the professor's name or [title]. */
-internal fun officeEntry(dataset: Dataset, professor: Professor, hour: OfficeHour, index: Int, title: String? = null) =
-    GridEntry(
-        id = "office-${professor.id}-$index",
-        slot = hour.slot,
-        title = title ?: professor.displayName.trim(),
-        kind = if (title == null) "Consultații" else null,
-        room = dataset.roomsById[hour.roomId]?.code,
-    )
+internal fun officeEntry(
+    dataset: Dataset,
+    professor: Professor,
+    hour: OfficeHour,
+    index: Int,
+    title: String? = null,
+    lang: AdminLang = AdminLang.RO,
+) = GridEntry(
+    id = "office-${professor.id}-$index",
+    slot = hour.slot,
+    title = title ?: professor.displayName.trim(),
+    kind = if (title == null) lang.t("Consultații", "Office hours") else null,
+    room = dataset.roomsById[hour.roomId]?.code,
+)
 
 /**
  * The week grid: an hour axis, a column per day and each entry as a block placed by its
@@ -195,6 +209,7 @@ internal fun FlowContent.weekGrid(
     query: Parameters,
     selected: String? = null,
     newCell: NewCells? = null,
+    lang: AdminLang = AdminLang.RO,
     controls: (FlowContent.() -> Unit)? = null,
 ) {
     val filter = WeekFilter.of(query)
@@ -205,13 +220,13 @@ internal fun FlowContent.weekGrid(
             if (controls != null) controls()
             span("wg-spacer")
             div("wg-switch") {
-                span("wg-weeks") { +"Săptămâni" }
+                span("wg-weeks") { +lang.t("Săptămâni", "Weeks") }
                 nav("wg-parity") {
-                    attributes["aria-label"] = "Săptămâni afișate"
+                    attributes["aria-label"] = lang.t("Săptămâni afișate", "Weeks shown")
                     WeekFilter.entries.forEach { f ->
                         a(href = linkTo(path, query, mapOf(WeekFilter.PARAM to f.param))) {
                             if (f == filter) attributes["aria-current"] = "true"
-                            +f.label
+                            +f.label(lang)
                         }
                     }
                 }
@@ -225,7 +240,7 @@ internal fun FlowContent.weekGrid(
                     div("wg-names") {
                         layout.days.forEach { day ->
                             div {
-                                +DAY_NAMES[day - 1]
+                                +dayName(day, lang)
                                 val n = layout.blocks.count { it.entry.slot.isoDay == day }
                                 if (n > 0) span("n tnum") { +" · $n" }
                             }
@@ -245,7 +260,7 @@ internal fun FlowContent.weekGrid(
                     div("wg-days") {
                         layout.days.forEach { day ->
                             div("wg-day") {
-                                attributes["aria-label"] = DAY_NAMES[day - 1]
+                                attributes["aria-label"] = dayName(day, lang)
                                 // before the blocks, so a class covers the cells under it
                                 if (newCell != null) {
                                     (layout.firstHour until layout.lastHour).forEach { hour ->
@@ -256,26 +271,34 @@ internal fun FlowContent.weekGrid(
                                             classes = if (newCell.selected == day to at) "wg-new on" else "wg-new",
                                         ) {
                                             style = "--at: ${hour - layout.firstHour}"
-                                            attributes["aria-label"] =
-                                                "Adaugă o activitate ${DAY_NAMES[day - 1]} la $label"
+                                            attributes["aria-label"] = lang.t(
+                                                "Adaugă o activitate ${dayName(day, lang)} la $label",
+                                                "Add an activity on ${dayName(day, lang)} at $label",
+                                            )
                                             +"+ $label"
                                         }
                                     }
                                 }
                                 layout.blocks.filter { it.entry.slot.isoDay == day }
                                     .sortedBy { it.top }
-                                    .forEach { block(it, filter, calendar, selected) }
+                                    .forEach { block(it, filter, calendar, selected, lang) }
                             }
                         }
                     }
                 }
             }
         }
-        legend(entries)
+        legend(entries, lang)
     }
 }
 
-private fun FlowContent.block(p: Placement, filter: WeekFilter, calendar: TeachingCalendar, selected: String?) {
+private fun FlowContent.block(
+    p: Placement,
+    filter: WeekFilter,
+    calendar: TeachingCalendar,
+    selected: String?,
+    lang: AdminLang,
+) {
     val e = p.entry
     val classes = listOfNotNull(
         "wg-block",
@@ -286,22 +309,22 @@ private fun FlowContent.block(p: Placement, filter: WeekFilter, calendar: Teachi
         e.state?.let { "ch-${it.key}" },
     ).joinToString(" ")
     val time = "${e.slot.start} - ${e.slot.end}"
-    val mark = weekMark(e.slot.weeks)
+    val mark = weekMark(e.slot.weeks, lang)
     val label = listOfNotNull(
-        "suprapunere".takeIf { e.clash },
-        e.state?.label,
+        lang.t("suprapunere", "overlap").takeIf { e.clash },
+        e.state?.label(lang),
         e.kind,
         e.title,
-        "${DAY_NAMES[e.slot.isoDay - 1]} $time",
-        e.room?.let { "sala $it" } ?: "fără sală".takeIf { e.roomless },
+        "${dayName(e.slot.isoDay, lang)} $time",
+        e.room?.let { "${lang.t("sala", "room")} $it" } ?: lang.t("fără sală", "no room").takeIf { e.roomless },
         e.who,
-        weeksLabel(e.slot.weeks),
+        weeksLabel(e.slot.weeks, lang),
     ).joinToString(", ")
     val position = "--top: ${p.top}; --len: ${p.length}; --col: ${p.column}; --cols: ${p.columns}" +
         (e.colour?.let { "; --sc: $it" } ?: "")
     val content: FlowContent.() -> Unit = {
-        if (e.state != null) span("wg-state") { +e.state.label }
-        if (e.clash) span("wg-clash") { +"Suprapunere" }
+        if (e.state != null) span("wg-state") { +e.state.label(lang) }
+        if (e.clash) span("wg-clash") { +lang.t("Suprapunere", "Overlap") }
         if (e.kind != null || mark != null) {
             span("wg-kind") {
                 if (e.kind != null) +e.kind
@@ -313,7 +336,7 @@ private fun FlowContent.block(p: Placement, filter: WeekFilter, calendar: Teachi
             when {
                 e.room != null -> +"${e.room} · "
                 e.roomless -> {
-                    span("missing") { +"Fără sală" }
+                    span("missing") { +lang.t("Fără sală", "No room") }
                     +" · "
                 }
             }
@@ -338,7 +361,7 @@ private fun FlowContent.block(p: Placement, filter: WeekFilter, calendar: Teachi
     }
 }
 
-private fun FlowContent.legend(entries: List<GridEntry>) {
+private fun FlowContent.legend(entries: List<GridEntry>, lang: AdminLang) {
     val rules = entries.map { it.slot.weeks }.toSet()
     val office = entries.any { it.colour == null }
     val states = entries.mapNotNull { it.state }.toSet()
@@ -347,25 +370,25 @@ private fun FlowContent.legend(entries: List<GridEntry>) {
         ChangeKind.entries.filter { it in states }.forEach { kind ->
             span {
                 span("wg-chip ch-${kind.key}")
-                +" ${kind.label.lowercase()}"
+                +" ${kind.label(lang).lowercase()}"
             }
         }
         if (WeekRule.Odd in rules) {
             span {
-                span("wg-mark") { +"Impară" }
-                +" doar în săptămânile impare"
+                span("wg-mark") { +lang.t("Impară", "Odd") }
+                +" ${lang.t("doar în săptămânile impare", "odd weeks only")}"
             }
         }
         if (WeekRule.Even in rules) {
             span {
-                span("wg-mark") { +"Pară" }
-                +" doar în săptămânile pare"
+                span("wg-mark") { +lang.t("Pară", "Even") }
+                +" ${lang.t("doar în săptămânile pare", "even weeks only")}"
             }
         }
         if (office) {
             span {
                 span("wg-swatch")
-                +" consultații"
+                +" ${lang.t("consultații", "office hours")}"
             }
         }
     }

@@ -45,7 +45,12 @@ internal fun FlowContent.composeLayout(form: FlowContent.() -> Unit, phone: Flow
  * The bar under a compose form: the main button, "Salvează ciorna" when [saveDraft], the
  * preview without JavaScript, and a way out.
  */
-internal fun FlowContent.composeActions(submit: String, cancel: String, saveDraft: Boolean = false) {
+internal fun FlowContent.composeActions(
+    submit: String,
+    cancel: String,
+    saveDraft: Boolean = false,
+    lang: AdminLang = AdminLang.RO,
+) {
     div("compose-actions") {
         button { +submit }
         if (saveDraft) {
@@ -53,7 +58,7 @@ internal fun FlowContent.composeActions(submit: String, cancel: String, saveDraf
                 name = "save"
                 value = "draft"
                 attributes["formnovalidate"] = "formnovalidate"
-                +"Salvează ciorna"
+                +lang.t("Salvează ciorna", "Save draft")
             }
         }
         button(classes = "secondary") {
@@ -61,10 +66,10 @@ internal fun FlowContent.composeActions(submit: String, cancel: String, saveDraf
             value = "1"
             attributes["formnovalidate"] = "formnovalidate"
             attributes["data-preview-button"] = ""
-            +"Previzualizează"
+            +lang.t("Previzualizează", "Preview")
         }
         span("spacer")
-        a(href = cancel) { +"Renunță" }
+        a(href = cancel) { +lang.t("Renunță", "Cancel") }
     }
 }
 
@@ -96,27 +101,28 @@ internal fun FlowContent.phonePreview(
     card: FlowContent.() -> Unit,
     page: FlowContent.() -> Unit,
     below: (FlowContent.() -> Unit)? = null,
+    lang: AdminLang = AdminLang.RO,
 ) {
     section("phone-preview") {
-        attributes["aria-label"] = "Previzualizare pe telefon"
+        attributes["aria-label"] = lang.t("Previzualizare pe telefon", "Phone preview")
         attributes["data-phone-preview"] = ""
         switchInput("phone-view", "pv-card", checked = true)
         switchInput("phone-view", "pv-page", checked = false)
         switchInput("phone-tone", "pv-light", checked = !dark)
         switchInput("phone-tone", "pv-dark", checked = dark)
         div("phone-bar") {
-            h2 { +"Pe telefon" }
+            h2 { +lang.t("Pe telefon", "On phone") }
             div("seg") {
                 attributes["role"] = "group"
-                attributes["aria-label"] = "Ce se previzualizează"
-                switchLabel("pv-card", "Card")
-                switchLabel("pv-page", "Pagină")
+                attributes["aria-label"] = lang.t("Ce se previzualizează", "Preview mode")
+                switchLabel("pv-card", lang.t("Card", "Card"))
+                switchLabel("pv-page", lang.t("Pagină", "Page"))
             }
             div("seg") {
                 attributes["role"] = "group"
-                attributes["aria-label"] = "Tema telefonului"
-                switchLabel("pv-light", "Luminos")
-                switchLabel("pv-dark", "Întunecat")
+                attributes["aria-label"] = lang.t("Tema telefonului", "Phone theme")
+                switchLabel("pv-light", lang.t("Luminos", "Light"))
+                switchLabel("pv-dark", lang.t("Întunecat", "Dark"))
             }
         }
         div("phone") {
@@ -155,15 +161,15 @@ internal fun FlowContent.appBrandBar() {
 }
 
 /** The app's bottom bar with [current] lit. */
-internal fun FlowContent.appTabBar(current: Section) {
+internal fun FlowContent.appTabBar(current: Section, lang: AdminLang = AdminLang.RO) {
     div("app-tabs") {
         attributes["aria-hidden"] = "true"
         listOf(
-            "Orar" to Section.SEMESTERS,
-            "Materii" to Section.SUBJECTS,
-            "Profesori" to Section.PROFESSORS,
-            "Anunțuri" to Section.ANNOUNCEMENTS,
-            "Evenimente" to Section.EVENTS,
+            lang.t("Orar", "Timetable") to Section.SEMESTERS,
+            lang.t("Materii", "Subjects") to Section.SUBJECTS,
+            lang.t("Profesori", "Professors") to Section.PROFESSORS,
+            lang.t("Anunțuri", "Announcements") to Section.ANNOUNCEMENTS,
+            lang.t("Evenimente", "Events") to Section.EVENTS,
         ).forEach { (label, section) ->
             span(if (section == current) "on" else null) {
                 unsafe { +svgIcon(section.icon, 20) }
@@ -193,6 +199,54 @@ internal fun HtmlBlockTag.previewText(field: String, value: String, empty: Strin
         +empty.orEmpty()
     } else {
         +value
+    }
+}
+
+/** Renders gallery thumbnails, buttons, poll, and form inside the live phone preview. */
+internal fun FlowContent.richPreviewBlocks(rich: RichInput, lang: AdminLang = AdminLang.RO) {
+    div("p-gallery") {
+        attributes["data-preview-gallery"] = ""
+        if (rich.gallery.isEmpty()) attributes["hidden"] = "hidden"
+        rich.gallery.forEach { item ->
+            img(
+                src = net.mehstudios.etimetable.server.events.EventRepository.imagePath(item.hash),
+                alt = item.caption,
+            )
+        }
+    }
+    div("p-buttons") {
+        attributes["data-preview-buttons"] = ""
+        val validButtons = rich.buttons.filter { it.label.isNotBlank() }
+        if (validButtons.isEmpty()) attributes["hidden"] = "hidden"
+        validButtons.forEach { btn ->
+            span(if (btn.primary) "p-btn primary" else "p-btn") { +btn.label }
+        }
+    }
+    div("p-card") {
+        attributes["data-preview-poll"] = ""
+        if (!rich.poll.enabled) attributes["hidden"] = "hidden"
+        strong { +rich.poll.question.ifBlank { lang.t("Întrebarea sondajului", "Poll question") } }
+        rich.poll.options.filter { it.label.isNotBlank() }.ifEmpty {
+            listOf(
+                PollOptionInput(label = lang.t("Varianta 1", "Option 1")),
+                PollOptionInput(label = lang.t("Varianta 2", "Option 2")),
+            )
+        }.forEach { opt ->
+            div("p-opt") { +opt.label }
+        }
+    }
+    div("p-card") {
+        attributes["data-preview-form"] = ""
+        if (!rich.form.enabled) attributes["hidden"] = "hidden"
+        strong { +rich.form.title.ifBlank { lang.t("Formular", "Form") } }
+        rich.form.fields.filter { it.label.isNotBlank() }.ifEmpty {
+            listOf(FormFieldInput(label = lang.t("Întrebare", "Question")))
+        }.forEach { f ->
+            div("p-field") {
+                +f.label
+                div("p-input")
+            }
+        }
     }
 }
 

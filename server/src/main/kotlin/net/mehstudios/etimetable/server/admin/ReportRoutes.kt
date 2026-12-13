@@ -18,16 +18,13 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingContext
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.html.*
-import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.reports.ReportStatus
 import net.mehstudios.etimetable.server.reports.TimetableReport
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
-import kotlin.time.Instant
 
 internal fun Route.reportRoutes(services: Services) {
     page("/reports", services) { admin -> reportsPage(services, admin, reportId(call.parameters["selected"])) }
@@ -53,6 +50,7 @@ internal fun Route.reportRoutes(services: Services) {
     }
 
     action("/reports/{report}/review", services) { admin ->
+        val lang = admin.lang
         val form = call.receiveParameters()
         val expected = call.sessions.get<AdminCookie>()?.token?.let(::reportCsrf).orEmpty()
         val supplied = form["csrf"].orEmpty()
@@ -65,9 +63,16 @@ internal fun Route.reportRoutes(services: Services) {
         if (services.reports.find(id) == null) return@action call.respond(HttpStatusCode.NotFound)
         if (!services.reports.review(id, status, admin.id)) {
             return@action call.respondHtml(HttpStatusCode.Conflict) {
-                adminPage("Sesizare deja închisă", admin, Section.REPORTS) {
-                    p("notice") { +"Alt editor a închis deja această sesizare. Starea nu a fost schimbată." }
-                    a(href = "/admin/reports/$id", classes = "btn secondary") { +"Vezi sesizarea" }
+                adminPage(lang.t("Sesizare deja închisă", "Report already closed"), admin, Section.REPORTS) {
+                    p("notice") {
+                        +lang.t(
+                            "Alt editor a închis deja această sesizare. Starea nu a fost schimbată.",
+                            "Another editor already closed this report. Its status was not changed.",
+                        )
+                    }
+                    a(href = "/admin/reports/$id", classes = "btn secondary") {
+                        +lang.t("Vezi sesizarea", "View report")
+                    }
                 }
             }
         }
@@ -76,7 +81,12 @@ internal fun Route.reportRoutes(services: Services) {
             AuditCategory.REPORTS,
             "a marcat o problemă de orar ca ${status.label().lowercase()}",
         )
-        call.respondRedirect("/admin/reports?selected=$id&${"msg=" + "Problema a fost închisă.".encodeURLParameter()}")
+        call.respondRedirect(
+            "/admin/reports?status=closed&selected=$id&${"msg=" + lang.t(
+                "Problema a fost închisă.",
+                "Report closed.",
+            ).encodeURLParameter()}",
+        )
     }
 }
 
@@ -90,6 +100,7 @@ private suspend fun RoutingContext.reportsPage(
     selectedId: UUID?,
     forceClosed: Boolean = false,
 ) {
+    val lang = admin.lang
     val closed = forceClosed || call.parameters["status"] == "closed"
     val semester = call.parameters["semester"]?.takeIf { it.isNotBlank() }
     val text = call.parameters["q"].orEmpty().trim()
@@ -98,9 +109,9 @@ private suspend fun RoutingContext.reportsPage(
     val closedCount = services.reports.count(true, semester, text, searchStudent = seeStudent)
     val paging = call.parameters.paging(if (closed) closedCount else openCount)
     val reports = services.reports.page(closed, paging.offset, paging.size, semester, text, searchStudent = seeStudent)
-        .map { it.hideStudent(admin.role) }
+        .map { it.hideStudent(admin.role, lang) }
     val semesters = services.reports.semesters()
-    val chosen = selectedId?.let { services.reports.find(it) }?.hideStudent(admin.role)
+    val chosen = selectedId?.let { services.reports.find(it) }?.hideStudent(admin.role, lang)
     val dataset = chosen?.let { services.datasets.dataset(it.semesterId) }
     val others = chosen?.let { services.reports.openFor(it.semesterId, it.activityId, it.id) } ?: 0
     val csrf = call.sessions.get<AdminCookie>()?.token?.let(::reportCsrf).orEmpty()
@@ -108,12 +119,16 @@ private suspend fun RoutingContext.reportsPage(
     val status = if (closed) "closed" else null
     call.respondHtml {
         adminPage(
-            "Probleme de orar",
+            lang.t("Probleme de orar", "Timetable reports"),
             admin,
             Section.REPORTS,
             context = {
-                +"Trimise de studenți din aplicație, de pe pagina unei clase. "
-                +"Orarul nu se schimbă până nu corectezi clasa."
+                +lang.t(
+                    "Trimise de studenți din aplicație, de pe pagina unei clase. " +
+                        "Orarul nu se schimbă până nu corectezi clasa.",
+                    "Submitted by students from a class screen in the app. " +
+                        "The timetable does not change until you edit the class.",
+                )
             },
             actions = {
                 a(
@@ -124,7 +139,7 @@ private suspend fun RoutingContext.reportsPage(
                     ),
                     classes = "btn secondary",
                 ) {
-                    +"Exportă CSV"
+                    +lang.t("Exportă CSV", "Export CSV")
                 }
             },
         ) {
@@ -135,7 +150,7 @@ private suspend fun RoutingContext.reportsPage(
                     tableCard(
                         filters = {
                             nav("tabs") {
-                                attributes["aria-label"] = "Stare"
+                                attributes["aria-label"] = lang.t("Stare", "Status")
                                 a(
                                     href = linkTo(
                                         "/admin/reports",
@@ -148,7 +163,7 @@ private suspend fun RoutingContext.reportsPage(
                                     ),
                                     classes = if (closed) null else "active",
                                 ) {
-                                    +"Deschise"
+                                    +lang.t("Deschise", "Open")
                                     span("n") { +openCount.toString() }
                                 }
                                 a(
@@ -163,7 +178,7 @@ private suspend fun RoutingContext.reportsPage(
                                     ),
                                     classes = if (closed) "active" else null,
                                 ) {
-                                    +"Închise"
+                                    +lang.t("Închise", "Closed")
                                     span("n") { +closedCount.toString() }
                                 }
                             }
@@ -171,16 +186,20 @@ private suspend fun RoutingContext.reportsPage(
                                 if (status != null) hiddenInput(name = "status") { value = status }
                                 searchInput(name = "q") {
                                     value = text
-                                    placeholder = if (seeStudent) "Materie, student sau text" else "Materie sau text"
-                                    attributes["aria-label"] = "Caută în probleme"
+                                    placeholder = if (seeStudent) {
+                                        lang.t("Materie, student sau text", "Subject, student or text")
+                                    } else {
+                                        lang.t("Materie sau text", "Subject or text")
+                                    }
+                                    attributes["aria-label"] = lang.t("Caută în probleme", "Search reports")
                                 }
                                 if (semesters.size > 1) {
                                     select {
                                         name = "semester"
-                                        attributes["aria-label"] = "Semestru"
+                                        attributes["aria-label"] = lang.t("Semestru", "Semester")
                                         option {
                                             value = ""
-                                            +"Toate semestrele"
+                                            +lang.t("Toate semestrele", "All semesters")
                                         }
                                         semesters.forEach { (id, name) ->
                                             option {
@@ -191,43 +210,58 @@ private suspend fun RoutingContext.reportsPage(
                                         }
                                     }
                                 }
-                                button(classes = "secondary") { +"Caută" }
+                                button(classes = "secondary") { +lang.t("Caută", "Search") }
                             }
                         },
-                        footer = { pager(paging, "/admin/reports", query) },
+                        footer = { pager(paging, "/admin/reports", query, lang) },
                     ) {
                         if (reports.isEmpty()) {
                             emptyState(
-                                if (closed) "Nicio problemă închisă" else "Nicio problemă deschisă",
+                                if (closed) {
+                                    lang.t("Nicio problemă închisă", "No closed reports")
+                                } else {
+                                    lang.t("Nicio problemă deschisă", "No open reports")
+                                },
                                 if (text.isNotEmpty() || semester != null) {
-                                    "Niciun raport nu se potrivește cu căutarea. Șterge căutarea sau alege toate semestrele."
+                                    lang.t(
+                                        "Niciun raport nu se potrivește cu căutarea. Șterge căutarea sau alege toate semestrele.",
+                                        "No report matches this filter. Clear the search or choose all semesters.",
+                                    )
                                 } else if (!closed) {
-                                    "Studenții trimit problemele din aplicație, de pe pagina clasei."
+                                    lang.t(
+                                        "Studenții trimit problemele din aplicație, de pe pagina clasei.",
+                                        "Students send timetable reports from a class detail screen in the app.",
+                                    )
                                 } else {
                                     null
                                 },
                             )
                         } else {
-                            reportTable(reports, chosen?.id, query)
+                            reportTable(reports, chosen?.id, query, lang)
                         }
                     }
                 }
-                if (chosen != null) reportPanel(chosen, dataset, others, csrf, query)
+                if (chosen != null) reportPanel(chosen, dataset, others, csrf, query, lang)
             }
         }
     }
 }
 
-private fun FlowContent.reportTable(reports: List<TimetableReport>, selected: UUID?, query: io.ktor.http.Parameters) {
+private fun FlowContent.reportTable(
+    reports: List<TimetableReport>,
+    selected: UUID?,
+    query: io.ktor.http.Parameters,
+    lang: AdminLang,
+) {
     table {
         thead {
             tr {
-                th { +"Stare" }
-                th { +"Clasă" }
-                th(classes = "wide") { +"Grupe" }
-                th { +"Când" }
-                th { +"Raportat de" }
-                th(classes = "wide") { +"Primită" }
+                th { +lang.t("Stare", "Status") }
+                th { +lang.t("Clasă", "Class") }
+                th(classes = "wide") { +lang.t("Grupe", "Groups") }
+                th { +lang.t("Când", "When") }
+                th { +lang.t("Raportat de", "Reported by") }
+                th(classes = "wide") { +lang.t("Primită", "Received") }
             }
         }
         tbody {
@@ -236,7 +270,7 @@ private fun FlowContent.reportTable(reports: List<TimetableReport>, selected: UU
                     td {
                         style = "white-space: nowrap"
                         span(if (r.status == ReportStatus.OPEN) "dot open" else "dot ok")
-                        +r.status.label()
+                        +r.status.label(lang)
                     }
                     td {
                         a(href = linkTo("/admin/reports", query, mapOf("selected" to r.id.toString()))) {
@@ -247,7 +281,7 @@ private fun FlowContent.reportTable(reports: List<TimetableReport>, selected: UU
                     td("wide") { +r.snapshot.audience.ifBlank { "-" } }
                     td("tnum") {
                         style = "white-space: nowrap"
-                        +classTime(r)
+                        +classTime(r, lang)
                     }
                     td {
                         +r.studentName.ifBlank { r.studentEmail }
@@ -255,7 +289,7 @@ private fun FlowContent.reportTable(reports: List<TimetableReport>, selected: UU
                     }
                     td("tnum wide") {
                         style = "white-space: nowrap"
-                        +shortTime(r.createdAt)
+                        +shortTime(r.createdAt, lang)
                     }
                 }
             }
@@ -269,48 +303,77 @@ private fun FlowContent.reportPanel(
     others: Int,
     csrf: String,
     query: io.ktor.http.Parameters,
+    lang: AdminLang,
 ) {
     val current = dataset?.activitiesById?.get(report.activityId)
     aside("panel") {
-        attributes["aria-label"] = "Problema selectată"
+        attributes["aria-label"] = lang.t("Problema selectată", "Selected report")
         div("panel-head") {
             div {
                 strong { +report.snapshot.subjectName }
-                div("hint") { +"${report.snapshot.semesterName} · primită ${shortTime(report.createdAt)}" }
+                div("hint") {
+                    +"${report.snapshot.semesterName} · ${lang.t(
+                        "primită",
+                        "received",
+                    )} ${shortTime(report.createdAt, lang)}"
+                }
             }
             a(href = linkTo("/admin/reports", query, mapOf("selected" to null)), classes = "close") {
-                attributes["aria-label"] = "Închide panoul"
+                attributes["aria-label"] = lang.t("Închide panoul", "Close panel")
                 unsafe { +svgIcon("M6 6l12 12M18 6L6 18", 16) }
             }
         }
-        h3 { +"Clasa, cum o vedea studentul" }
+        h3 { +lang.t("Clasa, cum o vedea studentul", "Class as seen by the student") }
         dl("facts") {
-            dt { +"Când" }
-            dd { +classTime(report) }
-            dt { +"Săptămâni" }
-            dd { +(weeksLabel(report.snapshot.activity.slot.weeks) ?: "toate") }
-            dt { +"Sală" }
-            dd { +(report.snapshot.room ?: "nespecificată") }
-            dt { +"Profesor" }
-            dd { +(report.snapshot.professorName ?: "nespecificat") }
-            dt { +"Grupe" }
-            dd { +report.snapshot.audience.ifBlank { "nespecificate" } }
+            dt { +lang.t("Când", "When") }
+            dd { +classTime(report, lang) }
+            dt { +lang.t("Săptămâni", "Weeks") }
+            dd { +(weeksLabel(report.snapshot.activity.slot.weeks, lang) ?: lang.t("toate", "all")) }
+            dt { +lang.t("Sală", "Room") }
+            dd { +(report.snapshot.room ?: lang.t("nespecificată", "unspecified")) }
+            dt { +lang.t("Profesor", "Professor") }
+            dd { +(report.snapshot.professorName ?: lang.t("nespecificat", "unspecified")) }
+            dt { +lang.t("Grupe", "Groups") }
+            dd { +report.snapshot.audience.ifBlank { lang.t("nespecificate", "unspecified") } }
         }
-        val changes = if (current != null && dataset != null) changesSince(report, current, dataset) else null
+        val changes = if (current != null) changesSince(report, current, dataset!!, lang) else null
         when {
-            current == null -> p("notice") { +"Clasa nu mai există în orar. Raportul păstrează datele de atunci." }
-            changes.isNullOrEmpty() -> p("hint") { +"Clasa nu a fost modificată de la raportare." }
+            current == null -> p("notice") {
+                +lang.t(
+                    "Clasa nu mai există în orar. Raportul păstrează datele de atunci.",
+                    "The class is no longer in the timetable. The report keeps the original snapshot.",
+                )
+            }
+            changes.isNullOrEmpty() -> p("hint") {
+                +lang.t(
+                    "Clasa nu a fost modificată de la raportare.",
+                    "The class has not been edited since this report.",
+                )
+            }
             else -> div("notice change") {
-                strong { +"Clasa s-a schimbat de atunci:" }
+                strong { +lang.t("Clasa s-a schimbat de atunci:", "The class changed since then:") }
                 ul { changes.forEach { li { +it } } }
             }
         }
-        h3 { +"Ce a scris studentul" }
+        h3 { +lang.t("Ce a scris studentul", "What the student wrote") }
         blockQuote("said") { +report.description }
-        p("hint") { +"${report.studentName.ifBlank { "Student" }} · ${report.studentEmail}" }
+        p("hint") {
+            +listOfNotNull(report.studentName.ifBlank { "Student" }, report.studentEmail.ifBlank { null })
+                .joinToString(" · ")
+        }
         if (others > 0) {
             p("notice") {
-                +"Încă $others ${plural(others, "raport deschis", "rapoarte deschise")} pentru aceeași clasă."
+                +lang.t(
+                    "Încă $others ${plural(others, "raport deschis", "rapoarte deschise")} pentru aceeași clasă.",
+                    "$others more open ${plural(
+                        others,
+                        "raport deschis",
+                        "rapoarte deschise",
+                        "report",
+                        "reports",
+                        lang,
+                    )} for the same class.",
+                )
             }
         }
         if (report.status == ReportStatus.OPEN) {
@@ -325,30 +388,35 @@ private fun FlowContent.reportPanel(
                         href = "/admin/semesters/${report.semesterId.encodeURLParameter()}/activities/" +
                             "${report.activityId.encodeURLParameter()}?back=$back",
                         classes = "btn",
-                    ) { +"Corectează clasa" }
+                    ) { +lang.t("Corectează clasa", "Edit class") }
                 }
                 form(action = "/admin/reports/${report.id}/review", method = FormMethod.post, classes = "inline") {
                     hiddenInput(name = "csrf") { value = csrf }
                     button(classes = "secondary") {
                         name = "status"
                         value = ReportStatus.FIXED.value
-                        +"Marchează corectată"
+                        +lang.t("Marchează corectată", "Mark fixed")
                     }
                     +" "
                     button(classes = "danger") {
                         name = "status"
                         value = ReportStatus.DISMISSED.value
-                        +"Respinge"
+                        +lang.t("Respinge", "Dismiss")
                     }
                 }
             }
-            p("hint") { +"Corectează clasa, salvează, apoi marchează problema corectată." }
+            p("hint") {
+                +lang.t(
+                    "Corectează clasa, salvează, apoi marchează problema corectată.",
+                    "Fix the class, save it, then mark the report as fixed.",
+                )
+            }
         } else {
             p("notice") {
                 +listOfNotNull(
-                    report.status.label(),
-                    report.reviewedAt?.let(::shortTime),
-                    report.reviewedBy ?: "cont de administrator șters",
+                    report.status.label(lang),
+                    report.reviewedAt?.let { shortTime(it, lang) },
+                    report.reviewedBy ?: lang.t("cont de administrator șters", "deleted admin account"),
                 ).joinToString(" · ")
             }
         }
@@ -360,25 +428,43 @@ private fun changesSince(
     report: TimetableReport,
     now: net.mehstudios.etimetable.model.Activity,
     dataset: net.mehstudios.etimetable.model.Dataset,
+    lang: AdminLang,
 ): List<String> {
     val then = report.snapshot.activity
     val out = mutableListOf<String>()
     if (then.slot.isoDay != now.slot.isoDay || then.slot.start != now.slot.start || then.slot.end != now.slot.end) {
-        val day = DAY_NAMES[now.slot.isoDay - 1]
-        out += "Ora: ${classTime(report).substringAfter(" · ")} → $day, ${now.slot.start} - ${now.slot.end}"
+        val day = dayName(now.slot.isoDay, lang)
+        out +=
+            "${lang.t(
+                "Ora",
+                "Time",
+            )}: ${classTime(report, lang).substringAfter(" · ")} → $day, ${now.slot.start} - ${now.slot.end}"
     }
     if (then.slot.weeks != now.slot.weeks) {
-        out += "Săptămâni: ${weeksLabel(then.slot.weeks) ?: "toate"} → ${weeksLabel(now.slot.weeks) ?: "toate"}"
+        val all = lang.t("toate", "all")
+        out +=
+            "${lang.t(
+                "Săptămâni",
+                "Weeks",
+            )}: ${weeksLabel(then.slot.weeks, lang) ?: all} → ${weeksLabel(now.slot.weeks, lang) ?: all}"
     }
     if (then.roomId != now.roomId) {
-        out += "Sala: ${report.snapshot.room ?: "fără"} → ${dataset.roomsById[now.roomId]?.code ?: "fără"}"
+        val none = lang.t("fără", "none")
+        out +=
+            "${lang.t(
+                "Sala",
+                "Room",
+            )}: ${report.snapshot.room ?: none} → ${dataset.roomsById[now.roomId]?.code ?: none}"
     }
     if (then.professorId != now.professorId) {
-        out +=
-            "Profesor: ${report.snapshot.professorName ?: "fără"} → ${dataset.professorsById[now.professorId]?.displayName ?: "fără"}"
+        val none = lang.t("fără", "none")
+        out += "${lang.t("Profesor", "Professor")}: ${report.snapshot.professorName ?: none} → " +
+            (dataset.professorsById[now.professorId]?.displayName ?: none)
     }
-    if (then.type != now.type) out += "Tip: ${TYPE_NAMES[then.type]} → ${TYPE_NAMES[now.type]}"
-    if (then.audience != now.audience) out += "Grupele s-au schimbat"
+    if (then.type != now.type) {
+        out += "${lang.t("Tip", "Type")}: ${typeName(then.type, lang)} → ${typeName(now.type, lang)}"
+    }
+    if (then.audience != now.audience) out += lang.t("Grupele s-au schimbat", "Groups changed")
     return out
 }
 
@@ -442,8 +528,15 @@ private fun String.preview(limit: Int): String {
  * Hides the student who sent a report from the support role (AGENTS.md, section 1): the problem
  * and the class stay, the name and email go. Everyone else sees the report whole.
  */
-private fun TimetableReport.hideStudent(role: AdminRole): TimetableReport =
-    if (role == AdminRole.SUPPORT) copy(studentName = "Student (ascuns pentru suport)", studentEmail = "") else this
+private fun TimetableReport.hideStudent(role: AdminRole, lang: AdminLang = AdminLang.RO): TimetableReport =
+    if (role == AdminRole.SUPPORT) {
+        copy(
+            studentName = lang.t("Student (ascuns pentru suport)", "Student (hidden for support)"),
+            studentEmail = "",
+        )
+    } else {
+        this
+    }
 
 private fun reportId(value: String?): UUID? = runCatching { UUID.fromString(value) }.getOrNull()
 
@@ -451,19 +544,14 @@ private fun reportCsrf(token: String): String = Base64.getUrlEncoder().withoutPa
     MessageDigest.getInstance("SHA-256").digest("timetable-report:$token".toByteArray()),
 )
 
-private fun ReportStatus.label(): String = when (this) {
-    ReportStatus.OPEN -> "Deschisă"
-    ReportStatus.FIXED -> "Rezolvată"
-    ReportStatus.DISMISSED -> "Respinsă"
+private fun ReportStatus.label(lang: AdminLang = AdminLang.RO): String = when (this) {
+    ReportStatus.OPEN -> lang.t("Deschisă", "Open")
+    ReportStatus.FIXED -> lang.t("Rezolvată", "Fixed")
+    ReportStatus.DISMISSED -> lang.t("Respinsă", "Dismissed")
 }
 
-private fun classTime(report: TimetableReport): String {
+private fun classTime(report: TimetableReport, lang: AdminLang = AdminLang.RO): String {
     val activity = report.snapshot.activity
-    val day = DAY_NAMES[activity.slot.isoDay - 1]
-    return "${TYPE_NAMES[activity.type]} · $day, ${activity.slot.start} - ${activity.slot.end}"
-}
-
-private fun reportTime(instant: Instant): String {
-    val local = instant.toLocalDateTime(FacultyTimeZone)
-    return "${longDate(local.date)}, ${local.time.toString().take(5)}"
+    val day = dayName(activity.slot.isoDay, lang)
+    return "${typeName(activity.type, lang)} · $day, ${activity.slot.start} - ${activity.slot.end}"
 }

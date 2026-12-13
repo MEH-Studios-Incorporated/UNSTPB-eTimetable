@@ -6,6 +6,51 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- Rich announcements and events: faculty staff can attach multi-photo
+  galleries (up to 8 pictures, with full-screen viewer on Android), custom
+  action buttons, anonymous polls (students can change their vote while open;
+  partial results hidden unless staff enable them), and one-time forms
+  (auto-saved local drafts on Android, optional anonymity, response tables
+  and CSV export in the dashboard; the built-in support account sees only
+  total counts). Compose pages add a Markdown formatting toolbar and live
+  phone preview blocks for these attachments.
+- Secondary fallback addresses (`ETT_FALLBACK_URLS`): exposed via
+  `fallbackAddresses` in `/api/v1/health`, allowing the Android app to fail
+  over immediately to another verified HTTPS address for the same server when
+  a full sync fails.
+- Optional SMTP password reset (`ETT_SMTP_HOST`, `ETT_SMTP_PORT`,
+  `ETT_SMTP_USER`, `ETT_SMTP_PASSWORD`, `ETT_SMTP_FROM`, `ETT_SMTP_TLS`):
+  enables self-service 6-digit email reset codes in the Android sign-in flow,
+  or directs students to the FAIMA secretariat when email is not configured.
+- Tablet layout on Android screens at least 600 dp wide: left navigation
+  rail, Timetable expanded up to 1200 dp, and two-column master-detail for
+  Subjects, Professors, Announcements and Events.
+- Site-wide Romanian/English (`RO` / `EN`) language switcher across the admin
+  dashboard (`POST /admin/lang`, persisted via the `ett_lang` cookie and synced
+  with `/` and `/sterge-contul`), plus the language toggle on the Android
+  first-run onboarding screen.
+- Show/hide password toggle button on all web password fields (admin sign-in,
+  account settings, student password resets, and the student account-deletion
+  page `/sterge-contul`), localized in Romanian and English.
+- Cumulative multi-photo selection on compose pages (`DataTransfer` queue with
+  per-file thumbnails and individual cancel buttons), no-reload gallery item
+  removal and reordering, dark-mode file input button styling, uncropped
+  `ContentScale.Fit` gallery previews with tap-to-fullscreen on event heroes
+  in Android, static asset `Cache-Control` headers, PostgreSQL-aggregated poll
+  counts, and JSONB expression indexes for poll and form lookups
+  (`V16__interaction_indexes.sql`).
+
+### Fixed
+
+- Dashboard sessions and sign-in tables now format IPv6 loopback
+  (`0:0:0:0:0:0:0:1`) as `::1` and compress IPv6 addresses per RFC 5952
+  without DNS lookups.
+- Non-technical staff dashboard improvements: clearer Romanian column mapping
+  descriptions and Excel `.xlsx` hint on timetable import, calendar break
+  date range validation, readable audience formatting across renamed groups
+  and half-groups, before/after bulk-edit diff preview, and preserving closed
+  status filters when updating problem reports.
+
 - A page on the server for deleting an account without the app, at
   `/sterge-contul`, linked from the public page's privacy note and footer.
   It asks for the account's email and password; Google Play needs this

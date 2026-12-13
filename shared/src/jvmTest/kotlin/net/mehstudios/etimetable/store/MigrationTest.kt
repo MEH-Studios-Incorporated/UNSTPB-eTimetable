@@ -28,6 +28,11 @@ class MigrationTest {
         store.saveEvents(emptyList(), "\"events\"")
         assertEquals("\"events\"", store.events()?.etag)
         assertEquals(emptyList(), store.changeNotes())
-        assertEquals(3L, EtimetableDatabase.Schema.version)
+        assertEquals(4L, EtimetableDatabase.Schema.version)
+        val answers = mapOf("f1" to listOf("Salut"))
+        store.saveFormDraft("form-1", answers, Instant.fromEpochSeconds(2_000))
+        assertEquals(answers, store.formDraft("form-1"))
+        store.deleteFormDraft("form-1")
+        assertEquals(null, store.formDraft("form-1"))
     }
 }

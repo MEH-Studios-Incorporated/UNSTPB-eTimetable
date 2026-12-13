@@ -72,6 +72,7 @@ data class Shell(
     val semester: String? = null,
     val openReports: Int = 0,
     val theme: String? = null,
+    val lang: AdminLang = AdminLang.RO,
 )
 
 /** An account as the Administratori page lists it. */

@@ -17,8 +17,12 @@ class ServerAddressTest {
         servers.toMap()[address] ?: error("no answer from $address")
     }
 
-    private fun health(id: String?, address: String? = null, status: String = "ok") =
-        Health(status = status, version = "1.0.0", address = address, serverId = id)
+    private fun health(
+        id: String?,
+        address: String? = null,
+        status: String = "ok",
+        fallbacks: List<String> = emptyList(),
+    ) = Health(status = status, version = "1.0.0", address = address, serverId = id, fallbackAddresses = fallbacks)
 
     @Test
     fun aFreshInstallUsesTheAddressItWasBuiltWith() {
@@ -90,5 +94,28 @@ class ServerAddressTest {
         assertEquals("https://orar.upb.test:8443", ServerAddress.normalise("https://orar.upb.test:8443"))
         assertNull(ServerAddress.normalise("https://upb.test/etimetable"))
         assertNull(ServerAddress.normalise("ftp://upb.test"))
+    }
+
+    @Test
+    fun learnsAndFailsOverToVerifiedFallbackAddress() = runTest {
+        val backup = "https://backup.faima.test"
+        val httpBackup = "http://backup.faima.test"
+        val primary = at(
+            built to health("A", fallbacks = listOf(backup, httpBackup, "https://bad.test/path")),
+            backup to health("A", fallbacks = listOf(built)),
+        )
+        val learned = primary.check(KnownAddress())
+        assertEquals(listOf(backup), learned.fallbacks)
+        assertEquals(built, primary.current(learned))
+
+        // when primary stops answering, failover switches to backup if it has the same serverId
+        val downPrimary = at(backup to health("A", fallbacks = listOf(built)))
+        val failedOver = downPrimary.failover(learned)
+        assertEquals(backup, downPrimary.current(failedOver))
+        assertEquals(listOf(built), failedOver.fallbacks)
+
+        // a different server at the fallback address is refused
+        val spoofed = at(backup to health("B"))
+        assertEquals(learned, spoofed.failover(learned))
     }
 }

@@ -3,6 +3,7 @@
 
 package net.mehstudios.etimetable.server.site
 
+import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.html.respondHtml
 import io.ktor.server.plugins.ratelimit.rateLimit
@@ -29,6 +30,7 @@ import kotlinx.html.link
 import kotlinx.html.main
 import kotlinx.html.meta
 import kotlinx.html.p
+import kotlinx.html.script
 import kotlinx.html.span
 import kotlinx.html.strong
 import kotlinx.html.style
@@ -37,6 +39,7 @@ import kotlinx.html.unsafe
 import net.mehstudios.etimetable.server.AUTH_RATE_LIMIT
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.admin.BASE_STYLES
+import net.mehstudios.etimetable.server.admin.LANG_COOKIE
 
 /** The address app stores ask for: deleting an account without the app. */
 const val DELETE_ACCOUNT_PATH = "/sterge-contul"
@@ -47,13 +50,25 @@ const val DELETE_ACCOUNT_PATH = "/sterge-contul"
  */
 fun Route.deleteAccountRoutes(services: Services) {
     get(DELETE_ACCOUNT_PATH) {
-        val t = if (call.request.queryParameters["lang"] == "en") DEL_EN else DEL_RO
+        val langParam = call.request.queryParameters["lang"]?.takeIf { it == "en" || it == "ro" }
+        if (langParam != null) {
+            call.response.cookies.append(
+                Cookie(
+                    name = LANG_COOKIE,
+                    value = langParam,
+                    maxAge = 31_536_000,
+                    path = "/",
+                    extensions = mapOf("SameSite" to "Lax"),
+                ),
+            )
+        }
+        val t = if ((langParam ?: call.request.cookies[LANG_COOKIE]) == "en") DEL_EN else DEL_RO
         call.respondHtml { deletePage(t, Outcome.FORM) }
     }
     rateLimit(AUTH_RATE_LIMIT) {
         post(DELETE_ACCOUNT_PATH) {
             val form = call.receiveParameters()
-            val t = if (form["lang"] == "en") DEL_EN else DEL_RO
+            val t = if ((form["lang"] ?: call.request.cookies[LANG_COOKIE]) == "en") DEL_EN else DEL_RO
             val id = services.accounts.verify(form["email"].orEmpty(), form["password"].orEmpty())
             if (id == null) {
                 call.respondHtml(HttpStatusCode.Unauthorized) { deletePage(t, Outcome.WRONG, form["email"]) }
@@ -126,9 +141,21 @@ private fun HTML.deletePage(t: DeleteTexts, outcome: Outcome, email: String? = n
                 }
                 label {
                     span { +t.password }
-                    input(type = InputType.password, name = "password") {
-                        required = true
-                        attributes["autocomplete"] = "current-password"
+                    span("pw-wrap") {
+                        input(type = InputType.password, name = "password") {
+                            required = true
+                            attributes["autocomplete"] = "current-password"
+                        }
+                        button(type = ButtonType.button, classes = "pw-toggle") {
+                            attributes["hidden"] = ""
+                            attributes["data-pw-toggle"] = ""
+                            attributes["data-show"] = t.showPassword
+                            attributes["data-hide"] = t.hidePassword
+                            attributes["aria-pressed"] = "false"
+                            attributes["aria-label"] = t.showPassword
+                            title = t.showPassword
+                            unsafe { +EYE_OPEN_SVG }
+                        }
                     }
                 }
                 button(type = ButtonType.submit, classes = "danger") { +t.confirm }
@@ -139,8 +166,55 @@ private fun HTML.deletePage(t: DeleteTexts, outcome: Outcome, email: String? = n
                 +"."
             }
         }
+        script { unsafe { +DELETE_PW_SCRIPT } }
     }
 }
+
+private const val EYE_OPEN_SVG =
+    """<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" """ +
+        """stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">""" +
+        """<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg>"""
+
+private const val EYE_OFF_SVG =
+    """<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" """ +
+        """stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">""" +
+        """<path d="M3 3l18 18"/>""" +
+        """<path d="M10.6 6.2A10.6 10.6 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-4.3 4.8"/>""" +
+        """<path d="M6.6 6.6C4 8.3 2 12 2 12s3.5 6 10 6c1.5 0 2.9-.3 4.2-.8"/>""" +
+        """<path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>"""
+
+private val DELETE_PW_SCRIPT = """
+(function () {
+  var eyeOpen = '$EYE_OPEN_SVG';
+  var eyeOff = '$EYE_OFF_SVG';
+  document.querySelectorAll("[data-pw-toggle]").forEach(function (btn) {
+    var wrap = btn.closest(".pw-wrap");
+    var input = wrap && wrap.querySelector("input");
+    if (!input) return;
+    btn.hidden = false;
+    var showLabel = btn.getAttribute("data-show") || "Show password";
+    var hideLabel = btn.getAttribute("data-hide") || "Hide password";
+    btn.addEventListener("click", function () {
+      var reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      btn.setAttribute("aria-pressed", reveal ? "true" : "false");
+      var label = reveal ? hideLabel : showLabel;
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+      btn.innerHTML = reveal ? eyeOff : eyeOpen;
+    });
+    if (input.form) {
+      input.form.addEventListener("submit", function () {
+        input.type = "password";
+        btn.setAttribute("aria-pressed", "false");
+        btn.setAttribute("aria-label", showLabel);
+        btn.title = showLabel;
+        btn.innerHTML = eyeOpen;
+      });
+    }
+  });
+})();
+"""
 
 private class DeleteTexts(
     val lang: String,
@@ -151,6 +225,8 @@ private class DeleteTexts(
     val inApp: String,
     val email: String,
     val password: String,
+    val showPassword: String,
+    val hidePassword: String,
     val confirm: String,
     val wrong: String,
     val deleted: String,
@@ -168,6 +244,8 @@ private val DEL_RO = DeleteTexts(
     inApp = "Din aplicație: Profil, apoi Șterge contul. Fără aplicație, scrie mai jos emailul și parola contului.",
     email = "Email",
     password = "Parolă",
+    showPassword = "Arată parola",
+    hidePassword = "Ascunde parola",
     confirm = "Șterge contul definitiv",
     wrong = "Emailul sau parola nu se potrivesc. Contul nu a fost șters.",
     deleted = "Contul a fost șters. Poți face oricând un cont nou din aplicație.",
@@ -186,6 +264,8 @@ private val DEL_EN = DeleteTexts(
     inApp = "In the app: Profile, then Delete account. Without the app, enter the account's email and password below.",
     email = "Email",
     password = "Password",
+    showPassword = "Show password",
+    hidePassword = "Hide password",
     confirm = "Delete the account for good",
     wrong = "The email or password does not match. Nothing was deleted.",
     deleted = "The account has been deleted. You can make a new one in the app at any time.",
@@ -199,10 +279,11 @@ private val DELETE_STYLES = """
 .delete p { color: var(--muted); margin: 0 0 12px; }
 .delete form { display: grid; gap: 14px; margin: 24px 0; padding: 20px; background: var(--surface);
   border: 1px solid var(--border); border-radius: 8px; }
-.delete label span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+.delete label > span:not(.pw-wrap) { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: var(--text); }
 .delete input { width: 100%; padding: 9px 12px; border: 1px solid var(--strong); border-radius: 6px;
   font: inherit; color: var(--text); background: var(--surface); }
-.delete button { justify-self: start; }
+.delete .pw-wrap input { padding-right: 40px; }
+.delete button:not(.pw-toggle) { justify-self: start; }
 .delete .error { color: var(--now); margin: 0; font-weight: 500; }
 .delete .done { color: var(--text); font-size: 17px; }
 .delete .help { font-size: 14px; }

@@ -15,7 +15,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -23,11 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toDrawable
 import net.mehstudios.etimetable.android.data.AnnouncementNotifications
 import net.mehstudios.etimetable.android.data.AppLocale
@@ -42,7 +39,6 @@ import net.mehstudios.etimetable.android.ui.theme.LocalTimetableChoice
 import net.mehstudios.etimetable.android.ui.theme.ThemeChoice
 import net.mehstudios.etimetable.android.ui.theme.TimetableChoice
 
-private val MAX_APP_WIDTH = 600.dp
 class MainActivity : ComponentActivity() {
     /** An announcement a tapped notification asked for, until the main screen has opened it. */
     private var openAnnouncement by mutableStateOf<String?>(null)
@@ -93,16 +89,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     CompositionLocalProvider(LocalScreenFade provides fade) {
-                        Box(
-                            Modifier.fillMaxSize().graphicsLayer { alpha = fade.value },
-                            contentAlignment = Alignment.TopCenter,
-                        ) {
-                            // on a tablet the app keeps a phone's width, centred, so lines and cards stay readable
-                            Box(Modifier.widthIn(max = MAX_APP_WIDTH)) {
-                                EtRoot(container, openAnnouncement, openEvent) {
-                                    openAnnouncement = null
-                                    openEvent = null
-                                }
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
+                            EtRoot(container, openAnnouncement, openEvent) {
+                                openAnnouncement = null
+                                openEvent = null
                             }
                         }
                     }

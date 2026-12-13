@@ -91,11 +91,19 @@ profesor.
 "Anunțuri" are anunțurile facultății, cele fixate primele. Un anunț nou
 vine și ca notificare, iar cât timp aplicația e deschisă apare ca o bară
 jos. Poți căuta, poți vedea "Doar necitite" și poți folosi "Marchează toate
-ca citite".
+ca citite". Unele anunțuri și evenimente pot conține și galerii foto (cu
+vizualizare pe tot ecranul), butoane de acțiune, sondaje (unde îți poți
+schimba votul cât timp sondajul e deschis; voturile sunt anonime) sau
+formulare care se trimit o singură dată și salvează automat ciorna pe
+telefon până la trimitere.
 
 "Evenimente" are evenimentele facultății, cu imagine, zi, oră și loc. Cele
-trecute din ultimele 60 de zile sunt jos, strânse. "Deschide linkul" duce
-la pagina evenimentului, dacă are una.
+trecute din ultimele 60 de zile sunt jos, strânse. Butoanele de sub
+descriere sau "Deschide linkul" duc la pagina evenimentului, dacă are una.
+
+Pe tabletă sau pe un ecran mai lat de 600 dp, bara de jos trece într-un
+meniu lateral în stânga, iar listele de materii, profesori, anunțuri și
+evenimente se deschid pe două coloane.
 
 ## Widgetul
 
@@ -131,12 +139,15 @@ când ai conexiune.
 
 ## Parola și contul
 
-- Ai uitat parola: aplicația nu are încă un buton pentru asta. Mergi la
-  secretariat, de la adresa de email a contului; ți se dă o parolă nouă.
+- Ai uitat parola: apasă "Ai uitat parola?" pe ecranul de conectare. Când
+  serverul are emailul activat, primești un cod din 6 cifre pe email și
+  alegi o parolă nouă. Altfel aplicația te îndrumă la secretariat, unde
+  primești o parolă nouă.
 - "Deconectează-te" și "Șterge contul" sunt jos în profil. Ștergerea mai
   întreabă o dată, apoi scoate contul de pe serverul facultății, cu tot ce
-  ai ales și cu sesizările tale, și deconectează telefonul. Are nevoie de
-  internet. Poți face oricând un cont nou.
+  ai ales, sesizările, voturile din sondaje și răspunsurile la formulare,
+  și deconectează telefonul. Are nevoie de internet. Poți face oricând un
+  cont nou.
 - Fără aplicație (de exemplu, dacă ai șters-o deja): pe pagina serverului
   facultății, la "Șterge contul" jos în pagină, scrii emailul și parola
   contului.

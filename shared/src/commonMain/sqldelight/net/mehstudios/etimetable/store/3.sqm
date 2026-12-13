@@ -1,0 +1,22 @@
+-- Copyright (c) 2026 Multimedia Entertainment Hub LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+--
+-- Version 4: cached poll states, form submissions, and auto-saved form drafts.
+
+CREATE TABLE poll_state_cache (
+    poll_id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE form_submission_cache (
+    form_id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE form_draft (
+    form_id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);

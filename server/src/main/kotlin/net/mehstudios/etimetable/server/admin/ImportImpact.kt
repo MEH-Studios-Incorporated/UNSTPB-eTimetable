@@ -46,6 +46,7 @@ internal fun groupWeekAfterImport(
     diff: TimetableDiff,
     groupId: String,
     unreadable: Set<String> = emptySet(),
+    lang: AdminLang = AdminLang.RO,
 ): List<GridEntry> {
     val kinds = diff.changes.associate { it.activityId to it.kind }
     // the subjects of both, so a removed subject keeps a colour
@@ -60,6 +61,7 @@ internal fun groupWeekAfterImport(
                 href = null,
                 kindSuffix = halvesOf(dataset, group, a),
                 who = dataset.professorsById[a.professorId]?.displayName?.trim(),
+                lang = lang,
             ).copy(state = state(a))
         }
     }

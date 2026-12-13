@@ -50,24 +50,33 @@ internal sealed interface WeekSelection {
 
     companion object {
         /** `group` (a group or half-group id), `room` or `professor`; the first group when none is given. */
-        fun of(dataset: Dataset, query: Parameters): WeekSelection? {
+        fun of(dataset: Dataset, query: Parameters, lang: AdminLang = AdminLang.RO): WeekSelection? {
             val key = query["group"].orEmpty()
             dataset.halfGroupsById[key]?.let { half ->
                 val group = dataset.groupsById[half.groupId] ?: return@let null
-                return OfGroup(group.id, half.id, "Semigrupa ${group.code}/${half.suffix}")
+                return OfGroup(group.id, half.id, "${lang.t("Semigrupa", "Half-group")} ${group.code}/${half.suffix}")
             }
-            dataset.groupsById[key]?.let { return OfGroup(it.id, null, "Grupa ${it.code}") }
-            dataset.roomsById[query["room"].orEmpty()]?.let { return OfRoom(it.id, "Sala ${it.code}") }
+            dataset.groupsById[key]?.let { return OfGroup(it.id, null, "${lang.t("Grupa", "Group")} ${it.code}") }
+            dataset.roomsById[query["room"].orEmpty()]?.let {
+                return OfRoom(it.id, "${lang.t("Sala", "Room")} ${it.code}")
+            }
             dataset.professorsById[query["professor"].orEmpty()]?.let {
                 return OfProfessor(it.id, it.displayName.trim())
             }
-            return dataset.groups.minByOrNull { it.code }?.let { OfGroup(it.id, null, "Grupa ${it.code}") }
+            return dataset.groups.minByOrNull { it.code }?.let {
+                OfGroup(it.id, null, "${lang.t("Grupa", "Group")} ${it.code}")
+            }
         }
     }
 }
 
 /** The blocks of [selection]'s week; each class links to [href]. */
-internal fun weekEntries(dataset: Dataset, selection: WeekSelection, href: (Activity) -> String): List<GridEntry> {
+internal fun weekEntries(
+    dataset: Dataset,
+    selection: WeekSelection,
+    lang: AdminLang = AdminLang.RO,
+    href: (Activity) -> String,
+): List<GridEntry> {
     val colours = subjectColours(dataset)
     val calendar = TeachingCalendar(dataset.semester)
     fun professor(a: Activity) = dataset.professorsById[a.professorId]?.displayName?.trim()
@@ -75,27 +84,29 @@ internal fun weekEntries(dataset: Dataset, selection: WeekSelection, href: (Acti
         is WeekSelection.OfGroup -> {
             val group = dataset.groupsById.getValue(selection.groupId)
             baseActivities(dataset, Enrollment.National(group.id, selection.halfGroupId)).map { a ->
-                classEntry(dataset, colours, a, href(a), halvesOf(dataset, group, a), who = professor(a))
+                classEntry(dataset, colours, a, href(a), halvesOf(dataset, group, a), who = professor(a), lang = lang)
             }
         }
         is WeekSelection.OfRoom ->
             dataset.activities.filter { it.roomId == selection.roomId }.map { a ->
-                val who = listOfNotNull(audience(dataset, a), professor(a)).joinToString(" · ")
-                classEntry(dataset, colours, a, href(a), showRoom = false, who = who)
+                val who = listOfNotNull(audience(dataset, a, lang), professor(a)).joinToString(" · ")
+                classEntry(dataset, colours, a, href(a), showRoom = false, who = who, lang = lang)
             } + dataset.professors.flatMap { p ->
                 p.officeHours.withIndex().filter { it.value.roomId == selection.roomId }
-                    .map { (i, hour) -> officeEntry(dataset, p, hour, i) }
+                    .map { (i, hour) -> officeEntry(dataset, p, hour, i, lang = lang) }
             }
         is WeekSelection.OfProfessor -> {
             val professor = dataset.professorsById.getValue(selection.professorId)
             dataset.activities.filter { it.professorId == professor.id }.map { a ->
-                classEntry(dataset, colours, a, href(a), who = audience(dataset, a))
-            } + professor.officeHours.mapIndexed { i, hour -> officeEntry(dataset, professor, hour, i, "Consultații") }
+                classEntry(dataset, colours, a, href(a), who = audience(dataset, a, lang), lang = lang)
+            } + professor.officeHours.mapIndexed { i, hour ->
+                officeEntry(dataset, professor, hour, i, lang.t("Consultații", "Office hours"), lang = lang)
+            }
         }
     }
     return entries.map { e ->
         val activity = dataset.activitiesById[e.id] ?: return@map e
-        e.copy(clash = clashesOf(dataset, calendar, activity).isNotEmpty())
+        e.copy(clash = clashesOf(dataset, calendar, activity, lang).isNotEmpty())
     }
 }
 
@@ -103,14 +114,25 @@ internal fun weekEntries(dataset: Dataset, selection: WeekSelection, href: (Acti
  * The other activities that meet at the same time as [activity] in at least one week and
  * share its room, its professor or some of its students, each with what they share.
  */
-internal fun clashesOf(dataset: Dataset, calendar: TeachingCalendar, activity: Activity): List<Pair<Activity, String>> {
+internal fun clashesOf(
+    dataset: Dataset,
+    calendar: TeachingCalendar,
+    activity: Activity,
+    lang: AdminLang = AdminLang.RO,
+): List<Pair<Activity, String>> {
     val students = students(dataset, activity.audience)
     return dataset.activities.filter { it.id != activity.id && calendar.overlaps(it.slot, activity.slot) }
         .mapNotNull { other ->
             val shared = listOfNotNull(
-                "aceeași sală".takeIf { activity.roomId != null && other.roomId == activity.roomId },
-                "același profesor".takeIf { activity.professorId != null && other.professorId == activity.professorId },
-                "aceleași grupe".takeIf { students(dataset, other.audience).any { it in students } },
+                lang.t("aceeași sală", "same room").takeIf {
+                    activity.roomId != null && other.roomId == activity.roomId
+                },
+                lang.t("același profesor", "same professor").takeIf {
+                    activity.professorId != null && other.professorId == activity.professorId
+                },
+                lang.t("aceleași grupe", "same groups").takeIf {
+                    students(dataset, other.audience).any { it in students }
+                },
             )
             if (shared.isEmpty()) null else other to shared.joinToString(", ")
         }
@@ -124,26 +146,27 @@ private fun students(dataset: Dataset, audience: Audience): Set<String> {
 }
 
 /** "Tabel" and "Săptămână", the two views of Gestionare orar. */
-internal fun FlowContent.scheduleTabs(path: String, week: Boolean) {
+internal fun FlowContent.scheduleTabs(path: String, week: Boolean, lang: AdminLang = AdminLang.RO) {
     div("tabs") {
         style = "margin-bottom: 16px"
         a(href = path, classes = if (week) null else "active") {
             if (!week) attributes["aria-current"] = "page"
-            +"Tabel"
+            +lang.t("Tabel", "Table")
         }
         a(href = "$path?view=week", classes = if (week) "active" else null) {
             if (week) attributes["aria-current"] = "page"
-            +"Săptămână"
+            +lang.t("Săptămână", "Week")
         }
     }
 }
 
 /** Gestionare orar as a week: pick whose, click a class to edit it in the panel beside the grid. */
 internal suspend fun RoutingContext.scheduleWeek(admin: Admin, dataset: Dataset) {
+    val lang = admin.lang
     val query = call.request.queryParameters
     val base = "/admin/semesters/${dataset.semester.id.encodeURLParameter()}"
     val path = "$base/schedule"
-    val selection = WeekSelection.of(dataset, query)
+    val selection = WeekSelection.of(dataset, query, lang)
     val selected = query["activity"]?.let { dataset.activitiesById[it] }
     // "new=3-10:00": the empty hour clicked on the grid, Wednesday at 10:00
     val newAt = query["new"]?.let { text ->
@@ -165,7 +188,7 @@ internal suspend fun RoutingContext.scheduleWeek(admin: Admin, dataset: Dataset)
         query[WeekFilter.PARAM]?.let { append(WeekFilter.PARAM, it) }
     }
     val entries = selection?.let { s ->
-        weekEntries(dataset, s) { linkTo(path, viewQuery, mapOf("activity" to it.id)) }
+        weekEntries(dataset, s, lang) { linkTo(path, viewQuery, mapOf("activity" to it.id)) }
     }
         .orEmpty()
     val classes = entries.filter { it.colour != null }
@@ -173,16 +196,23 @@ internal suspend fun RoutingContext.scheduleWeek(admin: Admin, dataset: Dataset)
     val clashing = classes.count { it.clash }
     call.respondHtml {
         adminPage(
-            "Gestionare orar",
+            lang.t("Gestionare orar", "Manage schedule"),
             admin,
             Section.SCHEDULE,
             context = {
                 +listOfNotNull(
                     selection?.title,
-                    dataset.semester.name.ro,
-                    "${classes.size} ${plural(classes.size, "activitate", "activități")}" +
-                        (if (roomless > 0) ", $roomless fără sală" else "") +
-                        (if (clashing > 0) ", $clashing cu suprapuneri" else ""),
+                    dataset.semester.name.get(lang.code),
+                    "${classes.size} ${plural(
+                        classes.size,
+                        "activitate",
+                        "activități",
+                        "activity",
+                        "activities",
+                        lang,
+                    )}" +
+                        (if (roomless > 0) ", $roomless ${lang.t("fără sală", "without room")}" else "") +
+                        (if (clashing > 0) ", $clashing ${lang.t("cu suprapuneri", "with overlaps")}" else ""),
                 ).joinToString(" · ")
             },
             actions = {
@@ -198,22 +228,28 @@ internal suspend fun RoutingContext.scheduleWeek(admin: Admin, dataset: Dataset)
                     href = "$base/activities/new?" + listOfNotNull(prefill, "back" to back)
                         .joinToString("&") { (k, v) -> "$k=${v.encodeURLParameter()}" },
                     classes = "btn",
-                ) { +"Adaugă activitate" }
+                ) { +lang.t("Adaugă activitate", "Add activity") }
             },
         ) {
             notice(query["msg"])
             notice(query["err"], error = true)
-            scheduleTabs(path, week = true)
+            scheduleTabs(path, week = true, lang = lang)
             if (selection == null) {
-                emptyState("Nicio grupă", "Importă orarul semestrului ca să apară grupele, sălile și profesorii.")
+                emptyState(
+                    lang.t("Nicio grupă", "No groups"),
+                    lang.t(
+                        "Importă orarul semestrului ca să apară grupele, sălile și profesorii.",
+                        "Import the semester timetable so groups, rooms and professors appear.",
+                    ),
+                )
                 return@adminPage
             }
             val newCells = NewCells(newAt?.takeIf { selected == null }) { day, time ->
                 linkTo(path, viewQuery, mapOf("new" to "$day-$time"))
             }
             div("wg-layout") {
-                weekGrid(entries, calendar, path, viewQuery, selected?.id, newCells) {
-                    pickers(dataset, path, viewQuery, current)
+                weekGrid(entries, calendar, path, viewQuery, selected?.id, newCells, lang) {
+                    pickers(dataset, path, viewQuery, current, lang)
                 }
                 if (selected == null && newAt != null) {
                     newPanel(
@@ -222,6 +258,7 @@ internal suspend fun RoutingContext.scheduleWeek(admin: Admin, dataset: Dataset)
                         selection,
                         newAt,
                         back = linkTo(path, viewQuery, emptyMap()),
+                        lang = lang,
                     )
                 }
                 if (selected != null) {
@@ -231,6 +268,7 @@ internal suspend fun RoutingContext.scheduleWeek(admin: Admin, dataset: Dataset)
                         selected,
                         back = linkTo(path, viewQuery, mapOf("activity" to selected.id)),
                         close = linkTo(path, viewQuery, emptyMap()),
+                        lang = lang,
                     )
                 }
             }
@@ -239,11 +277,23 @@ internal suspend fun RoutingContext.scheduleWeek(admin: Admin, dataset: Dataset)
 }
 
 /** Three small forms, one per kind, so picking one replaces the others. */
-private fun FlowContent.pickers(dataset: Dataset, path: String, query: Parameters, current: Map<String, String>) {
-    picker(path, query, "group", "Grupă", current["group"]) {
+private fun FlowContent.pickers(
+    dataset: Dataset,
+    path: String,
+    query: Parameters,
+    current: Map<String, String>,
+    lang: AdminLang,
+) {
+    picker(path, query, "group", lang.t("Grupă", "Group"), current["group"], lang) {
         dataset.series.forEach { series ->
             val programme = dataset.programmes.firstOrNull { it.id == series.programmeId }?.code
-            optGroup(listOfNotNull(programme, "anul ${series.year}", "seria ${series.name}").joinToString(", ")) {
+            optGroup(
+                listOfNotNull(
+                    programme,
+                    lang.t("anul ${series.year}", "year ${series.year}"),
+                    lang.t("seria ${series.name}", "series ${series.name}"),
+                ).joinToString(", "),
+            ) {
                 dataset.groups.filter { it.seriesId == series.id }.sortedBy { it.code }.forEach { g ->
                     option {
                         value = g.id
@@ -261,7 +311,7 @@ private fun FlowContent.pickers(dataset: Dataset, path: String, query: Parameter
             }
         }
     }
-    picker(path, query, "room", "Sală", current["room"]) {
+    picker(path, query, "room", lang.t("Sală", "Room"), current["room"], lang) {
         dataset.rooms.sortedBy { it.code }.forEach { r ->
             option {
                 value = r.id
@@ -270,7 +320,7 @@ private fun FlowContent.pickers(dataset: Dataset, path: String, query: Parameter
             }
         }
     }
-    picker(path, query, "professor", "Profesor", current["professor"]) {
+    picker(path, query, "professor", lang.t("Profesor", "Professor"), current["professor"], lang) {
         dataset.professors.sortedBy { TimetableSheet.fold(it.name) }.forEach { p ->
             option {
                 value = p.id
@@ -287,6 +337,7 @@ private fun FlowContent.picker(
     field: String,
     text: String,
     current: String?,
+    lang: AdminLang,
     options: SELECT.() -> Unit,
 ) {
     form(action = path, method = FormMethod.get, classes = "wg-pick") {
@@ -303,11 +354,11 @@ private fun FlowContent.picker(
             option {
                 value = ""
                 selected = current == null
-                +"Alege"
+                +lang.t("Alege", "Choose")
             }
             options()
         }
-        noScript { button(classes = "secondary small") { +"Arată" } }
+        noScript { button(classes = "secondary small") { +lang.t("Arată", "Show") } }
     }
 }
 
@@ -322,6 +373,7 @@ private fun FlowContent.newPanel(
     selection: WeekSelection,
     at: Pair<Int, LocalTime>,
     back: String,
+    lang: AdminLang,
 ) {
     val (day, start) = at
     val end = LocalTime.fromSecondOfDay(minOf(start.toSecondOfDay() + 2 * 3600, 23 * 3600 + 59 * 60))
@@ -341,32 +393,46 @@ private fun FlowContent.newPanel(
         }
     }
     aside("wg-panel") {
-        attributes["aria-label"] = "Activitate nouă"
+        attributes["aria-label"] = lang.t("Activitate nouă", "New activity")
         div("head") {
             span("bar")
-            h2 { +"Activitate nouă" }
+            h2 { +lang.t("Activitate nouă", "New activity") }
             a(href = back, classes = "btn secondary small") {
-                attributes["aria-label"] = "Închide panoul"
-                +"Închide"
+                attributes["aria-label"] = lang.t("Închide panoul", "Close panel")
+                +lang.t("Închide", "Close")
             }
         }
         div("body") {
-            p("hint tnum") { +"${DAY_NAMES[day - 1]} $start - $end, ${selection.title}" }
+            p("hint tnum") { +"${dayName(day, lang)} $start - $end, ${selection.title}" }
             div(if (busy.isEmpty()) "wg-check" else "wg-check bad") {
                 span("dot")
                 div {
                     if (busy.isEmpty()) {
-                        +"Nicio activitate în facultate la această oră."
+                        +lang.t(
+                            "Nicio activitate în facultate la această oră.",
+                            "No activity in the faculty at this hour.",
+                        )
                     } else {
-                        +"Ocupate la această oră, în cel puțin o săptămână:"
+                        +lang.t(
+                            "Ocupate la această oră, în cel puțin o săptămână:",
+                            "Busy at this hour in at least one week:",
+                        )
                         ul {
-                            li { +"Săli: ${rooms.joinToString().ifEmpty { "niciuna" }}" }
-                            li { +"Profesori: ${professors.joinToString().ifEmpty { "niciunul" }}" }
+                            li {
+                                +"${lang.t("Săli", "Rooms")}: ${rooms.joinToString().ifEmpty {
+                                    lang.t("niciuna", "none")
+                                }}"
+                            }
+                            li {
+                                +"${lang.t("Profesori", "Professors")}: ${professors.joinToString().ifEmpty {
+                                    lang.t("niciunul", "none")
+                                }}"
+                            }
                         }
                     }
                 }
             }
-            activityForm(dataset, null, prefill, back, cancel = back)
+            activityForm(dataset, null, prefill, back, cancel = back, lang = lang)
         }
     }
 }
@@ -378,56 +444,62 @@ private fun FlowContent.panel(
     activity: Activity,
     back: String,
     close: String,
+    lang: AdminLang,
 ) {
     aside("wg-panel") {
-        attributes["aria-label"] = "Editează activitatea"
+        attributes["aria-label"] = lang.t("Editează activitatea", "Edit activity")
         subjectColours(dataset)[activity.subjectId]?.let { style = "--sc: $it" }
         div("head") {
             span("bar")
-            h2 { +"Editează activitatea" }
+            h2 { +lang.t("Editează activitatea", "Edit activity") }
             a(href = close, classes = "btn secondary small") {
-                attributes["aria-label"] = "Închide panoul"
-                +"Închide"
+                attributes["aria-label"] = lang.t("Închide panoul", "Close panel")
+                +lang.t("Închide", "Close")
             }
         }
         div("body") {
-            p { strong { +(dataset.subjectsById[activity.subjectId]?.name?.ro ?: activity.subjectId) } }
+            p { strong { +(dataset.subjectsById[activity.subjectId]?.name?.get(lang.code) ?: activity.subjectId) } }
             p("hint tnum") {
                 +listOfNotNull(
-                    TYPE_NAMES.getValue(activity.type),
-                    "${DAY_NAMES[activity.slot.isoDay - 1]} ${activity.slot.start} - ${activity.slot.end}",
-                    weeksLabel(activity.slot.weeks),
+                    typeName(activity.type, lang),
+                    "${dayName(activity.slot.isoDay, lang)} ${activity.slot.start} - ${activity.slot.end}",
+                    weeksLabel(activity.slot.weeks, lang),
                 ).joinToString(" · ")
             }
             p("hint") {
                 +listOfNotNull(
-                    dataset.roomsById[activity.roomId]?.code?.let { "Sala $it" } ?: "Fără sală",
-                    dataset.professorsById[activity.professorId]?.displayName?.trim() ?: "Fără profesor",
-                    audience(dataset, activity).ifEmpty { null },
+                    dataset.roomsById[activity.roomId]?.code?.let { "${lang.t("Sala", "Room")} $it" }
+                        ?: lang.t("Fără sală", "No room"),
+                    dataset.professorsById[activity.professorId]?.displayName?.trim()
+                        ?: lang.t("Fără profesor", "No professor"),
+                    audience(dataset, activity, lang).ifEmpty { null },
                 ).joinToString(" · ")
             }
-            val clashes = clashesOf(dataset, calendar, activity)
+            val clashes = clashesOf(dataset, calendar, activity, lang)
             val missing = listOfNotNull(
-                "Nu are sală.".takeIf { activity.roomId == null },
-                "Nu are profesor.".takeIf { activity.professorId == null },
+                lang.t("Nu are sală.", "Missing room.").takeIf { activity.roomId == null },
+                lang.t("Nu are profesor.", "Missing professor.").takeIf { activity.professorId == null },
             )
             div(if (clashes.isEmpty() && missing.isEmpty()) "wg-check" else "wg-check bad") {
                 span("dot")
                 div {
                     if (clashes.isEmpty()) {
-                        +"Nicio suprapunere cu altă activitate a sălii, a profesorului sau a grupelor."
+                        +lang.t(
+                            "Nicio suprapunere cu altă activitate a sălii, a profesorului sau a grupelor.",
+                            "No overlap with another activity for this room, professor or groups.",
+                        )
                     } else {
-                        +"Se suprapune cu:"
+                        +lang.t("Se suprapune cu:", "Overlaps with:")
                         ul {
                             clashes.forEach { (other, shared) ->
-                                li { +"${activityLabel(dataset, other)} ($shared)" }
+                                li { +"${activityLabel(dataset, other, lang)} ($shared)" }
                             }
                         }
                     }
                     missing.forEach { p("hint") { +it } }
                 }
             }
-            activityForm(dataset, activity, Parameters.Empty, back, cancel = close)
+            activityForm(dataset, activity, Parameters.Empty, back, cancel = close, lang = lang)
         }
     }
 }

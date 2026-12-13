@@ -21,7 +21,7 @@ class DevSeedTest {
         if (System.getenv("UPDATE_DEV_SEED") == "1") file.writeText(expected)
         assertEquals(
             expected,
-            file.readText(),
+            file.readText().replace("\r\n", "\n"),
             "dev-seed.json is out of date; run the shared tests with UPDATE_DEV_SEED=1",
         )
     }

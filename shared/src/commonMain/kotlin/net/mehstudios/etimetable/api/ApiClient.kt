@@ -153,6 +153,40 @@ class ApiClient(engine: HttpClientEngine, private val baseUrl: () -> String) {
             setBody(request)
         }.body()
 
+    suspend fun pollState(token: String, pollId: String): PollState =
+        http.get(url("/api/v1/polls/${pollId.encodeURLPathPart()}")) { bearerAuth(token) }.body()
+
+    suspend fun votePoll(token: String, pollId: String, optionIds: List<String>): PollState =
+        http.put(url("/api/v1/polls/${pollId.encodeURLPathPart()}/vote")) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(PollVoteRequest(optionIds))
+        }.body()
+
+    suspend fun formSubmission(token: String, formId: String): FormSubmissionState =
+        http.get(url("/api/v1/forms/${formId.encodeURLPathPart()}/me")) { bearerAuth(token) }.body()
+
+    suspend fun submitForm(token: String, formId: String, answers: Map<String, List<String>>): FormSubmissionState =
+        http.post(url("/api/v1/forms/${formId.encodeURLPathPart()}/responses")) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(FormSubmitRequest(answers))
+        }.body()
+
+    suspend fun requestPasswordReset(email: String) {
+        http.post(url("/api/v1/auth/password-reset/request")) {
+            contentType(ContentType.Application.Json)
+            setBody(PasswordResetRequest(email))
+        }
+    }
+
+    suspend fun confirmPasswordReset(email: String, code: String, newPassword: String) {
+        http.post(url("/api/v1/auth/password-reset/confirm")) {
+            contentType(ContentType.Application.Json)
+            setBody(PasswordResetConfirm(email, code, newPassword))
+        }
+    }
+
     fun close() = http.close()
 }
 

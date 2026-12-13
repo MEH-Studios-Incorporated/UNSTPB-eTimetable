@@ -18,41 +18,77 @@ import net.mehstudios.etimetable.model.Semester
  * parity changes are "2026-11-30 pară".
  */
 object CalendarForm {
-    fun parse(form: Parameters, id: String): Semester {
+    fun parse(form: Parameters, id: String, lang: AdminLang = AdminLang.RO): Semester {
         fun field(name: String) = form[name].orEmpty().trim()
-        fun date(name: String, label: String) =
-            parseDate(field(name)) ?: throw AdminFormError("$label lipsește sau nu este o dată.")
+        fun date(name: String, label: String) = parseDate(field(name)) ?: throw AdminFormError(
+            lang.t("$label lipsește sau nu este o dată.", "$label is missing or not a valid date."),
+        )
 
         if (!Regex("^[A-Za-z0-9_-]{1,40}$").matches(id)) {
-            throw AdminFormError("Codul semestrului poate avea doar litere, cifre, - și _ (de exemplu 2026-1).")
+            throw AdminFormError(
+                lang.t(
+                    "Codul semestrului poate avea doar litere, cifre, - și _ (de exemplu 2026-1).",
+                    "Semester code may contain only letters, digits, - and _ (for example 2026-1).",
+                ),
+            )
         }
-        val nameRo = field("name_ro").ifEmpty { throw AdminFormError("Numele semestrului lipsește.") }
-        val first = date("first_day", "Prima zi")
-        val last = date("last_day", "Ultima zi")
-        if (last < first) throw AdminFormError("Ultima zi este înaintea primei zile.")
+        val nameRo = field("name_ro").ifEmpty {
+            throw AdminFormError(lang.t("Numele semestrului lipsește.", "Semester name is missing."))
+        }
+        val first = date("first_day", lang.t("Prima zi", "First day"))
+        val last = date("last_day", lang.t("Ultima zi", "Last day"))
+        if (last < first) {
+            throw AdminFormError(
+                lang.t("Ultima zi este înaintea primei zile.", "Last day is before the first day."),
+            )
+        }
         // a typo in the year would otherwise number weeks across years without a word
         if (first.daysUntil(last) > 366) {
-            throw AdminFormError("Un semestru ține cel mult un an. Verifică anul primei și ultimei zile.")
+            throw AdminFormError(
+                lang.t(
+                    "Un semestru ține cel mult un an. Verifică anul primei și ultimei zile.",
+                    "A semester lasts at most one year. Check the year on first and last day.",
+                ),
+            )
         }
 
         val breaks = field("breaks").lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
             val parts = line.split(Regex("\\s+"), limit = 3)
-            val start = parseDate(parts[0]) ?: throw AdminFormError("Vacanța \"$line\" nu începe cu o dată.")
+            val start = parseDate(parts[0]) ?: throw AdminFormError(
+                lang.t("Vacanța \"$line\" nu începe cu o dată.", "Break \"$line\" does not start with a date."),
+            )
             val end = parts.getOrNull(1)?.let(::parseDate)
+            if (end != null && end < start) {
+                throw AdminFormError(
+                    lang.t(
+                        "Vacanța \"$line\" are data de sfârșit înaintea celei de început.",
+                        "Break \"$line\" ends before its start date.",
+                    ),
+                )
+            }
             val rest = (if (end != null) parts.drop(2) else parts.drop(1)).joinToString(" ")
             val names = rest.split('|').map { it.trim() }
             val ro = names[0]
             val en = names.getOrElse(1) { ro }
-            if (ro.isEmpty()) throw AdminFormError("Vacanța \"$line\" nu are nume.")
+            if (ro.isEmpty()) {
+                throw AdminFormError(lang.t("Vacanța \"$line\" nu are nume.", "Break \"$line\" has no name."))
+            }
             Break(LocalizedText(ro, en), start, end ?: start)
         }
         val overrides = field("overrides").lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
             val parts = line.split(Regex("\\s+"))
-            val day = parseDate(parts[0]) ?: throw AdminFormError("Schimbarea \"$line\" nu începe cu o dată.")
+            val day = parseDate(parts[0]) ?: throw AdminFormError(
+                lang.t("Schimbarea \"$line\" nu începe cu o dată.", "Override \"$line\" does not start with a date."),
+            )
             val parity = when (parts.getOrNull(1)?.lowercase()) {
                 "pară", "para", "pare", "even" -> Parity.EVEN
                 "impară", "impara", "impare", "odd" -> Parity.ODD
-                else -> throw AdminFormError("Schimbarea \"$line\" trebuie să spună pară sau impară.")
+                else -> throw AdminFormError(
+                    lang.t(
+                        "Schimbarea \"$line\" trebuie să spună pară sau impară.",
+                        "Override \"$line\" must specify odd or even (pară/impară).",
+                    ),
+                )
             }
             ParityOverride(day, parity)
         }
@@ -64,9 +100,15 @@ object CalendarForm {
         "${it.firstDay}$end ${it.name.ro} | ${it.name.en}"
     }
 
-    fun overridesText(semester: Semester): String = semester.parityOverrides.joinToString("\n") {
-        "${it.weekOf} ${if (it.parity == Parity.EVEN) "pară" else "impară"}"
-    }
+    fun overridesText(semester: Semester, lang: AdminLang = AdminLang.RO): String =
+        semester.parityOverrides.joinToString("\n") {
+            val word = if (lang.isEn) {
+                if (it.parity == Parity.EVEN) "even" else "odd"
+            } else {
+                if (it.parity == Parity.EVEN) "pară" else "impară"
+            }
+            "${it.weekOf} $word"
+        }
 
     private fun parseDate(text: String): LocalDate? = runCatching { LocalDate.parse(text) }.getOrNull()
 }

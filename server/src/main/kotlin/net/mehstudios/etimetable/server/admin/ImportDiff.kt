@@ -9,10 +9,13 @@ import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.server.timetable.ColumnMatch
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
 
-enum class ChangeKind(val key: String, val label: String) {
-    ADDED("added", "Adăugată"),
-    CHANGED("changed", "Modificată"),
-    REMOVED("removed", "Eliminată"),
+enum class ChangeKind(val key: String, val label: String, private val enLabel: String) {
+    ADDED("added", "Adăugată", "Added"),
+    CHANGED("changed", "Modificată", "Changed"),
+    REMOVED("removed", "Eliminată", "Removed"),
+    ;
+
+    fun label(lang: AdminLang): String = lang.t(label, enLabel)
 }
 
 /** The fields of a class that an import compares, with their names in the dashboard. */
@@ -59,19 +62,20 @@ fun diffTimetables(
     new: Dataset,
     lines: Map<String, Int> = emptyMap(),
     unreadable: Set<String> = emptySet(),
+    lang: AdminLang = AdminLang.RO,
 ): TimetableDiff {
     val oldById = old.activities.associateBy { it.id }
     val newIds = new.activities.map { it.id }.toSet()
     val changes = mutableListOf<ClassChange>()
     var unchanged = 0
     for (activity in new.activities) {
-        val after = describeClass(new, activity)
+        val after = describeClass(new, activity, lang)
         val previous = oldById[activity.id]
         if (previous == null) {
             changes += ClassChange(ChangeKind.ADDED, activity.id, lines[activity.id], null, after)
             continue
         }
-        val before = describeClass(old, previous)
+        val before = describeClass(old, previous, lang)
         if (before == after) {
             unchanged++
         } else {
@@ -79,28 +83,35 @@ fun diffTimetables(
         }
     }
     val removed = old.activities.filter { it.id !in newIds && it.id !in unreadable }.map {
-        ClassChange(ChangeKind.REMOVED, it.id, null, describeClass(old, it), null)
+        ClassChange(ChangeKind.REMOVED, it.id, null, describeClass(old, it, lang), null)
     }
     return TimetableDiff(changes.sortedBy { it.line ?: Int.MAX_VALUE } + removed, unchanged)
 }
 
 /** A class as the import preview shows it, each field as text. */
-internal fun describeClass(dataset: Dataset, a: Activity): Map<String, String> = mapOf(
-    "subject" to (dataset.subjectsById[a.subjectId]?.name?.ro ?: a.subjectId),
-    "type" to TYPE_NAMES.getValue(a.type),
-    "time" to "${DAY_NAMES[a.slot.isoDay - 1]} ${a.slot.start} - ${a.slot.end}",
-    "weeks" to (weeksLabel(a.slot.weeks) ?: "toate săptămânile"),
-    "audience" to audienceText(dataset, a),
+internal fun describeClass(dataset: Dataset, a: Activity, lang: AdminLang = AdminLang.RO): Map<String, String> = mapOf(
+    "subject" to (dataset.subjectsById[a.subjectId]?.name?.get(lang.code) ?: a.subjectId),
+    "type" to typeName(a.type, lang),
+    "time" to "${dayName(a.slot.isoDay, lang)} ${a.slot.start} - ${a.slot.end}",
+    "weeks" to (weeksLabel(a.slot.weeks, lang) ?: lang.t("toate săptămânile", "all weeks")),
+    "audience" to audienceText(dataset, a, lang),
     "professor" to dataset.professorsById[a.professorId]?.displayName.orEmpty(),
     "room" to dataset.roomsById[a.roomId]?.code.orEmpty(),
-    "erasmus" to if (a.openToErasmus) "da" else "nu",
+    "erasmus" to if (a.openToErasmus) lang.t("da", "yes") else lang.t("nu", "no"),
 )
 
-private fun audienceText(dataset: Dataset, a: Activity): String {
+private fun audienceText(dataset: Dataset, a: Activity, lang: AdminLang): String {
     val series = a.audience.seriesIds.map { id ->
         val s = dataset.series.firstOrNull { it.id == id }
         val programme = dataset.programmes.firstOrNull { it.id == s?.programmeId }
-        if (s == null) id else "${programme?.code ?: s.programmeId}, anul ${s.year}, seria ${s.name}"
+        if (s == null) {
+            id
+        } else {
+            "${programme?.code ?: s.programmeId}, ${lang.t(
+                "anul ${s.year}, seria ${s.name}",
+                "year ${s.year}, series ${s.name}",
+            )}"
+        }
     }
     val groups = a.audience.groupIds.map { dataset.groupsById[it]?.code ?: it }
     val halves = a.audience.halfGroupIds.map { id ->
@@ -116,10 +127,15 @@ class ImportCheck(val result: TimetableSheet.ImportResult, val diff: TimetableDi
     val canSave get() = result.dataset != null
 }
 
-fun checkImport(existing: Dataset, rows: List<List<String>>, mapping: Map<String, Int>): ImportCheck {
+fun checkImport(
+    existing: Dataset,
+    rows: List<List<String>>,
+    mapping: Map<String, Int>,
+    lang: AdminLang = AdminLang.RO,
+): ImportCheck {
     val result = TimetableSheet.import(ColumnMatch.apply(rows, mapping), existing.semester)
     val unreadable = result.rowErrors.mapNotNull { it.activityId }.toSet()
-    val diff = result.partial?.let { diffTimetables(existing, it, result.lines, unreadable) }
+    val diff = result.partial?.let { diffTimetables(existing, it, result.lines, unreadable, lang) }
         ?: TimetableDiff(emptyList(), 0)
     return ImportCheck(result, diff, (rows.size - 1).coerceAtLeast(0))
 }

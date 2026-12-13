@@ -188,7 +188,13 @@ brand colours):
   and a 320 px phone on the right (under the form on narrow screens). The
   phone uses the app's own tokens in either theme, whatever the
   dashboard's theme, and its Card / Pagină and Luminos / Întunecat
-  switches are radio buttons read by CSS.
+  switches are radio buttons read by CSS. Collapsible sections let staff
+  attach galleries, custom buttons, polls and forms, with matching blocks
+  shown in the live phone preview.
+- On tablet widths (>= 600 dp) in the Android app, navigation moves to a
+  left rail beside a 1 dp hairline divider, Timetable expands up to 1200 dp,
+  and list tabs use two-column master-detail while sign-in and profile stay
+  centered within 600 dp.
 
 ## Public page
 

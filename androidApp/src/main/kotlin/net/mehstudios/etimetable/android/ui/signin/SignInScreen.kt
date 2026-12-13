@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -31,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,8 +80,16 @@ private const val FIELDS_MISSING = "fields_missing"
 fun SignInScreen(
     signIn: suspend (email: String, password: String, remember: Boolean) -> ActionResult,
     signUp: suspend (form: SignupRequest, remember: Boolean) -> ActionResult,
+    passwordResetEnabled: Boolean = false,
+    requestPasswordReset: suspend (email: String) -> ActionResult = { ActionResult.NoConnection },
+    confirmPasswordReset: suspend (email: String, code: String, newPassword: String) -> ActionResult =
+        { _, _, _ -> ActionResult.NoConnection },
 ) {
     var creating by rememberSaveable { mutableStateOf(false) }
+    var resetStep by rememberSaveable { mutableStateOf(0) } // 0 = sign in/up, 1 = request code, 2 = enter code
+    var resetCode by rememberSaveable { mutableStateOf("") }
+    var resetNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    var showUnavailableDialog by rememberSaveable { mutableStateOf(false) }
     var firstName by rememberSaveable { mutableStateOf("") }
     var lastName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
@@ -95,15 +105,25 @@ fun SignInScreen(
     val dark = LocalDarkTheme.current
 
     // the fields still empty, by their label, in the form's order
-    val missing = listOfNotNull(
-        R.string.first_name.takeIf { creating && firstName.isBlank() },
-        R.string.last_name.takeIf { creating && lastName.isBlank() },
-        R.string.email.takeIf { email.isBlank() },
-        R.string.phone.takeIf { creating && phone.isBlank() },
-        R.string.password.takeIf { password.isBlank() },
-        R.string.password_repeat.takeIf { creating && repeat.isBlank() },
-    )
+    val missing = when (resetStep) {
+        1 -> listOfNotNull(R.string.email.takeIf { email.isBlank() })
+        2 -> listOfNotNull(
+            R.string.email.takeIf { email.isBlank() },
+            R.string.reset_code.takeIf { resetCode.isBlank() },
+            R.string.reset_new_password.takeIf { password.isBlank() },
+            R.string.password_repeat.takeIf { repeat.isBlank() },
+        )
+        else -> listOfNotNull(
+            R.string.first_name.takeIf { creating && firstName.isBlank() },
+            R.string.last_name.takeIf { creating && lastName.isBlank() },
+            R.string.email.takeIf { email.isBlank() },
+            R.string.phone.takeIf { creating && phone.isBlank() },
+            R.string.password.takeIf { password.isBlank() },
+            R.string.password_repeat.takeIf { creating && repeat.isBlank() },
+        )
+    }
     val missingNames = missing.map { stringResource(it) }
+    val resetSuccessText = stringResource(R.string.reset_success)
     val error = when ((lastResult as? ActionResult.Refused)?.code) {
         FIELDS_MISSING -> missingNames.takeIf { it.isNotEmpty() }
             ?.let { stringResource(R.string.error_fields_missing, it.joinToString(", ")) }
@@ -114,30 +134,57 @@ fun SignInScreen(
     }
     fun submit() {
         if (busy) return
+        resetNotice = null
         if (missing.isNotEmpty()) {
             showMissing = true
             lastResult = ActionResult.Refused(FIELDS_MISSING)
             return
         }
         // the server checks these too; checking here saves a round trip
-        if (creating) {
+        if (creating || resetStep == 2) {
             lastResult = when {
                 password.length < MIN_PASSWORD_LENGTH -> ActionResult.Refused(ErrorCodes.WEAK_PASSWORD)
                 password != repeat -> ActionResult.Refused(PASSWORDS_DIFFER)
-                !isValidPhone(phone) -> ActionResult.Refused(ErrorCodes.INVALID_PHONE)
+                creating && !isValidPhone(phone) -> ActionResult.Refused(ErrorCodes.INVALID_PHONE)
                 else -> null
             }
             if (lastResult != null) return
         }
         busy = true
         scope.launch {
-            lastResult = if (creating) {
-                signUp(
-                    SignupRequest(email.trim(), password, firstName.trim(), lastName.trim(), phone.trim()),
-                    rememberMe,
-                )
-            } else {
-                signIn(email, password, rememberMe)
+            when (resetStep) {
+                1 -> {
+                    val res = requestPasswordReset(email)
+                    lastResult = res
+                    if (res == ActionResult.Done) {
+                        resetStep = 2
+                        password = ""
+                        repeat = ""
+                        showMissing = false
+                    }
+                }
+                2 -> {
+                    val res = confirmPasswordReset(email, resetCode, password)
+                    lastResult = res
+                    if (res == ActionResult.Done) {
+                        resetStep = 0
+                        resetCode = ""
+                        password = ""
+                        repeat = ""
+                        showMissing = false
+                        resetNotice = resetSuccessText
+                    }
+                }
+                else -> {
+                    lastResult = if (creating) {
+                        signUp(
+                            SignupRequest(email.trim(), password, firstName.trim(), lastName.trim(), phone.trim()),
+                            rememberMe,
+                        )
+                    } else {
+                        signIn(email, password, rememberMe)
+                    }
+                }
             }
             busy = false
         }
@@ -167,8 +214,18 @@ fun SignInScreen(
             )
             Spacer(Modifier.height(28.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                if (resetStep > 0) {
+                    Text(stringResource(R.string.reset_password_title), style = MaterialTheme.typography.titleMedium)
+                    if (resetStep == 2) {
+                        Text(
+                            stringResource(R.string.reset_code_sent),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 AnimatedVisibility(
-                    visible = creating,
+                    visible = resetStep == 0 && creating,
                     enter = expandVertically() + fadeIn(),
                     exit =
                     shrinkVertically() + fadeOut(),
@@ -209,8 +266,18 @@ fun SignInScreen(
                     isError =
                     showMissing && R.string.email in missing,
                 )
+                if (resetStep == 2) {
+                    Field(
+                        resetCode,
+                        { resetCode = it.filter { ch -> ch.isDigit() }.take(6) },
+                        R.string.reset_code,
+                        Modifier.fillMaxWidth(),
+                        KeyboardType.Number,
+                        isError = showMissing && R.string.reset_code in missing,
+                    )
+                }
                 AnimatedVisibility(
-                    visible = creating,
+                    visible = resetStep == 0 && creating,
                     enter = expandVertically() + fadeIn(),
                     exit =
                     shrinkVertically() + fadeOut(),
@@ -225,20 +292,22 @@ fun SignInScreen(
                         showMissing && R.string.phone in missing,
                     )
                 }
-                Field(
-                    password,
-                    {
-                        password = it
-                    },
-                    R.string.password,
-                    Modifier.fillMaxWidth(),
-                    KeyboardType.Password,
-                    secret = true,
-                    isError =
-                    showMissing && R.string.password in missing,
-                )
+                if (resetStep != 1) {
+                    Field(
+                        password,
+                        {
+                            password = it
+                        },
+                        if (resetStep == 2) R.string.reset_new_password else R.string.password,
+                        Modifier.fillMaxWidth(),
+                        KeyboardType.Password,
+                        secret = true,
+                        isError =
+                        showMissing && (R.string.password in missing || R.string.reset_new_password in missing),
+                    )
+                }
                 AnimatedVisibility(
-                    visible = creating,
+                    visible = (resetStep == 0 && creating) || resetStep == 2,
                     enter = expandVertically() + fadeIn(),
                     exit =
                     shrinkVertically() + fadeOut(),
@@ -256,9 +325,14 @@ fun SignInScreen(
                         showMissing && R.string.password_repeat in missing,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
-                    Text(stringResource(R.string.remember_me), style = MaterialTheme.typography.bodyMedium)
+                if (resetStep == 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
+                        Text(stringResource(R.string.remember_me), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                resetNotice?.let { note ->
+                    Text(note, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 }
                 if (error != null) {
                     Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
@@ -269,19 +343,70 @@ fun SignInScreen(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) {
-                    Text(stringResource(if (creating) R.string.create_account else R.string.sign_in))
+                    Text(
+                        stringResource(
+                            when {
+                                resetStep == 1 -> R.string.reset_send_code
+                                resetStep == 2 -> R.string.reset_confirm_button
+                                creating -> R.string.create_account
+                                else -> R.string.sign_in
+                            },
+                        ),
+                    )
                 }
-                OutlinedButton(
-                    shape = ButtonShape,
-                    onClick = {
-                        creating = !creating
-                        lastResult = null
-                        showMissing = false
+                if (resetStep > 0) {
+                    OutlinedButton(
+                        shape = ButtonShape,
+                        onClick = {
+                            resetStep = 0
+                            lastResult = null
+                            showMissing = false
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                    ) {
+                        Text(stringResource(R.string.back_to_sign_in))
+                    }
+                } else {
+                    OutlinedButton(
+                        shape = ButtonShape,
+                        onClick = {
+                            creating = !creating
+                            lastResult = null
+                            resetNotice = null
+                            showMissing = false
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                    ) {
+                        Text(stringResource(if (creating) R.string.have_account else R.string.create_account))
+                    }
+                    if (!creating) {
+                        TextButton(
+                            onClick = {
+                                lastResult = null
+                                resetNotice = null
+                                showMissing = false
+                                if (passwordResetEnabled) {
+                                    resetStep = 1
+                                } else {
+                                    showUnavailableDialog = true
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        ) {
+                            Text(stringResource(R.string.forgot_password))
+                        }
+                    }
+                }
+            }
+            if (showUnavailableDialog) {
+                AlertDialog(
+                    onDismissRequest = { showUnavailableDialog = false },
+                    title = { Text(stringResource(R.string.password_reset_unavailable_title)) },
+                    text = { Text(stringResource(R.string.password_reset_unavailable_hint)) },
+                    confirmButton = {
+                        TextButton(onClick = { showUnavailableDialog = false }) { Text(stringResource(R.string.ok)) }
                     },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                ) {
-                    Text(stringResource(if (creating) R.string.have_account else R.string.create_account))
-                }
+                )
             }
             Spacer(Modifier.weight(1f).height(32.dp))
             MehCredit(Modifier.padding(vertical = 20.dp), small = true)

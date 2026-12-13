@@ -107,17 +107,15 @@ an outage of a few days costs students only the changes made in that time.
 The app follows the server to one new address (A2).
 
 What is missing is a way to reach the data while the one server is down.
-The options, smallest first. None of them is built; each needs the
-maintainer's decision, and the first two change the sync format.
+Option 1 below is implemented: `ETT_FALLBACK_URLS` lists secondary addresses
+in `GET /api/v1/health`, and the app fails over immediately when a full sync
+fails. The remaining options need the maintainer's decision before building.
 
-1. More than one address for the same server. The university gives the
-   server a second name (another domain, or the faculty's own subdomain),
-   the server lists it in its health answer next to `address`, and the app
-   tries the next one when the first does not answer, with the same rules
-   as A2: HTTPS only, and only when the answer carries the same server id.
-   It helps when a domain or a proxy fails, not when the server itself
-   does. Small: a setting, one field, and the address logic the app
-   already has.
+1. Implemented (December 2026): more than one address for the same server.
+   The server lists `fallbackAddresses` in `/api/v1/health` (`ETT_FALLBACK_URLS`),
+   and when a sync fails completely, the app tries each verified fallback
+   (HTTPS only, matching `serverId`) and retries the sync once. This helps
+   when a domain or a proxy fails, not when the server itself does.
 2. A read-only copy of the timetable somewhere else the university runs,
    such as the faculty's website. The server would publish the dataset
    there after every change, signed with a key only the server has, and

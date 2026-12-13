@@ -28,17 +28,28 @@ class ServerAddressStore(
 ) {
     private val prefs = context.getSharedPreferences("server_address", Context.MODE_PRIVATE)
     private val address = ServerAddress(built) { at ->
-        healthAt(at).also { if (at == current) minimum(it.minAppVersion) }
+        healthAt(at).also {
+            if (at == current) {
+                minimum(it.minAppVersion)
+                passwordReset.value = it.passwordResetEnabled
+                prefs.edit { putBoolean(PASSWORD_RESET_ENABLED, it.passwordResetEnabled) }
+            }
+        }
     }
     private val tooOldNow = MutableStateFlow(appTooOld(appVersion, prefs.getString(MIN_APP_VERSION, null)))
+    private val passwordReset = MutableStateFlow(prefs.getBoolean(PASSWORD_RESET_ENABLED, false))
 
     /** The server needs a newer app: the student is asked to update. */
     val tooOld: StateFlow<Boolean> = tooOldNow.asStateFlow()
+
+    /** Whether the server has email configured for self-service password resets. */
+    val passwordResetEnabled: StateFlow<Boolean> = passwordReset.asStateFlow()
 
     @Volatile private var known = KnownAddress(
         learned = prefs.getString(LEARNED, null),
         builtWith = prefs.getString(BUILT_WITH, null),
         serverId = prefs.getString(SERVER_ID, null),
+        fallbacks = prefs.getString(FALLBACKS, null).orEmpty().lines().filter { it.isNotBlank() },
     )
 
     val current: String get() = address.current(known)
@@ -50,7 +61,24 @@ class ServerAddressStore(
     /** At most every [INTERVAL_MS]: asks the server where it is and follows it if it moved. */
     suspend fun checkIfDue(now: Long = System.currentTimeMillis()) {
         if (now - prefs.getLong(CHECKED_AT, 0L) in 0 until INTERVAL_MS) return
-        val next = address.check(known)
+        saveNext(address.check(known), now)
+    }
+
+    /** Tries known fallback addresses immediately after a sync failure; true when switched. */
+    suspend fun tryFailover(now: Long = System.currentTimeMillis()): Boolean {
+        val before = current
+        val next = address.failover(known)
+        if (address.current(next) == before) return false
+        saveNext(next, now)
+        return true
+    }
+
+    /** Queries `/api/v1/health` right away so sign-in knows whether password reset is enabled. */
+    suspend fun refreshCapabilities(now: Long = System.currentTimeMillis()) {
+        saveNext(address.check(known), now)
+    }
+
+    private fun saveNext(next: KnownAddress, now: Long) {
         if (address.current(next) != current) Log.i(TAG, "The server moved to ${address.current(next)}")
         known = next
         Current.address = current
@@ -58,6 +86,7 @@ class ServerAddressStore(
             putString(LEARNED, next.learned)
             putString(BUILT_WITH, next.builtWith)
             putString(SERVER_ID, next.serverId)
+            putString(FALLBACKS, next.fallbacks.joinToString("\n"))
             putLong(CHECKED_AT, now)
         }
     }
@@ -77,6 +106,8 @@ class ServerAddressStore(
         const val LEARNED = "learned"
         const val BUILT_WITH = "built_with"
         const val SERVER_ID = "server_id"
+        const val FALLBACKS = "fallbacks"
+        const val PASSWORD_RESET_ENABLED = "password_reset_enabled"
         const val CHECKED_AT = "checked_at"
         const val MIN_APP_VERSION = "min_app_version"
 

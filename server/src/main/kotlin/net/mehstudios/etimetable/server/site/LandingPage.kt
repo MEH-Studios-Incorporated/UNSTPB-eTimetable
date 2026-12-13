@@ -3,6 +3,8 @@
 
 package net.mehstudios.etimetable.server.site
 
+import io.ktor.http.CacheControl
+import io.ktor.http.Cookie
 import io.ktor.server.html.respondHtml
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.request.header
@@ -11,38 +13,7 @@ import io.ktor.server.routing.get
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
-import kotlinx.html.FlowContent
-import kotlinx.html.HTML
-import kotlinx.html.a
-import kotlinx.html.body
-import kotlinx.html.dd
-import kotlinx.html.div
-import kotlinx.html.dl
-import kotlinx.html.dt
-import kotlinx.html.footer
-import kotlinx.html.h1
-import kotlinx.html.h2
-import kotlinx.html.h3
-import kotlinx.html.head
-import kotlinx.html.header
-import kotlinx.html.id
-import kotlinx.html.img
-import kotlinx.html.lang
-import kotlinx.html.li
-import kotlinx.html.link
-import kotlinx.html.main
-import kotlinx.html.meta
-import kotlinx.html.nav
-import kotlinx.html.ol
-import kotlinx.html.p
-import kotlinx.html.picture
-import kotlinx.html.section
-import kotlinx.html.span
-import kotlinx.html.strong
-import kotlinx.html.style
-import kotlinx.html.title
-import kotlinx.html.ul
-import kotlinx.html.unsafe
+import kotlinx.html.*
 import net.mehstudios.etimetable.model.Parity
 import net.mehstudios.etimetable.model.Semester
 import net.mehstudios.etimetable.schedule.TeachingCalendar
@@ -51,15 +22,30 @@ import net.mehstudios.etimetable.schedule.shownWeekDay
 import net.mehstudios.etimetable.server.Downloads
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.admin.BASE_STYLES
+import net.mehstudios.etimetable.server.admin.LANG_COOKIE
 import net.mehstudios.etimetable.server.admin.svgIcon
 import kotlin.time.Clock
 
 /** The public page at "/": what the app is, where to get it, and the way to the dashboard. */
 fun Route.siteRoutes(services: Services, downloads: Downloads) {
-    staticResources("/static", "site")
+    staticResources("/static", "site") {
+        cacheControl { _ -> listOf(CacheControl.MaxAge(maxAgeSeconds = 86_400)) }
+    }
     get("/") {
-        // Romanian unless the visitor picks English with the switch; the browser's language is not used.
-        val english = call.request.queryParameters["lang"] == "en"
+        // Romanian unless the visitor picked English with the switch (stored in ett_lang).
+        val langParam = call.request.queryParameters["lang"]?.takeIf { it == "en" || it == "ro" }
+        if (langParam != null) {
+            call.response.cookies.append(
+                Cookie(
+                    name = LANG_COOKIE,
+                    value = langParam,
+                    maxAge = 31_536_000,
+                    path = "/",
+                    extensions = mapOf("SameSite" to "Lax"),
+                ),
+            )
+        }
+        val english = (langParam ?: call.request.cookies[LANG_COOKIE]) == "en"
         val t = if (english) EN else RO
         val semester = services.datasets.current()?.dataset?.semester
         val ticket = semester?.let { weekTicket(it, Clock.System.facultyNow().date, english) }
@@ -424,7 +410,7 @@ private val RO = Texts(
         "și primele rânduri. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, " +
         "emailul, descrierea ta și detaliile orei. Nu păstrează locația, contactele sau date despre utilizare. " +
         "Contul se poate șterge oricând, din aplicație sau de pe această pagină, și odată cu el se șterg " +
-        "și sesizările tale.",
+        "sesizările, voturile din sondaje și răspunsurile la formulare.",
     faculty = "Facultatea de Antreprenoriat, Ingineria și Managementul Afacerilor",
     university = "Universitatea Națională de Știință și Tehnologie POLITEHNICA București",
     developedBy = "Dezvoltată de",
@@ -518,7 +504,7 @@ private val EN = Texts(
         "which carries their title and first lines. If you report a timetable problem, authorized timetable " +
         "staff can see your name, email, description and the class details. It keeps no location, contacts " +
         "or usage tracking. You can delete your account at any time, in the app or from this page, and your " +
-        "reports go with it.",
+        "reports, poll votes and form responses go with it.",
     faculty = "Faculty of Entrepreneurship, Business Engineering and Management",
     university = "National University of Science and Technology POLITEHNICA Bucharest",
     developedBy = "Developed by",

@@ -161,7 +161,7 @@ class AdminEditTest {
                 append("name", "Ioana Marinescu")
                 append("email", "ioana.marinescu@upb.ro")
                 append("office", "EC 210")
-                append("office_hours", "Joi 10:00-12:00 EC210 impare\nVineri 8-10")
+                append("office_hours", "Joi 10:00 - 12:00 EC210 impare\nVineri 8-10")
             },
         )
         assertEquals(HttpStatusCode.Found, saved.status)
@@ -246,6 +246,16 @@ class AdminEditTest {
 
         browser.submitForm("$semester/groups/1549E/rename", parameters { append("code", "1550E") })
         assertEquals("1550E", browser.dataset().groupsById["1549E"]?.code)
+        val added = browser.saveActivity(null) {
+            set("day", "5")
+            set("start", "14:00")
+            set("end", "16:00")
+            set("audience", "1550E/A")
+        }
+        assertEquals(HttpStatusCode.Found, added.status)
+        assertTrue("1550E/A" in browser.get("$semester/subjects/calit").bodyAsText())
+        val addedId = browser.dataset().activities.first { "1549E/A" in it.audience.halfGroupIds }.id
+        browser.submitForm("$semester/activities/${addedId.encodeURLParameter()}/delete", parameters { })
         browser.submitForm("$semester/groups/1549E/rename", parameters { append("code", "1541e") })
         assertEquals("1550E", browser.dataset().groupsById["1549E"]?.code)
 

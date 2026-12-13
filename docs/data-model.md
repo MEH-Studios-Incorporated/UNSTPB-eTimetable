@@ -79,7 +79,7 @@ Student
   registered it, at most 10 per student, removed when the session ends).
 
 Admin
-: id, email, password hash, role (admin, editor or it), whether it is disabled,
+: id, email, password hash, role (admin, editor, it or support), whether it is disabled,
   whether the password is a temporary one to change at the next sign-in, and
   the TOTP secret with the last code step used when two-step sign-in is on.
   Sessions keep their browser, address, start and last activity; every
@@ -110,28 +110,40 @@ API token
 
 Announcement
 : id, title, body (Markdown), published at, author (an admin), optional
-  pinned flag. Every student sees every announcement.
+  pinned flag, optional gallery images, custom action buttons, optional poll
+  and optional form. Every student sees every announcement.
 
 Event
 : id, title, start, optional end, optional place, body (Markdown, may be
   empty), optional link, picture, the picture's width divided by its height,
-  published at. Every student sees every event; the apps get those that end
-  less than 60 days ago. The picture is a path,
+  published at, optional extra gallery images, custom action buttons,
+  optional poll and optional form. Every student sees every event; the apps get those that end
+  less than 60 days ago. The picture (and every gallery picture) is a path,
   `/api/v1/images/<sha-256>.jpg`: the server re-encodes every upload as JPEG
   at most 1600 px on its long side (which drops the camera's metadata,
   location included) and stores it in PostgreSQL by its hash, so a new
   picture is a new address and an old one can be cached for good. A picture
-  no event or draft uses is deleted.
+  no event, announcement or draft uses is deleted.
+
+Poll vote and form response
+: `poll_vote` stores `(poll_id, student_id, option_ids, voted_at)` so a
+  student can change their vote while a poll is open; the dashboard shows
+  only aggregate counts per option. `form_response` enforces at most one
+  submission per student (`UNIQUE(form_id, student_id)`). Forms marked
+  anonymous clear student details when shown or exported in the dashboard,
+  and the built-in support account sees only the total response count. Both
+  tables cascade on student deletion.
 
 Compose draft
 : id, kind (announcement or event), the compose form's fields as JSON (an
-  event's date and times are kept as typed, so a half-filled form survives),
-  for an event the hash of its picture in the same picture table, who
+  event's date and times are kept as typed, and rich attachments travel as
+  `rich_attachments`), for an event the hash of its cover picture, plus
+  `extra_image_hashes` for staged gallery images, who
   created it and who last changed it (emails, copied), creation and last
   change times. A draft needs only a title or a body. Every dashboard
   account sees and can continue every draft; publishing one deletes it. The
   apps and the public API never read drafts, and the cleanup of unused
-  pictures skips a picture a draft holds.
+  pictures skips pictures a draft holds.
 
 Timetable report
 : id, student id, semester id, activity id, description, class snapshot,
@@ -166,9 +178,11 @@ the existing activity editor and dataset sync.
 one JSON document with its `ETag` and the time it was last checked,
 announcements with a read flag, the events as one JSON list with its
 `ETag`, the profile with a flag for changes not yet sent to the
-server, and the change notes. The statements stay within SQLite 3.18, the
-version on Android 8. Event pictures are not in SQLite; the app's image
-cache keeps them.
+server, the change notes, plus cached poll states (`poll_state_cache`),
+submitted form states (`form_submission_cache`), and unfinished local form
+answers (`form_draft`). The statements stay within SQLite 3.18, the
+version on Android 8. Announcement and event pictures are not in SQLite;
+the app's image cache keeps them.
 
 `change_note` holds what a new dataset changed in the student's own
 classes (`ChangeNote` in `schedule/ChangeNotes.kt`), one row per class and
@@ -211,13 +225,17 @@ formats, with Wednesday 28 October 2026 in week 5, as on the mockups.
 
 | Method and path | What it returns |
 | --- | --- |
+| `GET /api/v1/health` | Server health, version, primary `address`, `serverId`, `minAppVersion`, `fallbackAddresses` and `passwordResetEnabled`. |
 | `GET /api/v1/dataset` | The current semester with structure, subjects, professors, rooms and activities. `ETag` for caching. |
 | `GET /api/v1/announcements?before=<id>` | Announcements, newest first, 20 per page; `pinned=true` pages only pinned posts. |
 | `GET /api/v1/events` | Events that end less than 60 days ago, earliest first. `ETag` for caching. |
-| `GET /api/v1/images/<hash>.jpg` | An event's picture, `Cache-Control: public, max-age=31536000, immutable`. |
+| `GET /api/v1/images/<hash>.jpg` | A post picture, `Cache-Control: public, max-age=31536000, immutable`. |
 | `POST /api/v1/auth/signup`, `/login`, `/logout` | Session token. |
+| `POST /api/v1/auth/password-reset/request`, `/confirm` | Optional SMTP 6-digit password reset (`503` when SMTP is off, otherwise `204`). |
 | `GET`, `PUT /api/v1/me` | The student's profile. Erasmus picks are checked for overlaps. `PUT` answers with the profile as stored: classes an import removed since the last save are dropped from it, and an old group that an import removed is kept until the student picks another. |
-| `DELETE /api/v1/me` | Deletes the account and everything stored for it. |
+| `DELETE /api/v1/me` | Deletes the account and everything stored for it, including reports, poll votes and form responses. |
+| `GET /api/v1/polls/{pollId}`, `PUT /vote` | Current poll state (counts empty unless `showResults` is true) and vote save/change while open (`410` once closed). |
+| `GET /api/v1/forms/{formId}/me`, `POST /responses` | Current student's form submission state and one-time submit (`409` on duplicate, `410` once closed, `422` on validation failure). |
 | `POST /api/v1/timetable-reports` | Signed-in student submits `semesterId`, `activityId`, `description`; returns `201` with the report `id`. |
 | `PUT`, `DELETE /api/v1/me/push-tokens/<token>` | Register or remove a device. |
 
