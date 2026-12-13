@@ -20,6 +20,11 @@
     <string name="update_action">Update</string>
     <string name="server_down_since">The server is not answering. Data from %1$s.</string>
     <string name="server_down">The server is not answering. Try again later.</string>
+    <string name="sync_partly">Could not update: %1$s. Pull down to try again.</string>
+    <string name="sync_part_timetable">the timetable</string>
+    <string name="sync_part_announcements">the announcements</string>
+    <string name="sync_part_events">the events</string>
+    <string name="sync_part_profile">your profile</string>
     <string name="offline_never">Offline. Connect once to download the timetable.</string>
     <string name="no_semester">The faculty has not published this semester\'s timetable yet.</string>
 

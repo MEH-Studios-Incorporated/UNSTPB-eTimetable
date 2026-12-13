@@ -17,7 +17,7 @@ IT, and for us, the developers.
 | For | Document |
 | --- | --- |
 | The university's IT | [deploy.md](deploy.md): installing, settings, the address and HTTPS, updates, backups and restoring, the network, troubleshooting |
-| Developers | [brief.md](brief.md) (what the app must do), [architecture.md](architecture.md), [data-model.md](data-model.md) (including the API), [screens.md](screens.md), [design.md](design.md), [roadmap.md](roadmap.md) |
+| Developers | [brief.md](brief.md) (what the app must do), [architecture.md](architecture.md), [data-model.md](data-model.md) (including the API), [screens.md](screens.md), [design.md](design.md), [sync-failures.md](sync-failures.md) (what the app does when the server fails), [roadmap.md](roadmap.md) |
 | Contributors | [../CONTRIBUTING.md](../CONTRIBUTING.md) (building and pull requests), [../AGENTS.md](../AGENTS.md) (the rules every change follows) |
 
 A change that users would notice updates the guide it touches in the same

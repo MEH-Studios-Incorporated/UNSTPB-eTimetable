@@ -259,7 +259,10 @@ there is no connection, with the weekday in lower case as it is
 mid-sentence; nothing else changes. When the phone is online but the last
 sync could not reach the server (the server is down, or answers with an
 error), the same bar says "Serverul nu răspunde. Datele sunt din <date and
-time>" until a sync works.
+time>" until a sync works. When only some parts of the sync failed, it
+names them: "Nu s-au actualizat: anunțurile. Trage în jos pentru a
+încerca din nou." (the parts are the timetable, the announcements, the
+events and the profile).
 
 When the server needs a newer app (its `minAppVersion`), a red bar above
 everything says this version no longer works with the server, with an

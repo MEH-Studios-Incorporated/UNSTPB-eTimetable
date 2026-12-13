@@ -17,6 +17,11 @@
     <string name="update_action">Actualizează</string>
     <string name="server_down_since">Serverul nu răspunde. Datele sunt din %1$s.</string>
     <string name="server_down">Serverul nu răspunde. Încearcă mai târziu.</string>
+    <string name="sync_partly">Nu s-au actualizat: %1$s. Trage în jos pentru a încerca din nou.</string>
+    <string name="sync_part_timetable">orarul</string>
+    <string name="sync_part_announcements">anunțurile</string>
+    <string name="sync_part_events">evenimentele</string>
+    <string name="sync_part_profile">profilul</string>
     <string name="offline_never">Fără internet. Conectează-te o dată ca să descarci orarul.</string>
     <string name="no_semester">Facultatea nu a publicat încă orarul acestui semestru.</string>
 

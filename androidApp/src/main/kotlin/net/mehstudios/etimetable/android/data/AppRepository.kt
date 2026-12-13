@@ -47,8 +47,14 @@ data class AppState(
     /** Changes to the student's classes from the last syncs; the screens pick the ones still shown. */
     val changes: List<ChangeNote> = emptyList(),
     val syncing: Boolean = false,
+    /** Nothing came through in the last sync: no connection, or the server is down. */
     val lastSyncFailed: Boolean = false,
+    /** The parts that failed while the rest came through, so the app can name them. */
+    val partsFailed: Set<SyncPart> = emptySet(),
 )
+
+/** The parts of a sync, each tried on its own. */
+enum class SyncPart { TIMETABLE, ANNOUNCEMENTS, EVENTS, PROFILE }
 
 sealed interface ActionResult {
     data object Done : ActionResult
@@ -113,48 +119,64 @@ class AppRepository(
 
     private suspend fun syncOnce(): Boolean {
         var newEvents = false
-        val ok = withContext(Dispatchers.IO) {
-            try {
+        val tried = mutableSetOf<SyncPart>()
+        val failed = mutableSetOf<SyncPart>()
+        withContext(Dispatchers.IO) {
+            // each part on its own: a timetable this version cannot read must not hold back the
+            // announcement that asks students to update
+            suspend fun part(part: SyncPart, block: suspend () -> Unit) {
+                tried += part
                 try {
-                    checkAddress()
+                    block()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, "Address check failed", e)
+                    Log.w(TAG, "Sync of $part failed", e)
+                    failed += part
                 }
-                endSessionOnServer()
+            }
+            try {
+                checkAddress()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // the address stays as it is; the parts below say whether the server answers
+                Log.w(TAG, "Address check failed", e)
+            }
+            endSessionOnServer()
+            part(SyncPart.TIMETABLE) {
                 val update = sync.refreshDataset()
                 _state.update { it.copy(noSemester = update == DatasetUpdate.NO_SEMESTER) }
-                sync.refreshAnnouncements()
-                newEvents = refreshEvents()
-                session.token()?.let { token ->
+            }
+            part(SyncPart.ANNOUNCEMENTS) { sync.refreshAnnouncements() }
+            part(SyncPart.EVENTS) { newEvents = refreshEvents() }
+            session.token()?.let { token ->
+                part(SyncPart.PROFILE) {
                     try {
                         sync.syncProfile(token)
                     } catch (e: ResponseException) {
+                        // a server error is a failed part, not a refusal
+                        if (e.response.status.value >= 500) throw e
                         // a refused offline change stays marked as unsent; the session may also have ended
                         if (e.response.status.value == 401) signOutLocally()
                         Log.w(TAG, "Profile sync refused", e)
                     }
                 }
-                registerPush()
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Sync failed", e)
-                false
             }
+            registerPush()
         }
         readStore(signedIn = session.token() != null, email = session.email())
-        _state.update { it.copy(lastSyncFailed = !ok) }
+        val nothing = failed == tried
+        _state.update { it.copy(lastSyncFailed = nothing, partsFailed = if (nothing) emptySet() else failed) }
         if (newEvents) prefetchImages(_state.value.events)
-        return ok
+        return failed.isEmpty()
     }
 
     /** A server from before events answers 404; the rest of the sync goes on without them. */
     private suspend fun refreshEvents(): Boolean = try {
         sync.refreshEvents()
     } catch (e: ResponseException) {
+        if (e.response.status.value != 404) throw e
         Log.w(TAG, "Events not available", e)
         false
     }

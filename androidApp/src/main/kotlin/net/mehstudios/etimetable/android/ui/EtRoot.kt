@@ -413,11 +413,17 @@ private fun MainScreen(
             Column(if (tooOld) Modifier else Modifier.statusBarsPadding()) {
                 if (tooOld) UpdateBar(onUpdate)
                 AnimatedVisibility(
-                    visible = !online || state.lastSyncFailed,
+                    visible = !online || state.lastSyncFailed || state.partsFailed.isNotEmpty(),
                     enter = slideInVertically() + fadeIn(),
                     exit =
                     slideOutVertically() + fadeOut(),
-                ) { OfflineBar(state.checkedAt, serverDown = online) }
+                ) {
+                    OfflineBar(
+                        state.checkedAt,
+                        serverDown = online,
+                        partsFailed = if (online && !state.lastSyncFailed) state.partsFailed else emptySet(),
+                    )
+                }
             }
         },
         bottomBar = {

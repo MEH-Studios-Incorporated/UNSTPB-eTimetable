@@ -364,6 +364,13 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- When one part of a sync failed in the Android app (the announcements, for
+  example, answering with an error), the parts after it were not fetched
+  either: a new event or a profile change waited until everything worked
+  again. Each part is now fetched on its own, and the bar under the status
+  bar names the parts that could not be updated ("Could not update: the
+  announcements") instead of saying the server is not answering. A server
+  error on the profile or the events no longer passes without a bar.
 - In English the Announcements tab label was cut to "Announcement" and
   drawn smaller than the others; the tab now says "News".
 - The offline bar in the Android app was drawn over the status bar, on top

@@ -222,6 +222,8 @@ The rule: anything the release does, CI does on every pull request first.
 - A release that changes the API so that older apps break raises
   `MIN_APP_VERSION` in `server/.../ServerIdentity.kt` to the first app
   version that works with it; older apps then ask students to update.
+  A new value in one of the model's enums (`ActivityType`, `Parity`,
+  `StudyLevel`) counts: older apps cannot read a timetable that uses it.
 - Signing keys (the Android upload key, Apple certificates, store API keys)
   live only in the repository's Actions secrets. The maintainer creates and
   stores them. Agents never write secrets.

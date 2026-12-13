@@ -15,16 +15,37 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.toLocalDateTime
 import net.mehstudios.etimetable.android.R
+import net.mehstudios.etimetable.android.data.SyncPart
 import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import kotlin.time.Instant
 
 /**
  * The thin bar of docs/screens.md, shown while there is no connection or, with [serverDown],
- * while the phone is online but the last sync could not reach the server.
+ * while the phone is online but the last sync could not reach the server. [partsFailed], when
+ * the rest of the sync came through, names what did not.
  */
 @Composable
-fun OfflineBar(checkedAt: Instant?, serverDown: Boolean, modifier: Modifier = Modifier) {
-    val text = if (checkedAt == null) {
+fun OfflineBar(
+    checkedAt: Instant?,
+    serverDown: Boolean,
+    modifier: Modifier = Modifier,
+    partsFailed: Set<SyncPart> = emptySet(),
+) {
+    val text = if (partsFailed.isNotEmpty()) {
+        stringResource(
+            R.string.sync_partly,
+            partsFailed.sorted().map {
+                stringResource(
+                    when (it) {
+                        SyncPart.TIMETABLE -> R.string.sync_part_timetable
+                        SyncPart.ANNOUNCEMENTS -> R.string.sync_part_announcements
+                        SyncPart.EVENTS -> R.string.sync_part_events
+                        SyncPart.PROFILE -> R.string.sync_part_profile
+                    },
+                )
+            }.joinToString(", "),
+        )
+    } else if (checkedAt == null) {
         stringResource(if (serverDown) R.string.server_down else R.string.offline_never)
     } else {
         val at = checkedAt.toLocalDateTime(FacultyTimeZone)

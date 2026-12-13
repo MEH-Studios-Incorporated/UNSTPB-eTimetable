@@ -110,6 +110,9 @@ După prima sincronizare, totul merge fără conexiune: orarul, materiile,
 profesorii și anunțurile descărcate. O bară subțire îți spune de când sunt
 datele. Aceeași bară scrie "Serverul nu răspunde" când ai internet, dar
 serverul facultății nu răspunde; orarul de pe telefon merge în continuare.
+Când doar o parte din date nu s-a putut actualiza, bara spune care, de
+exemplu "Nu s-au actualizat: anunțurile". Trage în jos ca să încerci din
+nou.
 Ce schimbi offline (de exemplu o oră adăugată) se trimite când
 revii online.
 
