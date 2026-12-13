@@ -22,7 +22,23 @@ data class Event(
     /** Width divided by height, so a card keeps its size while the picture loads. */
     val imageRatio: Float,
     val publishedAt: Instant,
+    /** Extra gallery pictures shown after the cover [image]. */
+    val gallery: List<PostImage> = emptyList(),
+    val buttons: List<ActionButton> = emptyList(),
+    val poll: PostPoll? = null,
+    val form: PostForm? = null,
 ) {
     /** When it is over: the end, or the start for an event without one. */
     val over: Instant get() = endsAt ?: startsAt
+
+    /** Cover picture followed by any additional gallery images. */
+    val allImages: List<PostImage> get() = listOf(PostImage(image, imageRatio)) + gallery
+
+    /** Custom buttons, or a single button built from the legacy [link] field. */
+    val effectiveButtons: List<ActionButton>
+        get() = if (buttons.isNotEmpty()) {
+            buttons
+        } else {
+            listOfNotNull(link?.takeIf { it.isNotBlank() }?.let { ActionButton("", it, primary = false) })
+        }
 }

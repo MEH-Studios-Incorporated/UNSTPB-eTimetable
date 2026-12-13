@@ -17,7 +17,7 @@ internal const val DRAFTS_VIEW = "view=drafts"
 private const val UNTITLED = "(fără titlu)"
 
 /** Longer than any field the compose forms accept, so a draft never holds more than a post could. */
-private const val MAX_DRAFT_FIELD = 20_000
+private const val MAX_DRAFT_FIELD = 100_000
 
 internal val DraftKind.category: AuditCategory
     get() = if (this == DraftKind.ANNOUNCEMENT) AuditCategory.ANNOUNCEMENTS else AuditCategory.EVENTS
@@ -33,10 +33,14 @@ internal fun draftSubject(kind: DraftKind, title: String): String {
 }
 
 /** Why [form] cannot be kept as a draft, or null. A draft needs only a title or a text. */
-internal fun draftProblem(form: Map<String, String>): String? = when {
+internal fun draftProblem(form: Map<String, String>, lang: AdminLang = AdminLang.RO): String? = when {
     form["title"].isNullOrBlank() && form["body"].isNullOrBlank() ->
-        "Scrie cel puțin un titlu sau un text înainte să salvezi ciorna."
-    form.values.any { it.length > MAX_DRAFT_FIELD } -> "Un câmp are peste 20.000 de caractere."
+        lang.t(
+            "Scrie cel puțin un titlu sau un text înainte să salvezi ciorna.",
+            "Enter at least a title or body text before saving the draft.",
+        )
+    form.values.any { it.length > MAX_DRAFT_FIELD } ->
+        lang.t("Un câmp are peste 20.000 de caractere.", "A field exceeds 20,000 characters.")
     else -> null
 }
 
@@ -53,19 +57,23 @@ internal suspend fun RoutingContext.saveDraft(
     form: Map<String, String>,
     imageHash: String?,
     warning: String?,
+    extraImageHashes: List<String> = emptyList(),
 ) {
-    val (saved, isNew) = services.composeDrafts.save(id, kind, form, imageHash, admin.email)
+    val (saved, isNew) = services.composeDrafts.save(id, kind, form, imageHash, admin.email, extraImageHashes)
     if (isNew) {
         services.audit.record(admin, kind.category, "a salvat ciorna ${draftSubject(kind, form["title"].orEmpty())}")
     }
-    var to = "$list/new?draft=$saved&msg=${"Ciorna a fost salvată.".encodeURLParameter()}"
+    var to = "$list/new?draft=$saved&msg=${admin.lang.t("Ciorna a fost salvată.", "Draft saved.").encodeURLParameter()}"
     if (warning != null) to += "&err=${warning.encodeURLParameter()}"
     call.respondRedirect(to)
 }
 
 /** Where `?draft=` leads once that draft is gone: the Ciorne tab, saying why. */
-internal suspend fun RoutingContext.draftGone(list: String) {
-    val text = "Ciorna nu mai există: cineva a publicat-o sau a șters-o."
+internal suspend fun RoutingContext.draftGone(list: String, lang: AdminLang = AdminLang.RO) {
+    val text = lang.t(
+        "Ciorna nu mai există: cineva a publicat-o sau a șters-o.",
+        "The draft no longer exists: someone published or deleted it.",
+    )
     call.respondRedirect("$list?$DRAFTS_VIEW&err=${text.encodeURLParameter()}")
 }
 
@@ -80,14 +88,15 @@ internal fun Route.draftDeleteRoute(services: Services, kind: DraftKind, path: S
         if (deleted != null) {
             services.audit.record(admin, kind.category, "a șters ciorna ${draftSubject(kind, deleted.title)}")
         }
-        call.respondRedirect("/admin$path?$DRAFTS_VIEW&msg=${"Ciorna a fost ștearsă.".encodeURLParameter()}")
+        val msg = admin.lang.t("Ciorna a fost ștearsă.", "Draft deleted.").encodeURLParameter()
+        call.respondRedirect("/admin$path?$DRAFTS_VIEW&msg=$msg")
     }
 }
 
 /** The Ciorne tab beside a list's other tabs. */
-internal fun NAV.draftsTab(list: String, count: Int, active: Boolean) {
+internal fun NAV.draftsTab(list: String, count: Int, active: Boolean, lang: AdminLang = AdminLang.RO) {
     a(href = "$list?$DRAFTS_VIEW", classes = if (active) "active" else null) {
-        +"Ciorne"
+        +lang.t("Ciorne", "Drafts")
         span("n") { +count.toString() }
     }
 }
@@ -100,14 +109,15 @@ internal fun FlowContent.draftTable(
     drafts: List<ComposeDraft>,
     list: String,
     heads: List<String>,
+    lang: AdminLang = AdminLang.RO,
     cells: TR.(ComposeDraft) -> Unit,
 ) {
     table {
         thead {
             tr {
                 heads.forEach { th { +it } }
-                th { +"Scrisă de" }
-                th { +"Ultima modificare" }
+                th { +lang.t("Scrisă de", "Author") }
+                th { +lang.t("Ultima modificare", "Last updated") }
                 th { }
             }
         }
@@ -117,13 +127,15 @@ internal fun FlowContent.draftTable(
                     cells(d)
                     td { +d.createdBy }
                     td("tnum") {
-                        +shortTime(d.updatedAt)
-                        if (d.updatedBy != d.createdBy) div("hint") { +"de ${d.updatedBy}" }
+                        +shortTime(d.updatedAt, lang)
+                        if (d.updatedBy != d.createdBy) div("hint") { +"${lang.t("de", "by")} ${d.updatedBy}" }
                     }
                     td("actions") {
-                        a(href = "$list/new?draft=${d.id}", classes = "btn secondary") { +"Continuă" }
+                        a(href = "$list/new?draft=${d.id}", classes = "btn secondary") {
+                            +lang.t("Continuă", "Continue")
+                        }
                         +" "
-                        deleteDraftForm(list, d)
+                        deleteDraftForm(list, d, lang = lang)
                     }
                 }
             }
@@ -132,22 +144,32 @@ internal fun FlowContent.draftTable(
 }
 
 /** A draft's title as a link back to its compose page; "(fără titlu)" in grey when it has none. */
-internal fun FlowContent.draftTitle(list: String, draft: ComposeDraft) {
+internal fun FlowContent.draftTitle(list: String, draft: ComposeDraft, lang: AdminLang = AdminLang.RO) {
     a(href = "$list/new?draft=${draft.id}", classes = if (draft.title.isEmpty()) "untitled" else null) {
-        +draft.title.ifEmpty { UNTITLED }
+        +draft.title.ifEmpty { lang.t(UNTITLED, "(untitled)") }
     }
 }
 
-internal fun FlowContent.deleteDraftForm(list: String, draft: ComposeDraft, label: String = "Șterge") {
+internal fun FlowContent.deleteDraftForm(
+    list: String,
+    draft: ComposeDraft,
+    label: String? = null,
+    lang: AdminLang = AdminLang.RO,
+) {
+    val btnLabel = label ?: lang.t("Șterge", "Delete")
     form(action = "$list/drafts/${draft.id}/delete", method = FormMethod.post, classes = "inline") {
-        onSubmit = "return confirm('Ștergi ciorna? Nu se poate anula.')"
-        button(classes = "danger") { +label }
+        val confirmText = lang.t("Ștergi ciorna? Nu se poate anula.", "Delete this draft? This cannot be undone.")
+        onSubmit = "return confirm('$confirmText')"
+        button(classes = "danger") { +btnLabel }
     }
 }
 
 /** " · Ciornă, salvată azi 10:21 de ana@...", after the list's name above a compose page. */
-internal fun FlowContent.draftContext(draft: ComposeDraft) {
-    +" · Ciornă, salvată ${shortTime(draft.updatedAt)} de ${draft.updatedBy}"
+internal fun FlowContent.draftContext(draft: ComposeDraft, lang: AdminLang = AdminLang.RO) {
+    +lang.t(
+        " · Ciornă, salvată ${shortTime(draft.updatedAt, lang)} de ${draft.updatedBy}",
+        " · Draft, saved ${shortTime(draft.updatedAt, lang)} by ${draft.updatedBy}",
+    )
 }
 
 /** Keeps the draft's id in the compose form, so saving again changes the same draft. */

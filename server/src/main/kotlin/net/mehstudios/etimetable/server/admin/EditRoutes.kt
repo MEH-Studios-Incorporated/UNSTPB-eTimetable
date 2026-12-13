@@ -44,10 +44,16 @@ import java.util.UUID
 fun Route.editRoutes(services: Services) {
     // the sidebar's entries open the current semester
     listOf("subjects", "professors", "rooms").forEach { part ->
-        page("/$part", services) { _ ->
+        page("/$part", services) { admin ->
+            val lang = admin.lang
             val id = services.datasets.current()?.semesterId
                 ?: return@page call.respondRedirect(
-                    "/admin/semesters?err=${"Niciun semestru nu este curent încă.".encodeURLParameter()}",
+                    "/admin/semesters?err=${
+                        lang.t(
+                            "Niciun semestru nu este curent încă.",
+                            "No semester is active yet.",
+                        ).encodeURLParameter()
+                    }",
                 )
             call.respondRedirect(linkTo("/admin/semesters/$id/$part", call.request.queryParameters, emptyMap()))
         }
@@ -80,25 +86,34 @@ private val codePattern = Regex("[\\p{L}0-9-]+")
 
 private fun Route.groupRoutes(services: Services) {
     action("/semesters/{id}/groups", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
         val code = form["code"].orEmpty().trim()
         val series = dataset.series.firstOrNull { it.id == form["series"] }
         val problem = when {
-            series == null -> "Alege seria."
-            !codePattern.matches(code) -> "Codul grupei are doar litere, cifre și cratimă, de exemplu 1543E."
+            series == null -> lang.t("Alege seria.", "Choose the series.")
+            !codePattern.matches(code) -> lang.t(
+                "Codul grupei are doar litere, cifre și cratimă, de exemplu 1543E.",
+                "Group code may only use letters, digits, and hyphens, for example 1543E.",
+            )
             // the import matches groups by code, so two that differ only in case would split one group
             dataset.groups.any { it.code.equals(code, ignoreCase = true) || it.id == code } ->
-                "Grupa $code există deja."
+                lang.t("Grupa $code există deja.", "Group $code already exists.")
             else -> null
         }
         if (problem != null) return@action call.respondRedirect("${dataset.base()}?${err(problem)}#groups")
         services.save(dataset.copy(groups = dataset.groups + Group(code, series!!.id, code)))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a adăugat grupa $code")
-        call.respondRedirect("${dataset.base()}/groups/${code.encodeURLParameter()}?${msg("Grupa a fost adăugată.")}")
+        call.respondRedirect(
+            "${dataset.base()}/groups/${code.encodeURLParameter()}?${msg(
+                lang.t("Grupa a fost adăugată.", "Group added."),
+            )}",
+        )
     }
 
     action("/semesters/{id}/groups/{group}/halves", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val group = dataset.groupsById[call.parameters["group"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
@@ -106,43 +121,55 @@ private fun Route.groupRoutes(services: Services) {
         val id = "${group.id}/$suffix"
         val page = "${dataset.base()}/groups/${group.id.encodeURLParameter()}"
         val problem = when {
-            !codePattern.matches(suffix) -> "Semigrupa are doar litere, cifre și cratimă, de exemplu A."
+            !codePattern.matches(suffix) -> lang.t(
+                "Semigrupa are doar litere, cifre și cratimă, de exemplu A.",
+                "Half-group may only use letters, digits, and hyphens, for example A.",
+            )
             dataset.halfGroups.any { it.groupId == group.id && it.suffix.equals(suffix, ignoreCase = true) } ||
-                id in dataset.halfGroupsById -> "Semigrupa ${group.code}/$suffix există deja."
+                id in dataset.halfGroupsById ->
+                lang.t(
+                    "Semigrupa ${group.code}/$suffix există deja.",
+                    "Half-group ${group.code}/$suffix already exists.",
+                )
             else -> null
         }
         if (problem != null) return@action call.respondRedirect("$page?${err(problem)}")
         services.save(dataset.copy(halfGroups = dataset.halfGroups + HalfGroup(id, group.id, suffix)))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a adăugat semigrupa ${group.code}/$suffix")
-        call.respondRedirect("$page?${msg("Semigrupa a fost adăugată.")}")
+        call.respondRedirect("$page?${msg(lang.t("Semigrupa a fost adăugată.", "Half-group added."))}")
     }
 
     // only the code changes: activities and students keep pointing at the group's id
     action("/semesters/{id}/groups/{group}/rename", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val group = dataset.groupsById[call.parameters["group"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val code = call.receiveParameters()["code"].orEmpty().trim()
         val page = "${dataset.base()}/groups/${group.id.encodeURLParameter()}"
         val problem = when {
-            !codePattern.matches(code) -> "Codul grupei are doar litere, cifre și cratimă, de exemplu 1543E."
+            !codePattern.matches(code) -> lang.t(
+                "Codul grupei are doar litere, cifre și cratimă, de exemplu 1543E.",
+                "Group code may only use letters, digits, and hyphens, for example 1543E.",
+            )
             dataset.groups.any { it.id != group.id && (it.code.equals(code, ignoreCase = true) || it.id == code) } ->
-                "Grupa $code există deja."
+                lang.t("Grupa $code există deja.", "Group $code already exists.")
             else -> null
         }
         if (problem != null) return@action call.respondRedirect("$page?${err(problem)}")
         services.save(dataset.copy(groups = dataset.groups.map { if (it.id == group.id) it.copy(code = code) else it }))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a redenumit grupa ${group.code} în $code")
-        call.respondRedirect("$page?${msg("Grupa se numește acum $code.")}")
+        call.respondRedirect("$page?${msg(lang.t("Grupa se numește acum $code.", "Group renamed to $code."))}")
     }
 
     action("/semesters/{id}/groups/{group}/delete", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val group = dataset.groupsById[call.parameters["group"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val halves = dataset.halfGroups.filter { it.groupId == group.id }.mapTo(mutableSetOf()) { it.id }
         val page = "${dataset.base()}/groups/${group.id.encodeURLParameter()}"
-        inUse(services, dataset, group.id, halves)?.let { return@action call.respondRedirect("$page?${err(it)}") }
+        inUse(services, dataset, group.id, halves, lang)?.let { return@action call.respondRedirect("$page?${err(it)}") }
         services.save(
             dataset.copy(
                 groups = dataset.groups.filterNot { it.id == group.id },
@@ -150,11 +177,16 @@ private fun Route.groupRoutes(services: Services) {
             ),
         )
         services.audit.record(admin, AuditCategory.TIMETABLE, "a șters grupa ${group.code}")
-        call.respondRedirect("${dataset.base()}?${msg("Grupa ${group.code} a fost ștearsă.")}#groups")
+        call.respondRedirect(
+            "${dataset.base()}?${msg(
+                lang.t("Grupa ${group.code} a fost ștearsă.", "Group ${group.code} deleted."),
+            )}#groups",
+        )
     }
 
     // the half-group's id has a slash, so it comes in the form rather than the path
     action("/semesters/{id}/groups/{group}/halves/delete", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val group = dataset.groupsById[call.parameters["group"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
@@ -162,10 +194,19 @@ private fun Route.groupRoutes(services: Services) {
             ?.takeIf { it.groupId == group.id }
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val page = "${dataset.base()}/groups/${group.id.encodeURLParameter()}"
-        inUse(services, dataset, null, setOf(half.id))?.let { return@action call.respondRedirect("$page?${err(it)}") }
+        inUse(services, dataset, null, setOf(half.id), lang)?.let {
+            return@action call.respondRedirect("$page?${err(it)}")
+        }
         services.save(dataset.copy(halfGroups = dataset.halfGroups.filterNot { it.id == half.id }))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a șters semigrupa ${group.code}/${half.suffix}")
-        call.respondRedirect("$page?${msg("Semigrupa ${group.code}/${half.suffix} a fost ștearsă.")}")
+        call.respondRedirect(
+            "$page?${msg(
+                lang.t(
+                    "Semigrupa ${group.code}/${half.suffix} a fost ștearsă.",
+                    "Half-group ${group.code}/${half.suffix} deleted.",
+                ),
+            )}",
+        )
     }
 }
 
@@ -173,18 +214,53 @@ private fun Route.groupRoutes(services: Services) {
  * Why a group or half-groups cannot be deleted yet, or null. A student whose group
  * disappeared could not save their profile any more, and an activity would lose its students.
  */
-private suspend fun inUse(services: Services, dataset: Dataset, groupId: String?, halves: Set<String>): String? {
+private suspend fun inUse(
+    services: Services,
+    dataset: Dataset,
+    groupId: String?,
+    halves: Set<String>,
+    lang: AdminLang = AdminLang.RO,
+): String? {
     val activities = dataset.activities.count { a ->
         (groupId != null && groupId in a.audience.groupIds) || a.audience.halfGroupIds.any { it in halves }
     }
     if (activities > 0) {
-        return "Are încă $activities ${plural(activities, "activitate", "activități")}; mută-le sau șterge-le întâi."
+        return lang.t(
+            "Are încă $activities ${plural(
+                activities,
+                "activitate",
+                "activități",
+                "activity",
+                "activities",
+                lang,
+            )}; mută-le sau șterge-le întâi.",
+            "Still used by $activities ${plural(
+                activities,
+                "activitate",
+                "activități",
+                "activity",
+                "activities",
+                lang,
+            )}; move or delete them first.",
+        )
     }
     val students = services.accounts.timetableChoices().count { profile ->
         val national = profile.enrollment as? Enrollment.National
         national != null && (national.groupId == groupId || national.halfGroupId in halves)
     }
-    if (students > 0) return "$students ${plural(students, "student și-a ales-o", "studenți și-au ales-o")}."
+    if (students > 0) {
+        return lang.t(
+            "$students ${plural(
+                students,
+                "student și-a ales-o",
+                "studenți și-au ales-o",
+                "student",
+                "students",
+                lang,
+            )}.",
+            "$students ${plural(students, "student", "studenți", "student has", "students have", lang)} selected it.",
+        )
+    }
     return null
 }
 
@@ -192,6 +268,7 @@ private suspend fun inUse(services: Services, dataset: Dataset, groupId: String?
 
 private fun Route.subjectRoutes(services: Services) {
     page("/semesters/{id}/subjects", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@page call.respond(HttpStatusCode.NotFound)
         val query = call.parameters["q"].orEmpty().trim()
         val programme = call.parameters["programme"].orEmpty()
@@ -208,28 +285,34 @@ private fun Route.subjectRoutes(services: Services) {
         }
         val paging = call.parameters.paging(subjects.size)
         call.respondHtml {
-            adminPage("Materii", admin, Section.SUBJECTS, context = { semesterLink(dataset) }) {
+            adminPage(lang.t("Materii", "Subjects"), admin, Section.SUBJECTS, context = {
+                semesterLink(dataset, lang)
+            }) {
                 tableCard(
-                    filters = { subjectFilters(dataset, query, programme, year) },
-                    footer = { pager(paging, "${dataset.base()}/subjects", call.request.queryParameters) },
+                    filters = { subjectFilters(dataset, query, programme, year, lang) },
+                    footer = { pager(paging, "${dataset.base()}/subjects", call.request.queryParameters, lang) },
                 ) {
                     if (subjects.isEmpty()) {
                         emptyState(
-                            "Nicio materie",
+                            lang.t("Nicio materie", "No subjects"),
                             if (dataset.subjects.isEmpty()) {
-                                "Materiile apar după importul orarului."
+                                lang.t(
+                                    "Materiile apar după importul orarului.",
+                                    "Subjects appear after importing the timetable.",
+                                )
                             } else {
-                                "Schimbă filtrele."
+                                lang.t("Schimbă filtrele.", "Adjust the filters.")
                             },
                         )
                     } else {
-                        subjectTable(dataset, paging.slice(subjects))
+                        subjectTable(dataset, paging.slice(subjects), lang)
                     }
                 }
             }
         }
     }
     page("/semesters/{id}/subjects/{subject}", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@page call.respond(HttpStatusCode.NotFound)
         val subject = dataset.subjectsById[call.parameters["subject"].orEmpty()]
             ?: return@page call.respond(HttpStatusCode.NotFound)
@@ -237,18 +320,20 @@ private fun Route.subjectRoutes(services: Services) {
         val activities = dataset.activities.filter { it.subjectId == subject.id }
         call.respondHtml {
             adminPage(
-                subject.name.ro,
+                subject.name.get(lang.code),
                 admin,
                 Section.SUBJECTS,
                 context = {
-                    a(href = "${dataset.base()}/subjects") { +"Materii" }
-                    +" · ${dataset.programmes.firstOrNull { it.id == subject.programmeId }?.code}, anul ${subject.year}"
+                    a(href = "${dataset.base()}/subjects") { +lang.t("Materii", "Subjects") }
+                    +" · ${dataset.programmes.firstOrNull {
+                        it.id == subject.programmeId
+                    }?.code}, ${lang.t("anul", "year")} ${subject.year}"
                 },
                 actions = {
                     a(
                         href = "${dataset.base()}/activities/new?subject=${subject.id.encodeURLParameter()}",
                         classes = "btn",
-                    ) { +"Adaugă activitate" }
+                    ) { +lang.t("Adaugă activitate", "Add activity") }
                 },
             ) {
                 notice(msg)
@@ -261,29 +346,29 @@ private fun Route.subjectRoutes(services: Services) {
                     ) {
                         h2 {
                             style = "margin-top: 0"
-                            +"Numele materiei"
+                            +lang.t("Numele materiei", "Subject name")
                         }
-                        field("name_ro", "În română") {
+                        field("name_ro", lang.t("În română", "In Romanian")) {
                             textInput(name = "name_ro") {
                                 id = "name_ro"
                                 required = true
                                 value = subject.name.ro
                             }
                         }
-                        field("name_en", "În engleză") {
+                        field("name_en", lang.t("În engleză", "In English")) {
                             textInput(name = "name_en") {
                                 id = "name_en"
                                 value = subject.name.en
                             }
                         }
-                        field("code", "Cod") {
+                        field("code", lang.t("Cod", "Code")) {
                             textInput(name = "code") {
                                 id = "code"
                                 required = true
                                 value = subject.code
                             }
                         }
-                        div("form-actions") { button { +"Salvează" } }
+                        div("form-actions") { button { +lang.t("Salvează", "Save") } }
                     }
                     form(
                         action = "${dataset.base()}/subjects/${subject.id.encodeURLParameter()}/assign",
@@ -292,42 +377,50 @@ private fun Route.subjectRoutes(services: Services) {
                     ) {
                         h2 {
                             style = "margin-top: 0"
-                            +"Profesor pentru mai multe activități"
+                            +lang.t("Profesor pentru mai multe activități", "Professor for multiple activities")
                         }
                         p("hint") {
-                            +"De exemplu asistentul tuturor laboratoarelor, când orarul facultății nu îl trece."
+                            +lang.t(
+                                "De exemplu asistentul tuturor laboratoarelor, când orarul facultății nu îl trece.",
+                                "For example the lab assistant for all labs, when the faculty sheet omits them.",
+                            )
                         }
-                        field("type", "Activitățile de tip") {
+                        field("type", lang.t("Activitățile de tip", "Activities of type")) {
                             select {
                                 id = "type"
                                 name = "type"
-                                TYPE_NAMES.forEach { (type, label) ->
+                                ActivityType.entries.forEach { type ->
                                     option {
                                         value = type.name
                                         selected = type == ActivityType.LAB
-                                        +label
+                                        +typeName(type, lang)
                                     }
                                 }
                             }
                         }
-                        field("professor", "Profesor") { professorSelect(dataset, null, "professor") }
+                        field("professor", lang.t("Profesor", "Professor")) {
+                            professorSelect(dataset, null, "professor", lang)
+                        }
                         label("check") {
                             checkBoxInput(name = "only_empty") { checked = true }
-                            +"Doar unde nu e trecut nimeni"
+                            +lang.t("Doar unde nu e trecut nimeni", "Only where none is set")
                         }
-                        div("form-actions") { button(classes = "secondary") { +"Trece profesorul" } }
+                        div("form-actions") {
+                            button(classes = "secondary") { +lang.t("Trece profesorul", "Assign professor") }
+                        }
                     }
                 }
                 h2 {
-                    +"Activități"
+                    +lang.t("Activități", "Activities")
                     span("count") { +activities.size.toString() }
                 }
-                activityTable(dataset, activities, showSubject = false)
+                activityTable(dataset, activities, showSubject = false, lang = lang)
             }
         }
     }
 
     action("/semesters/{id}/subjects/{subject}", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val subject = dataset.subjectsById[call.parameters["subject"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
@@ -339,7 +432,9 @@ private fun Route.subjectRoutes(services: Services) {
         if (ro.isEmpty() ||
             code.isEmpty()
         ) {
-            return@action call.respondRedirect("$back?${err("Numele și codul sunt obligatorii.")}")
+            return@action call.respondRedirect(
+                "$back?${err(lang.t("Numele și codul sunt obligatorii.", "Name and code are required."))}",
+            )
         }
         services.save(
             dataset.copy(
@@ -355,10 +450,11 @@ private fun Route.subjectRoutes(services: Services) {
             ),
         )
         services.audit.record(admin, AuditCategory.TIMETABLE, "a modificat materia $code, $ro")
-        call.respondRedirect("$back?${msg("Materia a fost salvată.")}")
+        call.respondRedirect("$back?${msg(lang.t("Materia a fost salvată.", "Subject saved."))}")
     }
 
     action("/semesters/{id}/subjects/{subject}/assign", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val subject = dataset.subjectsById[call.parameters["subject"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
@@ -383,9 +479,11 @@ private fun Route.subjectRoutes(services: Services) {
             AuditCategory.TIMETABLE,
             "a schimbat profesorul la $changed activități de ${TYPE_NAMES[type]?.lowercase()}, ${subject.name.ro}",
         )
-        call.respondRedirect(
-            "$back?${msg("Am schimbat profesorul la $changed ${if (changed == 1) "activitate" else "activități"}.")}",
+        val doneMsg = lang.t(
+            "Am schimbat profesorul la $changed ${if (changed == 1) "activitate" else "activități"}.",
+            "Assigned professor to $changed ${if (changed == 1) "activity" else "activities"}.",
         )
+        call.respondRedirect("$back?${msg(doneMsg)}")
     }
 }
 
@@ -393,6 +491,7 @@ private fun Route.subjectRoutes(services: Services) {
 
 private fun Route.professorRoutes(services: Services) {
     page("/semesters/{id}/professors", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@page call.respond(HttpStatusCode.NotFound)
         val query = call.parameters["q"].orEmpty().trim()
         val (msg, err) = message()
@@ -409,7 +508,9 @@ private fun Route.professorRoutes(services: Services) {
             .sortedBy { TimetableSheet.fold(it.name) }
         val paging = call.parameters.paging(professors.size)
         call.respondHtml {
-            adminPage("Profesori", admin, Section.PROFESSORS, context = { semesterLink(dataset) }) {
+            adminPage(lang.t("Profesori", "Professors"), admin, Section.PROFESSORS, context = {
+                semesterLink(dataset, lang)
+            }) {
                 notice(msg)
                 notice(err, error = true)
                 tableCard(
@@ -417,46 +518,50 @@ private fun Route.professorRoutes(services: Services) {
                         form(action = "${dataset.base()}/professors", method = FormMethod.get, classes = "filters") {
                             searchInput(name = "q") {
                                 value = query
-                                placeholder = "Caută după nume sau email"
-                                attributes["aria-label"] = "Caută după nume sau email"
+                                val ph = lang.t("Caută după nume sau email", "Search by name or email")
+                                placeholder = ph
+                                attributes["aria-label"] = ph
                             }
                             label("check") {
                                 checkBoxInput(name = "no_email") { checked = noEmail }
-                                +"Fără email"
+                                +lang.t("Fără email", "No email")
                             }
                             label("check") {
                                 checkBoxInput(name = "idle") { checked = idle }
-                                +"Fără activități"
+                                +lang.t("Fără activități", "No activities")
                             }
-                            button(classes = "secondary") { +"Filtrează" }
+                            button(classes = "secondary") { +lang.t("Filtrează", "Filter") }
                         }
                     },
-                    footer = { pager(paging, "${dataset.base()}/professors", call.request.queryParameters) },
+                    footer = { pager(paging, "${dataset.base()}/professors", call.request.queryParameters, lang) },
                 ) {
                     if (professors.isEmpty()) {
                         emptyState(
-                            "Niciun profesor",
+                            lang.t("Niciun profesor", "No professors"),
                             if (query.isEmpty()) {
-                                "Adaugă unul mai jos sau importă orarul."
+                                lang.t(
+                                    "Adaugă unul mai jos sau importă orarul.",
+                                    "Add one below or import the timetable.",
+                                )
                             } else {
-                                "Nimeni nu se potrivește căutării."
+                                lang.t("Nimeni nu se potrivește căutării.", "Nobody matches your search.")
                             },
                         )
                     } else {
-                        professorTable(dataset, paging.slice(professors))
+                        professorTable(dataset, paging.slice(professors), lang)
                     }
                 }
-                h2 { +"Profesor nou" }
+                h2 { +lang.t("Profesor nou", "New professor") }
                 form(action = "${dataset.base()}/professors", method = FormMethod.post, classes = "card") {
                     div("cols") {
                         style = "gap: 0 16px"
-                        field("title", "Titlu") {
+                        field("title", lang.t("Titlu", "Title")) {
                             textInput(name = "title") {
                                 id = "title"
                                 placeholder = "As. dr. ing."
                             }
                         }
-                        field("name", "Nume") {
+                        field("name", lang.t("Nume", "Name")) {
                             textInput(name = "name") {
                                 id = "name"
                                 required = true
@@ -467,18 +572,21 @@ private fun Route.professorRoutes(services: Services) {
                             emailInput(name = "email") { id = "email" }
                         }
                     }
-                    div("form-actions") { button { +"Adaugă profesorul" } }
+                    div("form-actions") { button { +lang.t("Adaugă profesorul", "Add professor") } }
                 }
             }
         }
     }
 
     action("/semesters/{id}/professors", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
         val name = form["name"].orEmpty().trim()
         val list = "${dataset.base()}/professors"
-        if (name.isEmpty()) return@action call.respondRedirect("$list?${err("Numele este obligatoriu.")}")
+        if (name.isEmpty()) {
+            return@action call.respondRedirect("$list?${err(lang.t("Numele este obligatoriu.", "Name is required."))}")
+        }
         val base = TimetableSheet.slug(name).ifEmpty { "profesor" }
         val id = generateSequence(1) { it + 1 }.map {
             if (it ==
@@ -493,7 +601,9 @@ private fun Route.professorRoutes(services: Services) {
             Professor(id, form["title"].orEmpty().trim(), name, form["email"].orEmpty().trim().ifEmpty { null })
         services.save(dataset.copy(professors = dataset.professors + professor))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a adăugat profesorul $name")
-        call.respondRedirect("$list/${id.encodeURLParameter()}?${msg("Profesorul a fost adăugat.")}")
+        call.respondRedirect(
+            "$list/${id.encodeURLParameter()}?${msg(lang.t("Profesorul a fost adăugat.", "Professor added."))}",
+        )
     }
 
     page("/semesters/{id}/professors/{professor}", services) { admin ->
@@ -504,24 +614,30 @@ private fun Route.professorRoutes(services: Services) {
     }
 
     action("/semesters/{id}/professors/{professor}", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val professor = dataset.professorsById[call.parameters["professor"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
         val name = form["name"].orEmpty().trim()
         try {
-            if (name.isEmpty()) throw AdminFormError("Numele este obligatoriu.")
+            if (name.isEmpty()) throw AdminFormError(lang.t("Numele este obligatoriu.", "Name is required."))
             var next = dataset
             val officeRoom = form["office"].orEmpty().let { text ->
                 next.withRoom(text).also { next = it.first }.second
             }
             val hours = form["office_hours"].orEmpty().lines().filter { it.isNotBlank() }.mapIndexed { i, line ->
                 try {
-                    val (hour, withRoom) = parseOfficeHour(next, line)
+                    val (hour, withRoom) = parseOfficeHour(next, line, lang)
                     next = withRoom
                     hour
                 } catch (e: IllegalArgumentException) {
-                    throw AdminFormError("Consultații, rândul ${i + 1}: ${e.message}")
+                    throw AdminFormError(
+                        lang.t(
+                            "Consultații, rândul ${i + 1}: ${e.message}",
+                            "Office hours, line ${i + 1}: ${e.message}",
+                        ),
+                    )
                 }
             }
             val changed = professor.copy(
@@ -534,7 +650,9 @@ private fun Route.professorRoutes(services: Services) {
             services.save(next.copy(professors = next.professors.map { if (it.id == professor.id) changed else it }))
             services.audit.record(admin, AuditCategory.TIMETABLE, "a modificat profesorul ${changed.name}")
             call.respondRedirect(
-                "${dataset.base()}/professors/${professor.id.encodeURLParameter()}?${msg("Profesorul a fost salvat.")}",
+                "${dataset.base()}/professors/${professor.id.encodeURLParameter()}?${
+                    msg(lang.t("Profesorul a fost salvat.", "Professor saved."))
+                }",
             )
         } catch (e: AdminFormError) {
             call.respondHtml(HttpStatusCode.UnprocessableEntity) {
@@ -544,12 +662,15 @@ private fun Route.professorRoutes(services: Services) {
     }
 
     action("/semesters/{id}/professors/{professor}/delete", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val id = call.parameters["professor"].orEmpty()
         val list = "${dataset.base()}/professors"
         if (dataset.activities.any { it.professorId == id }) {
             return@action call.respondRedirect(
-                "$list/${id.encodeURLParameter()}?${err("Profesorul are încă activități.")}",
+                "$list/${id.encodeURLParameter()}?${
+                    err(lang.t("Profesorul are încă activități.", "The professor still has activities."))
+                }",
             )
         }
         services.save(dataset.copy(professors = dataset.professors.filterNot { it.id == id }))
@@ -558,31 +679,32 @@ private fun Route.professorRoutes(services: Services) {
             AuditCategory.TIMETABLE,
             "a șters profesorul ${dataset.professorsById[id]?.name ?: id}",
         )
-        call.respondRedirect("$list?${msg("Profesorul a fost șters.")}")
+        call.respondRedirect("$list?${msg(lang.t("Profesorul a fost șters.", "Professor deleted."))}")
     }
 }
 
 private fun HTML.professorPage(admin: Admin, dataset: Dataset, professor: Professor, form: Parameters, error: String?) {
+    val lang = admin.lang
     val activities = dataset.activities.filter { it.professorId == professor.id }
     val path = "${dataset.base()}/professors/${professor.id.encodeURLParameter()}"
     adminPage(
         professor.displayName,
         admin,
         Section.PROFESSORS,
-        context = { a(href = "${dataset.base()}/professors") { +"Profesori" } },
+        context = { a(href = "${dataset.base()}/professors") { +lang.t("Profesori", "Professors") } },
     ) {
         notice(form["msg"])
         notice(form["err"] ?: error, error = true)
         form(action = path, method = FormMethod.post, classes = "card") {
             div("cols") {
                 style = "gap: 0 16px"
-                field("title", "Titlu") {
+                field("title", lang.t("Titlu", "Title")) {
                     textInput(name = "title") {
                         id = "title"
                         value = form["title"] ?: professor.title
                     }
                 }
-                field("name", "Nume") {
+                field("name", lang.t("Nume", "Name")) {
                     textInput(name = "name") {
                         id = "name"
                         required = true
@@ -595,30 +717,38 @@ private fun HTML.professorPage(admin: Admin, dataset: Dataset, professor: Profes
                         value = form["email"] ?: professor.email.orEmpty()
                     }
                 }
-                field("office", "Birou") {
+                field("office", lang.t("Birou", "Office")) {
                     roomInput(
                         dataset,
                         "office",
                         form["office"] ?: dataset.roomsById[professor.officeRoomId]?.code.orEmpty(),
+                        lang,
                     )
                 }
             }
-            field("office_hours", "Consultații") {
+            field("office_hours", lang.t("Consultații", "Office hours")) {
                 textArea {
                     id = "office_hours"
                     name = "office_hours"
                     style = "min-height: 90px"
-                    +(form["office_hours"] ?: professor.officeHours.joinToString("\n") { officeHourText(dataset, it) })
+                    +(
+                        form["office_hours"]
+                            ?: professor.officeHours.joinToString("\n") { officeHourText(dataset, it, lang) }
+                        )
                 }
                 p("hint") {
-                    +"Câte una pe rând: ziua, orele, sala și, dacă e cazul, pare sau impare. "
-                    +"De exemplu: Miercuri 14:00-16:00 EC210 impare"
+                    +lang.t(
+                        "Câte una pe rând: ziua, orele, sala și, dacă e cazul, pare sau impare. " +
+                            "De exemplu: Miercuri 14:00-16:00 EC210 impare",
+                        "One per line: day, hours, room and, if applicable, even or odd. " +
+                            "For example: Wednesday 14:00-16:00 EC210 odd",
+                    )
                 }
             }
-            div("form-actions") { button { +"Salvează" } }
+            div("form-actions") { button { +lang.t("Salvează", "Save") } }
         }
         h2 {
-            +"Activități"
+            +lang.t("Activități", "Activities")
             span("count") { +activities.size.toString() }
         }
         val colours = subjectColours(dataset)
@@ -631,40 +761,59 @@ private fun HTML.professorPage(admin: Admin, dataset: Dataset, professor: Profes
                     colours,
                     a,
                     activityHref(dataset, a, back),
-                    who = audience(dataset, a),
+                    who = audience(dataset, a, lang),
+                    lang = lang,
                 )
-            } + professor.officeHours.mapIndexed { i, hour -> officeEntry(dataset, professor, hour, i, "Consultații") },
+            } + professor.officeHours.mapIndexed { i, hour ->
+                officeEntry(dataset, professor, hour, i, lang.t("Consultații", "Office hours"), lang)
+            },
             TeachingCalendar(dataset.semester),
             path,
             query,
+            lang = lang,
         )
         if (activities.isEmpty()) {
             form(action = "$path/delete", method = FormMethod.post) {
                 style = "margin-top: 16px"
-                onSubmit = "return confirm('Ștergi profesorul?')"
-                button(classes = "danger") { +"Șterge profesorul" }
+                onSubmit = "return confirm('${lang.t("Ștergi profesorul?", "Delete this professor?")}')"
+                button(classes = "danger") { +lang.t("Șterge profesorul", "Delete professor") }
             }
         }
     }
 }
 
 /** "Miercuri 14:00-16:00 EC210 impare" */
-private fun officeHourText(dataset: Dataset, hour: OfficeHour): String = listOfNotNull(
-    DAY_NAMES[hour.slot.isoDay - 1],
+private fun officeHourText(dataset: Dataset, hour: OfficeHour, lang: AdminLang = AdminLang.RO): String = listOfNotNull(
+    dayName(hour.slot.isoDay, lang),
     "${hour.slot.start}-${hour.slot.end}",
     dataset.roomsById[hour.roomId]?.code,
-    TimetableSheet.weeksText(hour.slot.weeks).takeIf { it != "toate" },
+    weeksInputText(hour.slot.weeks, lang).takeIf { it != lang.t("toate", "all") },
 ).joinToString(" ")
 
-private fun parseOfficeHour(dataset: Dataset, line: String): Pair<OfficeHour, Dataset> {
-    val words = line.trim().split(Regex("\\s+"))
-    require(words.size >= 2) { "scrie ziua și orele, de exemplu Miercuri 14:00-16:00" }
+private fun parseOfficeHour(
+    dataset: Dataset,
+    line: String,
+    lang: AdminLang = AdminLang.RO,
+): Pair<OfficeHour, Dataset> {
+    val normalized = line.trim().replace(
+        Regex("(\\d{1,2}:\\d{2}|\\d{1,2})\\s*-\\s*(\\d{1,2}:\\d{2}|\\d{1,2})"),
+        "$1-$2",
+    )
+    val words = normalized.split(Regex("\\s+"))
+    require(words.size >= 2) {
+        lang.t(
+            "scrie ziua și orele, de exemplu Miercuri 14:00-16:00",
+            "write day and hours, for example Wednesday 14:00-16:00",
+        )
+    }
     val day = TimetableSheet.parseDay(words[0])
     val times = words[1].split('-')
-    require(times.size == 2) { "orele se scriu 14:00-16:00" }
+    require(times.size == 2) { lang.t("orele se scriu 14:00-16:00", "write hours as 14:00-16:00") }
     val start = TimetableSheet.parseTime(times[0])
     val end = TimetableSheet.parseTime(times[1])
-    require(start < end) { "ora de sfârșit este înaintea celei de început" }
+    require(start < end) {
+        lang.t("ora de sfârșit este înaintea celei de început", "end time is before start time")
+    }
     var rest = words.drop(2)
     val weeks = rest.lastOrNull()?.let { last ->
         runCatching { TimetableSheet.parseWeeks(last) }.getOrNull()?.takeIf { TimetableSheet.fold(last) in WEEK_WORDS }
@@ -675,7 +824,7 @@ private fun parseOfficeHour(dataset: Dataset, line: String): Pair<OfficeHour, Da
         withRoom
 }
 
-private val WEEK_WORDS = setOf("pare", "impare", "par", "impar", "toate", "odd", "even")
+private val WEEK_WORDS = setOf("pare", "impare", "par", "impar", "toate", "odd", "even", "all")
 
 // ---- activities -------------------------------------------------------------------------
 
@@ -688,18 +837,24 @@ private fun Route.activityRoutes(services: Services) {
         call.respondHtml { activityPage(admin, dataset, null, call.parameters, null) }
     }
     action("/semesters/{id}/activities", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
         try {
-            val (activity, next) = activityFrom(dataset, "a-" + UUID.randomUUID().toString().take(8), form)
-            checkClashes(next.copy(activities = next.activities + activity), activity, form)
+            val (activity, next) = activityFrom(dataset, "a-" + UUID.randomUUID().toString().take(8), form, lang)
+            checkClashes(next.copy(activities = next.activities + activity), activity, form, lang)
             services.save(next.copy(activities = next.activities + activity))
             services.audit.record(
                 admin,
                 AuditCategory.TIMETABLE,
                 "a adăugat activitatea ${activityLabel(next, activity)}",
             )
-            call.respondRedirect(withParam(backFor(dataset, form, activity), msg("Activitatea a fost adăugată.")))
+            call.respondRedirect(
+                withParam(
+                    backFor(dataset, form, activity),
+                    msg(lang.t("Activitatea a fost adăugată.", "Activity added.")),
+                ),
+            )
         } catch (e: AdminFormError) {
             call.respondHtml(HttpStatusCode.UnprocessableEntity) {
                 activityPage(admin, dataset, null, e.form ?: form, e.message)
@@ -713,21 +868,27 @@ private fun Route.activityRoutes(services: Services) {
         call.respondHtml { activityPage(admin, dataset, activity, call.parameters, null) }
     }
     action("/semesters/{id}/activities/{activity}", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val old = dataset.activitiesById[call.parameters["activity"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
         try {
-            val (activity, next) = activityFrom(dataset, old.id, form)
+            val (activity, next) = activityFrom(dataset, old.id, form, lang)
             val changed = next.copy(activities = next.activities.map { if (it.id == old.id) activity else it })
-            checkClashes(changed, activity, form)
+            checkClashes(changed, activity, form, lang)
             services.save(changed)
             services.audit.record(
                 admin,
                 AuditCategory.TIMETABLE,
                 "a modificat activitatea ${activityLabel(next, activity)}",
             )
-            call.respondRedirect(withParam(backFor(dataset, form, activity), msg("Activitatea a fost salvată.")))
+            call.respondRedirect(
+                withParam(
+                    backFor(dataset, form, activity),
+                    msg(lang.t("Activitatea a fost salvată.", "Activity saved.")),
+                ),
+            )
         } catch (e: AdminFormError) {
             call.respondHtml(HttpStatusCode.UnprocessableEntity) {
                 activityPage(admin, dataset, old, e.form ?: form, e.message)
@@ -735,13 +896,16 @@ private fun Route.activityRoutes(services: Services) {
         }
     }
     action("/semesters/{id}/activities/{activity}/delete", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val old = dataset.activitiesById[call.parameters["activity"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
         services.save(dataset.copy(activities = dataset.activities.filterNot { it.id == old.id }))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a șters activitatea ${activityLabel(dataset, old)}")
-        call.respondRedirect(withParam(backFor(dataset, form, old), msg("Activitatea a fost ștearsă.")))
+        call.respondRedirect(
+            withParam(backFor(dataset, form, old), msg(lang.t("Activitatea a fost ștearsă.", "Activity deleted."))),
+        )
     }
 }
 
@@ -750,14 +914,16 @@ private fun Route.activityRoutes(services: Services) {
  * professor or its students, naming each, until the form comes back with `clashes_ok`.
  * Some overlaps are on purpose (two halves sharing a room), so it asks instead of refusing.
  */
-private fun checkClashes(dataset: Dataset, activity: Activity, form: Parameters) {
+private fun checkClashes(dataset: Dataset, activity: Activity, form: Parameters, lang: AdminLang = AdminLang.RO) {
     if (form["clashes_ok"] == "on") return
-    val clashes = clashesOf(dataset, TeachingCalendar(dataset.semester), activity)
+    val clashes = clashesOf(dataset, TeachingCalendar(dataset.semester), activity, lang)
     if (clashes.isEmpty()) return
+    val details = clashes.joinToString("; ") { (other, shared) -> "${activityLabel(dataset, other, lang)} ($shared)" }
     throw AdminFormError(
-        "Se suprapune cu " +
-            clashes.joinToString("; ") { (other, shared) -> "${activityLabel(dataset, other)} ($shared)" } +
-            ". Bifează \"Salvează și cu suprapunerea\" dacă este voit.",
+        lang.t(
+            "Se suprapune cu $details. Bifează \"Salvează și cu suprapunerea\" dacă este voit.",
+            "Overlaps with $details. Tick \"Save with overlap anyway\" if this is intentional.",
+        ),
         Parameters.build {
             appendAll(form)
             set(ASK_CLASHES, "1")
@@ -782,34 +948,61 @@ internal fun withParam(url: String, param: String): String {
 }
 
 /** Reads the activity form with the importer's rules; a new room code adds the room. */
-private fun activityFrom(dataset: Dataset, id: String, form: Parameters): Pair<Activity, Dataset> {
-    val subject = dataset.subjectsById[form["subject"].orEmpty()] ?: throw AdminFormError("Alege materia.")
-    val type = ActivityType.entries.firstOrNull { it.name == form["type"] } ?: throw AdminFormError("Alege tipul.")
+private fun activityFrom(
+    dataset: Dataset,
+    id: String,
+    form: Parameters,
+    lang: AdminLang = AdminLang.RO,
+): Pair<Activity, Dataset> {
+    val subject = dataset.subjectsById[form["subject"].orEmpty()]
+        ?: throw AdminFormError(lang.t("Alege materia.", "Choose the subject."))
+    val type = ActivityType.entries.firstOrNull { it.name == form["type"] }
+        ?: throw AdminFormError(lang.t("Alege tipul.", "Choose the type."))
     val slot = try {
         val day = TimetableSheet.parseDay(form["day"].orEmpty())
         val start = TimetableSheet.parseTime(form["start"].orEmpty())
         val end = TimetableSheet.parseTime(form["end"].orEmpty())
-        if (start >= end) throw AdminFormError("Ora de sfârșit trebuie să fie după cea de început.")
+        if (start >= end) {
+            throw AdminFormError(
+                lang.t("Ora de sfârșit trebuie să fie după cea de început.", "End time must be after start time."),
+            )
+        }
         WeeklySlot(day, start, end, TimetableSheet.parseWeeks(form["weeks"].orEmpty()))
     } catch (e: IllegalArgumentException) {
-        throw AdminFormError("Ziua, orele sau săptămânile: ${e.message}")
+        throw AdminFormError(
+            lang.t("Ziua, orele sau săptămânile: ${e.message}", "Day, hours, or weeks: ${e.message}"),
+        )
     }
     val professorId = form["professor"].orEmpty().ifEmpty { null }
-    if (professorId != null && professorId !in dataset.professorsById) throw AdminFormError("Profesorul nu există.")
+    if (professorId != null && professorId !in dataset.professorsById) {
+        throw AdminFormError(lang.t("Profesorul nu există.", "Professor does not exist."))
+    }
     val (next, roomId) = dataset.withRoom(form["room"].orEmpty())
-    val audience = dataset.parseAudience(form["audience"].orEmpty())
+    val audience = dataset.parseAudience(form["audience"].orEmpty(), lang)
     return Activity(id, subject.id, type, slot, professorId, roomId, audience, form["erasmus"] == "on") to next
 }
 
-private fun Dataset.parseAudience(text: String): Audience {
+private fun Dataset.parseAudience(text: String, lang: AdminLang = AdminLang.RO): Audience {
     val tokens = text.split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
-    if (tokens.isEmpty()) throw AdminFormError("Scrie cel puțin o grupă, de exemplu 1521A sau 1521A/A.")
+    if (tokens.isEmpty()) {
+        throw AdminFormError(
+            lang.t(
+                "Scrie cel puțin o grupă, de exemplu 1521A sau 1521A/A.",
+                "Enter at least one group, for example 1521A or 1521A/A.",
+            ),
+        )
+    }
     fun find(token: String, ids: Collection<String>) = ids.firstOrNull { it.equals(token, ignoreCase = true) }
     val series = mutableSetOf<String>()
     val groups = mutableSetOf<String>()
     val halves = mutableSetOf<String>()
     tokens.forEach { token ->
-        find(token, halfGroupsById.keys)?.let {
+        (
+            find(token, halfGroupsById.keys) ?: this.halfGroups.firstOrNull { h ->
+                val g = groupsById[h.groupId]
+                g != null && "${g.code}/${h.suffix}".equals(token, ignoreCase = true)
+            }?.id
+            )?.let {
             halves += it
             return@forEach
         }
@@ -822,7 +1015,7 @@ private fun Dataset.parseAudience(text: String): Audience {
             series += it
             return@forEach
         }
-        throw AdminFormError("Nu există grupa sau seria $token.")
+        throw AdminFormError(lang.t("Nu există grupa sau seria $token.", "Group or series $token does not exist."))
     }
     return Audience(series, groups, halves)
 }
@@ -830,7 +1023,11 @@ private fun Dataset.parseAudience(text: String): Audience {
 private fun audienceText(dataset: Dataset, audience: Audience): String = (
     audience.seriesIds + audience.groupIds.map {
         dataset.groupsById[it]?.code ?: it
-    } + audience.halfGroupIds
+    } + audience.halfGroupIds.map { id ->
+        val half = dataset.halfGroupsById[id]
+        val group = half?.let { dataset.groupsById[it.groupId] }
+        if (half != null && group != null) "${group.code}/${half.suffix}" else id
+    }
     ).joinToString(" ")
 
 /** The room for a text such as "BN 212 b", added with its building when it is new; null for an empty text. */
@@ -850,24 +1047,33 @@ private fun Dataset.withRoom(text: String): Pair<Dataset, String?> {
 }
 
 private fun HTML.activityPage(admin: Admin, dataset: Dataset, activity: Activity?, form: Parameters, error: String?) {
+    val lang = admin.lang
     val subject = dataset.subjectsById[(form["subject"] ?: activity?.subjectId).orEmpty()]
     val back = form["back"] ?: subject?.let { "${dataset.base()}/subjects/${it.id.encodeURLParameter()}" }
     adminPage(
-        if (activity == null) "Activitate nouă" else "Editează activitatea",
+        if (activity ==
+            null
+        ) {
+            lang.t("Activitate nouă", "New activity")
+        } else {
+            lang.t("Editează activitatea", "Edit activity")
+        },
         admin,
         Section.SUBJECTS,
         context = {
             if (subject !=
                 null
             ) {
-                a(href = "${dataset.base()}/subjects/${subject.id.encodeURLParameter()}") { +subject.name.ro }
+                a(href = "${dataset.base()}/subjects/${subject.id.encodeURLParameter()}") {
+                    +subject.name.get(lang.code)
+                }
             } else {
-                semesterLink(dataset)
+                semesterLink(dataset, lang)
             }
         },
     ) {
         notice(error, error = true)
-        activityForm(dataset, activity, form, back)
+        activityForm(dataset, activity, form, back, lang = lang)
     }
 }
 
@@ -881,6 +1087,7 @@ internal fun FlowContent.activityForm(
     form: Parameters,
     back: String?,
     cancel: String? = back,
+    lang: AdminLang = AdminLang.RO,
 ) {
     val subjectId = form["subject"] ?: activity?.subjectId
     val action = if (activity ==
@@ -894,65 +1101,65 @@ internal fun FlowContent.activityForm(
         if (back != null) hiddenInput(name = "back") { value = back }
         div("cols") {
             style = "gap: 0 16px"
-            field("subject", "Materia") {
+            field("subject", lang.t("Materia", "Subject")) {
                 select {
                     id = "subject"
                     name = "subject"
                     required = true
                     option {
                         value = ""
-                        +"Alege"
+                        +lang.t("Alege", "Choose")
                     }
                     dataset.subjects.sortedWith(
                         compareBy({
                             it.programmeId
-                        }, { it.year }, { TimetableSheet.fold(it.name.ro) }),
+                        }, { it.year }, { TimetableSheet.fold(it.name.get(lang.code)) }),
                     ).forEach { s ->
                         option {
                             value = s.id
                             selected = s.id == subjectId
-                            +"${s.name.ro} (${dataset.programmes.firstOrNull {
+                            +"${s.name.get(lang.code)} (${dataset.programmes.firstOrNull {
                                 it.id == s.programmeId
                             }?.code} ${s.year})"
                         }
                     }
                 }
             }
-            field("type", "Tipul") {
+            field("type", lang.t("Tipul", "Type")) {
                 select {
                     id = "type"
                     name = "type"
-                    TYPE_NAMES.forEach { (type, label) ->
+                    ActivityType.entries.forEach { type ->
                         option {
                             value = type.name
                             selected = type.name == (form["type"] ?: activity?.type?.name ?: ActivityType.LAB.name)
-                            +label
+                            +typeName(type, lang)
                         }
                     }
                 }
             }
-            field("day", "Ziua") {
+            field("day", lang.t("Ziua", "Day")) {
                 select {
                     id = "day"
                     name = "day"
-                    (1..6).forEach { day ->
+                    (1..7).forEach { day ->
                         option {
                             value = day.toString()
                             selected = day.toString() == (form["day"] ?: activity?.slot?.isoDay?.toString() ?: "1")
-                            +DAY_NAMES[day - 1]
+                            +dayName(day, lang)
                         }
                     }
                 }
             }
             div("pair") {
-                field("start", "De la") {
+                field("start", lang.t("De la", "From")) {
                     timeInput(name = "start") {
                         id = "start"
                         required = true
                         value = form["start"] ?: activity?.slot?.start?.toString() ?: "08:00"
                     }
                 }
-                field("end", "Până la") {
+                field("end", lang.t("Până la", "To")) {
                     timeInput(name = "end") {
                         id = "end"
                         required = true
@@ -960,35 +1167,69 @@ internal fun FlowContent.activityForm(
                     }
                 }
             }
-            field("weeks", "Săptămâni") {
+            field("weeks", lang.t("Săptămâni", "Weeks")) {
                 textInput(name = "weeks") {
                     id = "weeks"
-                    value = form["weeks"] ?: activity?.slot?.weeks?.let(TimetableSheet::weeksText) ?: "toate"
+                    value =
+                        form["weeks"] ?: activity?.slot?.weeks?.let { weeksInputText(it, lang) }
+                            ?: lang.t("toate", "all")
                     attributes["list"] = "weeks-list"
                 }
                 dataList {
                     id = "weeks-list"
-                    listOf("toate", "pare", "impare").forEach { option { value = it } }
+                    listOf(lang.t("toate", "all"), lang.t("pare", "even"), lang.t("impare", "odd")).forEach {
+                        option { value = it }
+                    }
                 }
-                p("hint") { +"toate, pare, impare sau numerele lor, de exemplu 1-7, 9" }
+                p("hint") {
+                    +lang.t(
+                        "toate, pare, impare sau numerele lor, de exemplu 1-7, 9",
+                        "all, even, odd, or week numbers, for example 1-7, 9",
+                    )
+                }
             }
-            field("professor", "Profesor sau asistent") {
-                professorSelect(dataset, form["professor"] ?: activity?.professorId, "professor")
+            field("professor", lang.t("Profesor sau asistent", "Professor or assistant")) {
+                professorSelect(dataset, form["professor"] ?: activity?.professorId, "professor", lang)
             }
-            field("room", "Sala") {
-                roomInput(dataset, "room", form["room"] ?: dataset.roomsById[activity?.roomId]?.code.orEmpty())
+            field("room", lang.t("Sala", "Room")) {
+                roomInput(dataset, "room", form["room"] ?: dataset.roomsById[activity?.roomId]?.code.orEmpty(), lang)
             }
-            field("audience", "Grupe") {
+            field("audience", lang.t("Grupe", "Groups")) {
                 textInput(name = "audience") {
                     id = "audience"
                     required = true
                     value = form["audience"] ?: activity?.audience?.let { audienceText(dataset, it) }
                         ?: form["group"].orEmpty()
-                    placeholder = "1521A 1522A sau 1521A/A"
+                    placeholder = lang.t("1521A 1522A sau 1521A/A", "1521A 1522A or 1521A/A")
+                    attributes["list"] = "audience-list"
+                }
+                dataList {
+                    id = "audience-list"
+                    dataset.series.forEach { s ->
+                        val prog = dataset.programmes.firstOrNull { it.id == s.programmeId }?.code ?: s.programmeId
+                        option {
+                            value = s.id
+                            +"$prog ${lang.t("an", "year")} ${s.year}, ${lang.t("Seria", "Series")} ${s.name}"
+                        }
+                    }
+                    dataset.groups.sortedBy { it.code }.forEach { g ->
+                        option { value = g.code }
+                        dataset.halfGroups.filter { it.groupId == g.id }.sortedBy { it.suffix }.forEach { h ->
+                            option { value = "${g.code}/${h.suffix}" }
+                        }
+                    }
                 }
                 p("hint") {
-                    +"Grupele sau semigrupele, despărțite prin spațiu."
-                    dataset.series.firstOrNull()?.let { +" Pentru toată seria, codul ei, de exemplu ${it.id}." }
+                    +lang.t(
+                        "Grupele sau semigrupele, despărțite prin spațiu.",
+                        "Groups or half-groups, separated by spaces.",
+                    )
+                    dataset.series.firstOrNull()?.let {
+                        +lang.t(
+                            " Pentru toată seria, codul ei, de exemplu ${it.id}.",
+                            " For an entire series, use its code, for example ${it.id}.",
+                        )
+                    }
                 }
             }
         }
@@ -998,36 +1239,48 @@ internal fun FlowContent.activityForm(
                     (form["erasmus"] == "on") ||
                     (form["erasmus"] == null && activity?.openToErasmus == true)
             }
-            +"Deschisă studenților Erasmus"
+            +lang.t("Deschisă studenților Erasmus", "Open to Erasmus students")
         }
         if (form[ASK_CLASHES] != null) {
             hiddenInput(name = ASK_CLASHES) { value = "1" }
             label("check") {
                 checkBoxInput(name = "clashes_ok")
-                +"Salvează și cu suprapunerea"
+                +lang.t("Salvează și cu suprapunerea", "Save with overlap anyway")
             }
         }
         div("form-actions") {
-            button { +(if (activity == null) "Adaugă activitatea" else "Salvează") }
-            if (cancel != null) a(href = cancel, classes = "btn secondary") { +"Renunță" }
+            button {
+                +(if (activity == null) lang.t("Adaugă activitatea", "Add activity") else lang.t("Salvează", "Save"))
+            }
+            if (cancel != null) a(href = cancel, classes = "btn secondary") { +lang.t("Renunță", "Cancel") }
         }
     }
     if (activity != null) {
         form(action = "$action/delete", method = FormMethod.post) {
-            onSubmit = "return confirm('Ștergi activitatea? Dispare din orarul tuturor grupelor ei.')"
+            onSubmit = "return confirm('${
+                lang.t(
+                    "Ștergi activitatea? Dispare din orarul tuturor grupelor ei.",
+                    "Delete this activity? It will disappear from the timetable of all its groups.",
+                )
+            }')"
             if (back != null) hiddenInput(name = "back") { value = back }
-            button(classes = "danger") { +"Șterge activitatea" }
+            button(classes = "danger") { +lang.t("Șterge activitatea", "Delete activity") }
         }
     }
 }
 
-private fun FlowContent.professorSelect(dataset: Dataset, selectedId: String?, fieldName: String) {
+private fun FlowContent.professorSelect(
+    dataset: Dataset,
+    selectedId: String?,
+    fieldName: String,
+    lang: AdminLang = AdminLang.RO,
+) {
     select {
         id = fieldName
         name = fieldName
         option {
             value = ""
-            +"Nimeni"
+            +lang.t("Nimeni", "None")
         }
         dataset.professors.sortedBy { TimetableSheet.fold(it.name) }.forEach { p ->
             option {
@@ -1039,7 +1292,12 @@ private fun FlowContent.professorSelect(dataset: Dataset, selectedId: String?, f
     }
 }
 
-private fun FlowContent.roomInput(dataset: Dataset, fieldName: String, current: String) {
+private fun FlowContent.roomInput(
+    dataset: Dataset,
+    fieldName: String,
+    current: String,
+    lang: AdminLang = AdminLang.RO,
+) {
     textInput(name = fieldName) {
         id = fieldName
         value = current
@@ -1050,7 +1308,7 @@ private fun FlowContent.roomInput(dataset: Dataset, fieldName: String, current: 
         id = "rooms-list"
         dataset.rooms.sortedBy { it.code }.forEach { option { value = it.code } }
     }
-    p("hint") { +"O sală nouă se adaugă singură." }
+    p("hint") { +lang.t("O sală nouă se adaugă singură.", "A new room is created automatically.") }
 }
 
 /** One row per activity, with a link to edit it. */
@@ -1059,21 +1317,22 @@ private fun FlowContent.activityTable(
     activities: List<Activity>,
     showSubject: Boolean,
     showProfessor: Boolean = true,
+    lang: AdminLang = AdminLang.RO,
 ) {
     if (activities.isEmpty()) {
-        p("hint") { +"Nicio activitate." }
+        p("hint") { +lang.t("Nicio activitate.", "No activities.") }
         return
     }
     div("scroll") {
         table {
             thead {
                 tr {
-                    th { +"Ziua și ora" }
-                    th { +"Tip" }
-                    if (showSubject) th { +"Materie" }
-                    th { +"Grupe" }
-                    if (showProfessor) th { +"Profesor" }
-                    th { +"Sala" }
+                    th { +lang.t("Ziua și ora", "Day and time") }
+                    th { +lang.t("Tip", "Type") }
+                    if (showSubject) th { +lang.t("Materie", "Subject") }
+                    th { +lang.t("Grupe", "Groups") }
+                    if (showProfessor) th { +lang.t("Profesor", "Professor") }
+                    th { +lang.t("Sala", "Room") }
                     th { }
                 }
             }
@@ -1081,18 +1340,18 @@ private fun FlowContent.activityTable(
                 activities.sortedWith(compareBy({ it.slot.isoDay }, { it.slot.start }, { it.type })).forEach { a ->
                     tr {
                         td("tnum") {
-                            +"${DAY_NAMES[a.slot.isoDay - 1]}, ${a.slot.start} - ${a.slot.end}"
-                            weeksLabel(a.slot.weeks)?.let { div("hint") { +it } }
+                            +"${dayName(a.slot.isoDay, lang)}, ${a.slot.start} - ${a.slot.end}"
+                            weeksLabel(a.slot.weeks, lang)?.let { div("hint") { +it } }
                         }
-                        td { +TYPE_NAMES.getValue(a.type) }
+                        td { +typeName(a.type, lang) }
                         if (showSubject) {
                             td {
                                 a(href = "${dataset.base()}/subjects/${a.subjectId.encodeURLParameter()}") {
-                                    +(dataset.subjectsById[a.subjectId]?.name?.ro ?: a.subjectId)
+                                    +(dataset.subjectsById[a.subjectId]?.name?.get(lang.code) ?: a.subjectId)
                                 }
                             }
                         }
-                        td { +audienceText(dataset, a.audience) }
+                        td { +formatAudience(dataset, a.audience, lang = lang) }
                         if (showProfessor) {
                             td {
                                 val p = dataset.professorsById[a.professorId]
@@ -1101,7 +1360,7 @@ private fun FlowContent.activityTable(
                                         +p.displayName.trim()
                                     }
                                 } else {
-                                    span("tag") { +"lipsește" }
+                                    span("tag") { +lang.t("lipsește", "missing") }
                                 }
                             }
                         }
@@ -1111,7 +1370,7 @@ private fun FlowContent.activityTable(
                                 href = "${dataset.base()}/activities/${a.id.encodeURLParameter()}",
                                 classes = "btn secondary",
                             ) {
-                                +"Editează"
+                                +lang.t("Editează", "Edit")
                             }
                         }
                     }
@@ -1121,14 +1380,15 @@ private fun FlowContent.activityTable(
     }
 }
 
-private fun FlowContent.semesterLink(dataset: Dataset) {
-    a(href = dataset.base()) { +dataset.semester.name.ro }
+private fun FlowContent.semesterLink(dataset: Dataset, lang: AdminLang = AdminLang.RO) {
+    a(href = dataset.base()) { +dataset.semester.name.get(lang.code) }
 }
 
 // ---- rooms ------------------------------------------------------------------------------
 
 private fun Route.roomRoutes(services: Services) {
     page("/semesters/{id}/rooms", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@page call.respond(HttpStatusCode.NotFound)
         val (msg, err) = message()
         val buildings = call.parameters["view"] == "buildings"
@@ -1137,16 +1397,26 @@ private fun Route.roomRoutes(services: Services) {
         val path = "${dataset.base()}/rooms"
         call.respondHtml {
             adminPage(
-                "Săli",
+                lang.t("Săli", "Rooms"),
                 admin,
                 Section.ROOMS,
                 context = {
-                    semesterLink(dataset)
+                    semesterLink(dataset, lang)
                     +" · ${dataset.rooms.size} ${plural(
                         dataset.rooms.size,
                         "sală",
                         "săli",
-                    )} în ${dataset.buildings.size} ${plural(dataset.buildings.size, "corp", "corpuri")}"
+                        "room",
+                        "rooms",
+                        lang,
+                    )} ${lang.t("în", "in")} ${dataset.buildings.size} ${plural(
+                        dataset.buildings.size,
+                        "corp",
+                        "corpuri",
+                        "building",
+                        "buildings",
+                        lang,
+                    )}"
                 },
             ) {
                 notice(msg)
@@ -1161,23 +1431,30 @@ private fun Route.roomRoutes(services: Services) {
                     val paging = call.parameters.paging(rows.size)
                     tableCard(
                         filters = {
-                            roomTabs(dataset, path, buildings = true)
+                            roomTabs(dataset, path, buildings = true, lang = lang)
                             form(action = path, method = FormMethod.get, classes = "filters") {
                                 hiddenInput(name = "view") { value = "buildings" }
                                 searchInput(name = "q") {
                                     value = query
-                                    placeholder = "Caută după cod, nume sau adresă"
-                                    attributes["aria-label"] = "Caută corpuri"
+                                    placeholder =
+                                        lang.t("Caută după cod, nume sau adresă", "Search by code, name, or address")
+                                    attributes["aria-label"] = lang.t("Caută corpuri", "Search buildings")
                                 }
-                                button(classes = "secondary") { +"Caută" }
+                                button(classes = "secondary") { +lang.t("Caută", "Search") }
                             }
                         },
-                        footer = { pager(paging, path, call.request.queryParameters) },
+                        footer = { pager(paging, path, call.request.queryParameters, lang) },
                     ) {
                         if (rows.isEmpty()) {
-                            emptyState("Niciun corp", "Corpurile apar după importul orarului, din codurile sălilor.")
+                            emptyState(
+                                lang.t("Niciun corp", "No buildings"),
+                                lang.t(
+                                    "Corpurile apar după importul orarului, din codurile sălilor.",
+                                    "Buildings appear after importing the timetable, inferred from room codes.",
+                                ),
+                            )
                         } else {
-                            buildingTable(dataset, paging.slice(rows))
+                            buildingTable(dataset, paging.slice(rows), lang)
                         }
                     }
                 } else {
@@ -1195,19 +1472,19 @@ private fun Route.roomRoutes(services: Services) {
                     val paging = call.parameters.paging(rows.size)
                     tableCard(
                         filters = {
-                            roomTabs(dataset, path, buildings = false)
+                            roomTabs(dataset, path, buildings = false, lang = lang)
                             form(action = path, method = FormMethod.get, classes = "filters") {
                                 searchInput(name = "q") {
                                     value = query
-                                    placeholder = "Caută o sală"
-                                    attributes["aria-label"] = "Caută săli"
+                                    placeholder = lang.t("Caută o sală", "Search a room")
+                                    attributes["aria-label"] = lang.t("Caută săli", "Search rooms")
                                 }
                                 select {
                                     name = "building"
-                                    attributes["aria-label"] = "Corp"
+                                    attributes["aria-label"] = lang.t("Corp", "Building")
                                     option {
                                         value = ""
-                                        +"Toate corpurile"
+                                        +lang.t("Toate corpurile", "All buildings")
                                     }
                                     dataset.buildings.sortedBy { it.code }.forEach { b ->
                                         option {
@@ -1217,22 +1494,25 @@ private fun Route.roomRoutes(services: Services) {
                                         }
                                     }
                                 }
-                                button(classes = "secondary") { +"Filtrează" }
+                                button(classes = "secondary") { +lang.t("Filtrează", "Filter") }
                             }
                         },
-                        footer = { pager(paging, path, call.request.queryParameters) },
+                        footer = { pager(paging, path, call.request.queryParameters, lang) },
                     ) {
                         if (rows.isEmpty()) {
                             emptyState(
-                                "Nicio sală",
+                                lang.t("Nicio sală", "No rooms"),
                                 if (dataset.rooms.isEmpty()) {
-                                    "Sălile apar după importul orarului."
+                                    lang.t(
+                                        "Sălile apar după importul orarului.",
+                                        "Rooms appear after importing the timetable.",
+                                    )
                                 } else {
-                                    "Schimbă căutarea sau corpul."
+                                    lang.t("Schimbă căutarea sau corpul.", "Adjust the search or building.")
                                 },
                             )
                         } else {
-                            roomTable(dataset, paging.slice(rows))
+                            roomTable(dataset, paging.slice(rows), lang)
                         }
                     }
                 }
@@ -1241,52 +1521,63 @@ private fun Route.roomRoutes(services: Services) {
     }
 
     page("/semesters/{id}/buildings/{building}", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@page call.respond(HttpStatusCode.NotFound)
         val building = dataset.buildingsById[call.parameters["building"].orEmpty()]
             ?: return@page call.respond(HttpStatusCode.NotFound)
         val rooms = dataset.rooms.filter { it.buildingId == building.id }.sortedBy { TimetableSheet.fold(it.code) }
         call.respondHtml {
             adminPage(
-                "Corpul ${building.code}",
+                lang.t("Corpul ${building.code}", "Building ${building.code}"),
                 admin,
                 Section.ROOMS,
-                context = { a(href = "${dataset.base()}/rooms?view=buildings") { +"Corpuri" } },
+                context = {
+                    a(href = "${dataset.base()}/rooms?view=buildings") { +lang.t("Corpuri", "Buildings") }
+                },
             ) {
                 form(
                     action = "${dataset.base()}/buildings/${building.id.encodeURLParameter()}",
                     method = FormMethod.post,
                     classes = "card",
                 ) {
-                    field("name", "Nume") {
+                    field("name", lang.t("Nume", "Name")) {
                         textInput(name = "name") {
                             id = "name"
                             required = true
                             value = building.name
                         }
                     }
-                    field("address", "Adresă") {
+                    field("address", lang.t("Adresă", "Address")) {
                         textInput(name = "address") {
                             id = "address"
                             value = building.address.orEmpty()
                             placeholder = "Splaiul Independenței 313"
                         }
-                        p("hint") { +"Studenții o văd pe pagina sălii, cu un link spre hartă." }
+                        p("hint") {
+                            +lang.t(
+                                "Studenții o văd pe pagina sălii, cu un link spre hartă.",
+                                "Students see this on the room page, with a link to maps.",
+                            )
+                        }
                     }
                     div("form-actions") {
-                        button { +"Salvează" }
-                        a(href = "${dataset.base()}/rooms?view=buildings", classes = "btn secondary") { +"Înapoi" }
+                        button { +lang.t("Salvează", "Save") }
+                        a(href = "${dataset.base()}/rooms?view=buildings", classes = "btn secondary") {
+                            +lang.t("Înapoi", "Back")
+                        }
                     }
                 }
                 h2 {
-                    +"Săli"
+                    +lang.t("Săli", "Rooms")
                     span("count") { +rooms.size.toString() }
                 }
-                tableCard { roomTable(dataset, rooms) }
+                tableCard { roomTable(dataset, rooms, lang) }
             }
         }
     }
 
     action("/semesters/{id}/buildings/{building}", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@action call.respond(HttpStatusCode.NotFound)
         val id = call.parameters["building"].orEmpty()
         val form = call.receiveParameters()
@@ -1295,7 +1586,9 @@ private fun Route.roomRoutes(services: Services) {
         if (id !in dataset.buildingsById ||
             name.isEmpty()
         ) {
-            return@action call.respondRedirect("$list&${err("Numele corpului este obligatoriu.")}")
+            return@action call.respondRedirect(
+                "$list&${err(lang.t("Numele corpului este obligatoriu.", "Building name is required."))}",
+            )
         }
         services.save(
             dataset.copy(
@@ -1311,10 +1604,11 @@ private fun Route.roomRoutes(services: Services) {
             ),
         )
         services.audit.record(admin, AuditCategory.TIMETABLE, "a modificat corpul $id")
-        call.respondRedirect("$list&${msg("Corpul a fost salvat.")}")
+        call.respondRedirect("$list&${msg(lang.t("Corpul a fost salvat.", "Building saved."))}")
     }
 
     page("/semesters/{id}/rooms/{room}", services) { admin ->
+        val lang = admin.lang
         val dataset = semesterOrNull(services) ?: return@page call.respond(HttpStatusCode.NotFound)
         val room =
             dataset.roomsById[call.parameters["room"].orEmpty()] ?: return@page call.respond(HttpStatusCode.NotFound)
@@ -1322,15 +1616,20 @@ private fun Route.roomRoutes(services: Services) {
         val office = dataset.professors.flatMap { p -> p.officeHours.filter { it.roomId == room.id }.map { p to it } }
         call.respondHtml {
             adminPage(
-                "Sala ${room.code}",
+                lang.t("Sala ${room.code}", "Room ${room.code}"),
                 admin,
                 Section.ROOMS,
                 context = {
-                    a(href = "${dataset.base()}/rooms") { +"Săli" }
+                    a(href = "${dataset.base()}/rooms") { +lang.t("Săli", "Rooms") }
                     +" · ${dataset.buildingsById[room.buildingId]?.name ?: room.buildingId}"
                 },
             ) {
-                p("hint") { +"Golurile din săptămână sunt orele în care sala e liberă după orar." }
+                p("hint") {
+                    +lang.t(
+                        "Golurile din săptămână sunt orele în care sala e liberă după orar.",
+                        "Empty spaces in the week are hours when the room is free according to the timetable.",
+                    )
+                }
                 val colours = subjectColours(dataset)
                 val path = "${dataset.base()}/rooms/${room.id.encodeURLParameter()}"
                 val back = linkTo(path, call.request.queryParameters, emptyMap())
@@ -1343,14 +1642,16 @@ private fun Route.roomRoutes(services: Services) {
                             activityHref(dataset, a, back),
                             showRoom = false,
                             who = listOfNotNull(
-                                audience(dataset, a),
+                                audience(dataset, a, lang),
                                 dataset.professorsById[a.professorId]?.displayName?.trim(),
                             ).joinToString(" · "),
+                            lang = lang,
                         )
-                    } + office.mapIndexed { i, (p, hour) -> officeEntry(dataset, p, hour, i) },
+                    } + office.mapIndexed { i, (p, hour) -> officeEntry(dataset, p, hour, i, lang = lang) },
                     TeachingCalendar(dataset.semester),
                     path,
                     call.request.queryParameters,
+                    lang = lang,
                 )
             }
         }
@@ -1361,6 +1662,8 @@ private fun Route.roomRoutes(services: Services) {
 
 private fun Route.studentRoutes(services: Services) {
     page("/students", services, Access.STUDENTS) { admin ->
+        val lang = admin.lang
+        val dataset = services.datasets.current()?.dataset
         val query = call.parameters["q"].orEmpty()
         val (msg, err) = message()
         val paging = call.parameters.paging(services.accounts.count(query))
@@ -1368,7 +1671,7 @@ private fun Route.studentRoutes(services: Services) {
         val counts = services.accounts.counts()
         call.respondHtml {
             adminPage(
-                "Studenți",
+                lang.t("Studenți", "Students"),
                 admin,
                 Section.STUDENTS,
                 context = {
@@ -1376,45 +1679,60 @@ private fun Route.studentRoutes(services: Services) {
                         counts.total,
                         "cont",
                         "conturi",
-                    )}: ${counts.national} în grupe, ${counts.erasmus} Erasmus"
+                        "account",
+                        "accounts",
+                        lang,
+                    )}: ${counts.national} ${lang.t("în grupe", "in groups")}, ${counts.erasmus} Erasmus"
                 },
             ) {
                 notice(msg)
                 notice(err, error = true)
                 p("hint") {
-                    +"Datele sunt cele scrise de studenți; nimic nu este verificat. "
-                    +"O parolă nouă îi deconectează de pe toate telefoanele."
+                    +lang.t(
+                        "Datele sunt cele scrise de studenți; nimic nu este verificat. " +
+                            "O parolă nouă îi deconectează de pe toate telefoanele.",
+                        "Details are self-reported by students; nothing is verified. " +
+                            "Setting a new password signs them out on all phones.",
+                    )
                 }
                 tableCard(
                     filters = {
                         form(action = "/admin/students", method = FormMethod.get, classes = "filters") {
                             searchInput(name = "q") {
                                 value = query
-                                placeholder = "Caută după email sau nume"
-                                attributes["aria-label"] = "Caută după email sau nume"
+                                val ph = lang.t("Caută după email sau nume", "Search by email or name")
+                                placeholder = ph
+                                attributes["aria-label"] = ph
                             }
-                            button(classes = "secondary") { +"Caută" }
+                            button(classes = "secondary") { +lang.t("Caută", "Search") }
                         }
                     },
-                    footer = { pager(paging, "/admin/students", call.request.queryParameters) },
+                    footer = { pager(paging, "/admin/students", call.request.queryParameters, lang) },
                 ) {
                     if (students.isEmpty()) {
                         emptyState(
-                            if (query.isBlank()) "Niciun cont de student" else "Niciun student găsit",
                             if (query.isBlank()) {
-                                "Conturile apar când studenții se înscriu în aplicație."
+                                lang.t("Niciun cont de student", "No student accounts")
                             } else {
-                                "Caută după altă adresă sau alt nume."
+                                lang.t("Niciun student găsit", "No students found")
+                            },
+                            if (query.isBlank()) {
+                                lang.t(
+                                    "Conturile apar când studenții se înscriu în aplicație.",
+                                    "Accounts appear when students sign up in the app.",
+                                )
+                            } else {
+                                lang.t("Caută după altă adresă sau alt nume.", "Try another email or name.")
                             },
                         )
                     } else {
                         table {
                             thead {
                                 tr {
-                                    th { +"Student" }
-                                    th { +"Telefon" }
-                                    th { +"Înscriere" }
-                                    th { +"Cont creat" }
+                                    th { +lang.t("Student", "Student") }
+                                    th { +lang.t("Telefon", "Phone") }
+                                    th { +lang.t("Înscriere", "Enrollment") }
+                                    th { +lang.t("Cont creat", "Created") }
                                     th { }
                                 }
                             }
@@ -1422,22 +1740,37 @@ private fun Route.studentRoutes(services: Services) {
                                 students.forEach { s ->
                                     tr {
                                         td {
-                                            +s.profile.fullName.ifBlank { "(fără nume)" }
+                                            +s.profile.fullName.ifBlank { lang.t("(fără nume)", "(no name)") }
                                             div("hint") { +s.email }
                                         }
                                         td("tnum") { +s.profile.phone }
                                         td {
                                             +when (val e = s.profile.enrollment) {
-                                                is Enrollment.National -> listOfNotNull(e.groupId, e.halfGroupId).last()
+                                                is Enrollment.National -> {
+                                                    val half = e.halfGroupId?.let { dataset?.halfGroupsById?.get(it) }
+                                                    val group = dataset?.groupsById?.get(e.groupId)
+                                                    when {
+                                                        half != null && group != null -> "${group.code}/${half.suffix}"
+                                                        group != null -> group.code
+                                                        else -> listOfNotNull(e.groupId, e.halfGroupId).last()
+                                                    }
+                                                }
                                                 is Enrollment.Erasmus ->
                                                     "Erasmus, ${e.activityIds.size} " +
-                                                        plural(e.activityIds.size, "clasă aleasă", "clase alese")
-                                                null -> "nu a ales"
+                                                        plural(
+                                                            e.activityIds.size,
+                                                            "clasă aleasă",
+                                                            "clase alese",
+                                                            "class picked",
+                                                            "classes picked",
+                                                            lang,
+                                                        )
+                                                null -> lang.t("nu a ales", "not set")
                                             }
                                         }
                                         td("tnum") {
                                             val local = s.createdAt.toLocalDateTime(FacultyTimeZone)
-                                            +longDate(local.date)
+                                            +longDate(local.date, lang)
                                         }
                                         td("actions") {
                                             form(
@@ -1446,22 +1779,29 @@ private fun Route.studentRoutes(services: Services) {
                                                 classes = "inline-form",
                                             ) {
                                                 passwordInput(name = "password") {
-                                                    placeholder = "Parolă nouă"
+                                                    placeholder = lang.t("Parolă nouă", "New password")
                                                     minLength = "8"
                                                     required = true
                                                     attributes["autocomplete"] = "new-password"
-                                                    attributes["aria-label"] = "Parolă nouă pentru ${s.email}"
+                                                    attributes["aria-label"] = lang.t(
+                                                        "Parolă nouă pentru ${s.email}",
+                                                        "New password for ${s.email}",
+                                                    )
                                                 }
-                                                button(classes = "secondary") { +"Schimbă" }
+                                                button(classes = "secondary") { +lang.t("Schimbă", "Change") }
                                             }
                                             form(
                                                 action = "/admin/students/${s.id}/delete",
                                                 method = FormMethod.post,
                                                 classes = "inline",
                                             ) {
-                                                onSubmit =
-                                                    "return confirm('Ștergi contul ${s.email}? Nu se poate anula.')"
-                                                button(classes = "danger") { +"Șterge" }
+                                                onSubmit = "return confirm('${
+                                                    lang.t(
+                                                        "Ștergi contul ${s.email}? Nu se poate anula.",
+                                                        "Delete account ${s.email}? This cannot be undone.",
+                                                    )
+                                                }')"
+                                                button(classes = "danger") { +lang.t("Șterge", "Delete") }
                                             }
                                         }
                                     }
@@ -1475,6 +1815,7 @@ private fun Route.studentRoutes(services: Services) {
     }
 
     action("/students/{student}/password", services, Access.STUDENTS) { admin ->
+        val lang = admin.lang
         val id = runCatching { UUID.fromString(call.parameters["student"]) }.getOrNull()
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val result = try {
@@ -1484,14 +1825,25 @@ private fun Route.studentRoutes(services: Services) {
                 AuditCategory.STUDENTS,
                 "a dat o parolă nouă contului ${services.accounts.email(id) ?: id}",
             )
-            msg("Parola a fost schimbată; studentul se conectează din nou cu ea.")
+            msg(
+                lang.t(
+                    "Parola a fost schimbată; studentul se conectează din nou cu ea.",
+                    "Password changed; the student must sign in again with it.",
+                ),
+            )
         } catch (e: ApiProblem) {
-            err("Parola trebuie să aibă cel puțin 8 caractere.")
+            err(
+                lang.t(
+                    "Parola trebuie să aibă cel puțin 8 caractere.",
+                    "Password must be at least 8 characters.",
+                ),
+            )
         }
         call.respondRedirect("/admin/students?$result")
     }
 
     action("/students/{student}/delete", services, Access.STUDENTS) { admin ->
+        val lang = admin.lang
         val id = runCatching { UUID.fromString(call.parameters["student"]) }.getOrNull()
             ?: return@action call.respond(HttpStatusCode.NotFound)
         services.audit.record(
@@ -1500,22 +1852,30 @@ private fun Route.studentRoutes(services: Services) {
             "a șters contul de student ${services.accounts.email(id) ?: id}",
         )
         services.accounts.delete(id)
-        call.respondRedirect("/admin/students?${msg("Contul a fost șters.")}")
+        call.respondRedirect("/admin/students?${msg(lang.t("Contul a fost șters.", "Account deleted."))}")
     }
 }
 
-private fun FlowContent.subjectFilters(dataset: Dataset, query: String, programme: String, year: Int?) {
+private fun FlowContent.subjectFilters(
+    dataset: Dataset,
+    query: String,
+    programme: String,
+    year: Int?,
+    lang: AdminLang = AdminLang.RO,
+) {
     form(action = "${dataset.base()}/subjects", method = FormMethod.get, classes = "filters") {
         searchInput(name = "q") {
             value = query
-            placeholder = "Caută după nume sau cod"
-            attributes["aria-label"] = "Caută după nume sau cod"
+            val ph = lang.t("Caută după nume sau cod", "Search by name or code")
+            placeholder = ph
+            attributes["aria-label"] = ph
         }
         select {
             name = "programme"
+            attributes["aria-label"] = lang.t("Specializare", "Programme")
             option {
                 value = ""
-                +"Toate specializările"
+                +lang.t("Toate specializările", "All programmes")
             }
             dataset.programmes.forEach { p ->
                 option {
@@ -1527,34 +1887,35 @@ private fun FlowContent.subjectFilters(dataset: Dataset, query: String, programm
         }
         select {
             name = "year"
+            attributes["aria-label"] = lang.t("An", "Year")
             option {
                 value = ""
-                +"Toți anii"
+                +lang.t("Toți anii", "All years")
             }
             dataset.subjects.map { it.year }.distinct().sorted().forEach { y ->
                 option {
                     value = y.toString()
                     selected = y == year
-                    +"Anul $y"
+                    +"${lang.t("Anul", "Year")} $y"
                 }
             }
         }
-        button(classes = "secondary") { +"Filtrează" }
+        button(classes = "secondary") { +lang.t("Filtrează", "Filter") }
     }
 }
 
-private fun FlowContent.subjectTable(dataset: Dataset, rows: List<Subject>) {
+private fun FlowContent.subjectTable(dataset: Dataset, rows: List<Subject>, lang: AdminLang = AdminLang.RO) {
     val bySubject = dataset.activities.groupBy { it.subjectId }
     table {
         thead {
             tr {
-                th { +"Materie" }
-                th { +"Specializare" }
-                th(classes = "num") { +"An" }
-                th { +"Activități" }
-                th { +"Profesori" }
-                th(classes = "num") { +"Ore pe săptămână" }
-                th(classes = "num") { +"Fără profesor" }
+                th { +lang.t("Materie", "Subject") }
+                th { +lang.t("Specializare", "Programme") }
+                th(classes = "num") { +lang.t("An", "Year") }
+                th { +lang.t("Activități", "Activities") }
+                th { +lang.t("Profesori", "Professors") }
+                th(classes = "num") { +lang.t("Ore pe săptămână", "Hours per week") }
+                th(classes = "num") { +lang.t("Fără profesor", "No professor") }
             }
         }
         tbody {
@@ -1564,7 +1925,7 @@ private fun FlowContent.subjectTable(dataset: Dataset, rows: List<Subject>) {
                     .mapNotNull { dataset.professorsById[it]?.name }.sorted()
                 tr {
                     td {
-                        a(href = "${dataset.base()}/subjects/${s.id.encodeURLParameter()}") { +s.name.ro }
+                        a(href = "${dataset.base()}/subjects/${s.id.encodeURLParameter()}") { +s.name.get(lang.code) }
                         div("hint") { +s.code }
                     }
                     td { +(dataset.programmes.firstOrNull { it.id == s.programmeId }?.code ?: s.programmeId) }
@@ -1572,11 +1933,11 @@ private fun FlowContent.subjectTable(dataset: Dataset, rows: List<Subject>) {
                     td {
                         // "1 Curs · 4 Laborator", in the order of the activity types
                         +activities.groupingBy { it.type }.eachCount().entries.sortedBy { it.key.ordinal }
-                            .joinToString(" · ") { (type, n) -> "$n ${TYPE_NAMES.getValue(type)}" }
+                            .joinToString(" · ") { (type, n) -> "$n ${typeName(type, lang)}" }
                             .ifEmpty { "-" }
                     }
-                    td { shortList(teachers) }
-                    td("num") { +weeklyHours(activities) }
+                    td { shortList(teachers, lang) }
+                    td("num") { +weeklyHours(activities, lang) }
                     td("num") {
                         val missing = activities.count { it.professorId == null }
                         if (missing > 0) span("tag") { +missing.toString() } else +"-"
@@ -1587,34 +1948,34 @@ private fun FlowContent.subjectTable(dataset: Dataset, rows: List<Subject>) {
     }
 }
 
-private fun FlowContent.professorTable(dataset: Dataset, rows: List<Professor>) {
+private fun FlowContent.professorTable(dataset: Dataset, rows: List<Professor>, lang: AdminLang = AdminLang.RO) {
     val byProfessor = dataset.activities.groupBy { it.professorId }
     table {
         thead {
             tr {
-                th { +"Profesor" }
+                th { +lang.t("Profesor", "Professor") }
                 th { +"Email" }
-                th { +"Materii" }
-                th(classes = "num") { +"Activități" }
-                th(classes = "num") { +"Ore pe săptămână" }
-                th { +"Birou" }
-                th(classes = "num") { +"Consultații" }
+                th { +lang.t("Materii", "Subjects") }
+                th(classes = "num") { +lang.t("Activități", "Activities") }
+                th(classes = "num") { +lang.t("Ore pe săptămână", "Hours per week") }
+                th { +lang.t("Birou", "Office") }
+                th(classes = "num") { +lang.t("Consultații", "Office hours") }
             }
         }
         tbody {
             rows.forEach { p ->
                 val activities = byProfessor[p.id].orEmpty()
                 val subjects = activities.map { it.subjectId }.distinct()
-                    .mapNotNull { dataset.subjectsById[it]?.name?.ro }.sorted()
+                    .mapNotNull { dataset.subjectsById[it]?.name?.get(lang.code) }.sorted()
                 tr {
                     td {
                         a(href = "${dataset.base()}/professors/${p.id.encodeURLParameter()}") { +p.name }
                         div("hint") { +p.title }
                     }
-                    td { if (p.email != null) +p.email.orEmpty() else span("tag") { +"lipsește" } }
-                    td { shortList(subjects) }
+                    td { if (p.email != null) +p.email.orEmpty() else span("tag") { +lang.t("lipsește", "missing") } }
+                    td { shortList(subjects, lang) }
                     td("num") { +activities.size.toString() }
-                    td("num") { +weeklyHours(activities) }
+                    td("num") { +weeklyHours(activities, lang) }
                     td { +(p.officeRoomId?.let { dataset.roomsById[it]?.code ?: it } ?: "-") }
                     td("num") { +p.officeHours.size.toString() }
                 }
@@ -1624,47 +1985,51 @@ private fun FlowContent.professorTable(dataset: Dataset, rows: List<Professor>) 
 }
 
 /** "Microeconomie, seminar, Luni 10:00", for the log. */
-internal fun activityLabel(dataset: Dataset, activity: Activity): String {
-    val subject = dataset.subjectsById[activity.subjectId]?.name?.ro ?: activity.subjectId
-    val type = TYPE_NAMES[activity.type]?.lowercase()
-    val day = DAY_NAMES.getOrNull(activity.slot.isoDay - 1)
+internal fun activityLabel(dataset: Dataset, activity: Activity, lang: AdminLang = AdminLang.RO): String {
+    val subject = dataset.subjectsById[activity.subjectId]?.name?.get(lang.code) ?: activity.subjectId
+    val type = typeName(activity.type, lang).lowercase()
+    val day = dayNames(lang).getOrNull(activity.slot.isoDay - 1)
     return listOfNotNull(subject, type, day?.let { "$it ${activity.slot.start}" }).joinToString(", ")
 }
 
 /** The first two names, then how many more. */
-private fun FlowContent.shortList(names: List<String>) {
+private fun FlowContent.shortList(names: List<String>, lang: AdminLang = AdminLang.RO) {
     if (names.isEmpty()) {
         span("hint") { +"-" }
         return
     }
     +names.take(2).joinToString(", ")
-    if (names.size > 2) span("hint") { +" și încă ${names.size - 2}" }
+    if (names.size >
+        2
+    ) {
+        span("hint") { +" ${lang.t("și încă", "and")} ${names.size - 2} ${lang.t("", "more")}".trimEnd() }
+    }
 }
 
-private fun FlowContent.roomTabs(dataset: Dataset, path: String, buildings: Boolean) {
+private fun FlowContent.roomTabs(dataset: Dataset, path: String, buildings: Boolean, lang: AdminLang = AdminLang.RO) {
     nav("tabs") {
-        attributes["aria-label"] = "Vizualizare"
+        attributes["aria-label"] = lang.t("Vizualizare", "View")
         a(href = path, classes = if (buildings) null else "active") {
-            +"Săli"
+            +lang.t("Săli", "Rooms")
             span("n") { +dataset.rooms.size.toString() }
         }
         a(href = "$path?view=buildings", classes = if (buildings) "active" else null) {
-            +"Corpuri"
+            +lang.t("Corpuri", "Buildings")
             span("n") { +dataset.buildings.size.toString() }
         }
     }
 }
 
-private fun FlowContent.roomTable(dataset: Dataset, rows: List<Room>) {
+private fun FlowContent.roomTable(dataset: Dataset, rows: List<Room>, lang: AdminLang = AdminLang.RO) {
     val use = dataset.activities.groupBy { it.roomId }
     table {
         thead {
             tr {
-                th { +"Sală" }
-                th { +"Corp" }
-                th(classes = "num") { +"Locuri" }
-                th(classes = "num") { +"Activități" }
-                th(classes = "num") { +"Ore pe săptămână" }
+                th { +lang.t("Sală", "Room") }
+                th { +lang.t("Corp", "Building") }
+                th(classes = "num") { +lang.t("Locuri", "Capacity") }
+                th(classes = "num") { +lang.t("Activități", "Activities") }
+                th(classes = "num") { +lang.t("Ore pe săptămână", "Hours per week") }
             }
         }
         tbody {
@@ -1679,21 +2044,21 @@ private fun FlowContent.roomTable(dataset: Dataset, rows: List<Room>) {
                     }
                     td("num") { +(room.capacity?.toString() ?: "-") }
                     td("num") { +activities.size.toString() }
-                    td("num") { +weeklyHours(activities) }
+                    td("num") { +weeklyHours(activities, lang) }
                 }
             }
         }
     }
 }
 
-private fun FlowContent.buildingTable(dataset: Dataset, rows: List<Building>) {
+private fun FlowContent.buildingTable(dataset: Dataset, rows: List<Building>, lang: AdminLang = AdminLang.RO) {
     val rooms = dataset.rooms.groupingBy { it.buildingId }.eachCount()
     table {
         thead {
             tr {
-                th { +"Corp" }
-                th { +"Adresă" }
-                th(classes = "num") { +"Săli" }
+                th { +lang.t("Corp", "Building") }
+                th { +lang.t("Adresă", "Address") }
+                th(classes = "num") { +lang.t("Săli", "Rooms") }
             }
         }
         tbody {
@@ -1703,7 +2068,15 @@ private fun FlowContent.buildingTable(dataset: Dataset, rows: List<Building>) {
                         a(href = "${dataset.base()}/buildings/${b.id.encodeURLParameter()}") { +b.code }
                         if (b.name != b.code) div("hint") { +b.name }
                     }
-                    td { if (b.address != null) +b.address.orEmpty() else span("tag") { +"lipsește" } }
+                    td {
+                        if (b.address !=
+                            null
+                        ) {
+                            +b.address.orEmpty()
+                        } else {
+                            span("tag") { +lang.t("lipsește", "missing") }
+                        }
+                    }
                     td("num") {
                         a(href = "${dataset.base()}/rooms?building=${b.id.encodeURLParameter()}") {
                             +(rooms[b.id] ?: 0).toString()
@@ -1716,7 +2089,7 @@ private fun FlowContent.buildingTable(dataset: Dataset, rows: List<Building>) {
 }
 
 /** Hours a room is taught in a week, counting an odd- or even-week class as half. */
-private fun weeklyHours(activities: List<Activity>): String {
+private fun weeklyHours(activities: List<Activity>, lang: AdminLang = AdminLang.RO): String {
     val minutes = activities.sumOf { a ->
         val length = (a.slot.end.toSecondOfDay() - a.slot.start.toSecondOfDay()) / 60.0
         when (a.slot.weeks) {
@@ -1730,6 +2103,6 @@ private fun weeklyHours(activities: List<Activity>): String {
     ) {
         hours.toInt().toString()
     } else {
-        "%.1f".format(java.util.Locale.ROOT, hours).replace('.', ',')
+        "%.1f".format(java.util.Locale.ROOT, hours).let { if (lang.isEn) it else it.replace('.', ',') }
     }
 }

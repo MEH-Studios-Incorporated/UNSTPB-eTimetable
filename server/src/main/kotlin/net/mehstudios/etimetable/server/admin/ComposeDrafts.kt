@@ -28,6 +28,7 @@ class ComposeDraft(
     val updatedBy: String,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val extraImageHashes: List<String> = emptyList(),
 ) {
     val title: String get() = form["title"].orEmpty().trim()
 }
@@ -46,31 +47,36 @@ class ComposeDrafts(private val db: DataSource) {
         form: Map<String, String>,
         imageHash: String?,
         by: String,
+        extraImageHashes: List<String> = emptyList(),
     ): Pair<UUID, Boolean> = db.transaction { c ->
         val json = AppJson.encodeToString(FORM, form)
+        val hashes = c.createArrayOf("text", extraImageHashes.distinct().toTypedArray())
         val updated = id != null &&
             c.update(
                 """
-            UPDATE compose_draft SET form = ?::jsonb, image_hash = ?, updated_by = ?, updated_at = now()
+            UPDATE compose_draft
+            SET form = ?::jsonb, image_hash = ?, extra_image_hashes = ?, updated_by = ?, updated_at = now()
             WHERE id = ? AND kind = ?
                 """.trimIndent(),
                 json,
                 imageHash,
+                hashes,
                 by,
                 id,
                 kind.column,
             ) == 1
-        if (updated) {
-            id!! to false
+        if (id != null && updated) {
+            id to false
         } else {
             c.query(
                 """
-                INSERT INTO compose_draft (kind, form, image_hash, created_by, updated_by)
-                VALUES (?, ?::jsonb, ?, ?, ?) RETURNING id
+                INSERT INTO compose_draft (kind, form, image_hash, extra_image_hashes, created_by, updated_by)
+                VALUES (?, ?::jsonb, ?, ?, ?, ?) RETURNING id
                 """.trimIndent(),
                 kind.column,
                 json,
                 imageHash,
+                hashes,
                 by,
                 by,
             ) { it.getObject(1, UUID::class.java) }.single() to true
@@ -111,11 +117,16 @@ class ComposeDrafts(private val db: DataSource) {
         updatedBy = rs.getString("updated_by"),
         createdAt = rs.getObject("created_at", OffsetDateTime::class.java).toInstant().toKotlinInstant(),
         updatedAt = rs.getObject("updated_at", OffsetDateTime::class.java).toInstant().toKotlinInstant(),
+        extraImageHashes = (
+            rs.getArray(
+                "extra_image_hashes",
+            )?.array as? Array<*>
+            )?.filterIsInstance<String>().orEmpty(),
     )
 
     private companion object {
         const val SELECT =
-            "SELECT id, kind, form, image_hash, created_by, updated_by, created_at, updated_at FROM compose_draft"
+            "SELECT id, kind, form, image_hash, extra_image_hashes, created_by, updated_by, created_at, updated_at FROM compose_draft"
     }
 }
 

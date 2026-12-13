@@ -90,11 +90,18 @@ a professor actually is.
 "Announcements" has the faculty's announcements, pinned ones first. A new
 one also arrives as a notification, and while the app is open it shows as a
 bar at the bottom. You can search, show "Unread only" and "Mark all as
-read".
+read". Announcements and events can also include photo galleries (tap to
+view full screen), action buttons, anonymous polls (you can change your vote
+while the poll is open), and one-time forms whose answers save
+automatically on your phone until you submit.
 
 "Events" has the faculty's events with a picture, day, time and place. Past
-ones from the last 60 days are folded at the bottom. "Open the link" goes
-to the event's page, when it has one.
+ones from the last 60 days are folded at the bottom. Custom buttons or
+"Open the link" go to the event's page, when it has one.
+
+On tablets or screens at least 600 dp wide, navigation moves to a side
+rail on the left and Subjects, Professors, Announcements and Events open
+in two columns.
 
 ## The widget
 
@@ -128,13 +135,15 @@ class. It is not sent offline: try again when you have a connection.
 
 ## Password and account
 
-- Forgot your password: the app has no button for it yet. Go to the
-  faculty's secretariat from your account's email address; they give you a
-  new one.
+- Forgot your password: tap "Forgot password?" on the sign-in screen. When
+  the server has email enabled, you receive a 6-digit code by email and pick
+  a new password. Otherwise the app directs you to the secretariat for a new
+  password.
 - "Sign out" and "Delete account" are at the bottom of the profile.
   Deleting asks once more, then removes your account from the faculty's
-  server with everything you picked and your reports, and signs the phone
-  out. It needs a connection. You can make a new account at any time.
+  server with everything you picked, your reports, poll votes and form
+  responses, and signs the phone out. It needs a connection. You can make
+  a new account at any time.
 - Without the app (if you already removed it, for example): on the
   faculty server's page, "Delete your account" at the bottom, enter the
   account's email and password.
@@ -145,10 +154,12 @@ The faculty's server keeps your email, a hash of your password (not the
 password itself), your name, phone number, group or picked subjects,
 language and, while you are signed in, the phone's notification token. New
 announcements and events reach your phone through Google's Firebase Cloud
-Messaging, which carries their title and first lines. No location, no
-contacts, no tracking of what you do in the app. You can delete your
-account at any time from the profile, with everything you picked and your
-reports. The same is in "Profile", "About the app".
+Messaging, which carries their title and first lines. It also keeps your
+poll votes and form answers. Staff see only the totals of a poll. On a
+form, they see your answers, and also your name and email unless the
+form says it is anonymous. No location, no contacts, no tracking of what
+you do in the app. You can delete your account at any time from the
+profile, with everything you picked, your reports, votes and answers. The same is in "Profile", "About the app".
 
 ## Help
 

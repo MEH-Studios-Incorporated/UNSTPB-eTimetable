@@ -19,11 +19,17 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
@@ -33,10 +39,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -75,6 +85,7 @@ import net.mehstudios.etimetable.android.ui.announcements.AnnouncementsScreen
 import net.mehstudios.etimetable.android.ui.components.AnnouncementPopup
 import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.OfflineBar
+import net.mehstudios.etimetable.android.ui.components.PostInteractionCallbacks
 import net.mehstudios.etimetable.android.ui.components.UpdateBar
 import net.mehstudios.etimetable.android.ui.components.WeekBadge
 import net.mehstudios.etimetable.android.ui.components.appLanguage
@@ -153,81 +164,132 @@ fun EtRoot(
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        AnimatedContent(
-            targetState = phase,
-            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
-            label = "phase",
-        ) { current ->
-            when (current) {
-                Phase.LOADING -> Box(Modifier.fillMaxSize())
-                Phase.SIGN_IN -> SignInScreen(signIn = repository::signIn, signUp = repository::signUp)
-                Phase.WAITING -> WaitingForData(state, online, retry = {
-                    scope.launch { repository.refresh() }
-                }, signOut = { scope.launch { repository.signOut() } })
-                Phase.ONBOARDING -> state.dataset?.let { dataset ->
-                    OnboardingScreen(
-                        dataset = dataset,
-                        profile = state.profile,
-                        save = { profile ->
-                            repository.saveProfile(profile).also {
-                                if (it == ActionResult.Done ||
-                                    it == ActionResult.SavedOffline
-                                ) {
-                                    editingEnrollment = false
-                                }
-                            }
-                        },
-                        onCancel = if (state.profile?.enrollment != null) {
-                            {
-                                backToProfile = true
-                                editingEnrollment = false
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                }
-                // Push.shouldAsk is false below Android 13, which has no such permission
-                Phase.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    NotificationsStep {
-                        askForPush = false
-                        scope.launch {
-                            withContext(Dispatchers.IO) { Push.markAsked(context) }
-                            // a token Firebase made while the step was open reaches the server now
-                            repository.registerPush()
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 600.dp
+            AnimatedContent(
+                targetState = phase,
+                transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
+                label = "phase",
+            ) { current ->
+                when (current) {
+                    Phase.LOADING -> Box(Modifier.fillMaxSize())
+                    Phase.SIGN_IN -> {
+                        val passwordResetEnabled by container.address.passwordResetEnabled.collectAsStateWithLifecycle()
+                        LaunchedEffect(Unit) {
+                            runCatching { withContext(Dispatchers.IO) { container.address.refreshCapabilities() } }
+                        }
+                        NarrowCentered(wide) {
+                            SignInScreen(
+                                signIn = repository::signIn,
+                                signUp = repository::signUp,
+                                passwordResetEnabled = passwordResetEnabled,
+                                refreshPasswordReset = {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) { container.address.refreshCapabilities() }
+                                    }.getOrNull()
+                                },
+                                requestPasswordReset = repository::requestPasswordReset,
+                                confirmPasswordReset = repository::confirmPasswordReset,
+                            )
                         }
                     }
-                }
-                Phase.MAIN -> {
-                    // collected only here, so the bar is offered only while this screen shows
-                    val alert by container.alerts.current.collectAsStateWithLifecycle()
-                    MainScreen(
-                        state = state,
-                        openAnnouncement = openAnnouncement,
-                        openEvent = openEvent,
-                        onAnnouncementOpened = onOpened,
-                        openProfile = backToProfile,
-                        onProfileOpened = { backToProfile = false },
-                        alert = alert,
-                        onAlertDone = container.alerts::dismiss,
-                        online = online,
-                        tooOld = tooOld,
-                        onUpdate = {
-                            val page = container.address.current.trimEnd('/') + "/"
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, page.toUri())) }
-                        },
-                        onChangeEnrollment = { editingEnrollment = true },
-                        onSyncNow = { scope.launch { repository.refresh() } },
-                        refresh = { repository.refresh() },
-                        onSignOut = { scope.launch { repository.signOut() } },
-                        deleteAccount = repository::deleteAccount,
-                        markRead = { id -> scope.launch { repository.markRead(id) } },
-                        markAllRead = { scope.launch { repository.markAllRead() } },
-                        saveProfile = repository::saveProfile,
-                        reportProblem = repository::reportTimetableProblem,
-                    )
+                    Phase.WAITING -> NarrowCentered(wide) {
+                        WaitingForData(state, online, retry = {
+                            scope.launch { repository.refresh() }
+                        }, signOut = { scope.launch { repository.signOut() } })
+                    }
+                    Phase.ONBOARDING -> state.dataset?.let { dataset ->
+                        NarrowCentered(wide) {
+                            OnboardingScreen(
+                                dataset = dataset,
+                                profile = state.profile,
+                                save = { profile ->
+                                    repository.saveProfile(profile).also {
+                                        if (it == ActionResult.Done ||
+                                            it == ActionResult.SavedOffline
+                                        ) {
+                                            editingEnrollment = false
+                                        }
+                                    }
+                                },
+                                onCancel = if (state.profile?.enrollment != null) {
+                                    {
+                                        backToProfile = true
+                                        editingEnrollment = false
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
+                    // Push.shouldAsk is false below Android 13, which has no such permission
+                    Phase.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        NarrowCentered(wide) {
+                            NotificationsStep {
+                                askForPush = false
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { Push.markAsked(context) }
+                                    // a token Firebase made while the step was open reaches the server now
+                                    repository.registerPush()
+                                }
+                            }
+                        }
+                    }
+                    Phase.MAIN -> {
+                        // collected only here, so the bar is offered only while this screen shows
+                        val alert by container.alerts.current.collectAsStateWithLifecycle()
+                        val interactions = remember(repository) {
+                            PostInteractionCallbacks(
+                                loadPoll = repository::pollState,
+                                votePoll = repository::votePoll,
+                                loadForm = repository::formSubmission,
+                                submitForm = repository::submitForm,
+                                loadFormDraft = repository::formDraft,
+                                saveFormDraft = repository::saveFormDraft,
+                            )
+                        }
+                        MainScreen(
+                            state = state,
+                            wide = wide,
+                            openAnnouncement = openAnnouncement,
+                            openEvent = openEvent,
+                            onAnnouncementOpened = onOpened,
+                            openProfile = backToProfile,
+                            onProfileOpened = { backToProfile = false },
+                            alert = alert,
+                            onAlertDone = container.alerts::dismiss,
+                            online = online,
+                            tooOld = tooOld,
+                            onUpdate = {
+                                val page = container.address.current.trimEnd('/') + "/"
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, page.toUri())) }
+                            },
+                            onChangeEnrollment = { editingEnrollment = true },
+                            onSyncNow = { scope.launch { repository.refresh() } },
+                            refresh = { repository.refresh() },
+                            onSignOut = { scope.launch { repository.signOut() } },
+                            deleteAccount = repository::deleteAccount,
+                            markRead = { id -> scope.launch { repository.markRead(id) } },
+                            markAllRead = { scope.launch { repository.markAllRead() } },
+                            saveProfile = repository::saveProfile,
+                            reportProblem = repository::reportTimetableProblem,
+                            interactions = interactions,
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NarrowCentered(enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled) {
+        content()
+    } else {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = 600.dp).fillMaxSize()) { content() }
         }
     }
 }
@@ -266,6 +328,7 @@ private data class Place(
 @Composable
 private fun MainScreen(
     state: AppState,
+    wide: Boolean,
     openAnnouncement: String?,
     openEvent: String?,
     onAnnouncementOpened: () -> Unit,
@@ -286,6 +349,7 @@ private fun MainScreen(
     markAllRead: () -> Unit,
     saveProfile: suspend (Profile) -> ActionResult,
     reportProblem: suspend (TimetableReportRequest) -> ActionResult,
+    interactions: PostInteractionCallbacks,
 ) {
     val dataset = state.dataset ?: return
     val profile = state.profile ?: return
@@ -343,6 +407,12 @@ private fun MainScreen(
 
     fun selectTab(selected: Tab) {
         tab = selected
+        if (wide) {
+            // on a tablet every tab shares these, so one tab's open page must not cover the next
+            showProfile = false
+            subjectId = null
+            professorId = null
+        }
         pendingAnnouncement = null
         pendingEvent = null
     }
@@ -385,199 +455,429 @@ private fun MainScreen(
         }
     }
 
-    BackHandler(enabled = place.overlay) {
-        when {
-            professorId != null -> professorId = null
-            subjectId != null -> subjectId = null
-            shownEvent != null -> eventId = null
-            shownAnnouncement != null -> announcementId = null
-            else -> showProfile = false
+    val wideHasBackTarget = showProfile ||
+        when (tab) {
+            Tab.TIMETABLE -> professorId != null || subjectId != null
+            Tab.SUBJECTS -> subjectId != null
+            Tab.PROFESSORS -> professorId != null
+            Tab.ANNOUNCEMENTS -> shownAnnouncement != null
+            Tab.EVENTS -> shownEvent != null
+        }
+
+    BackHandler(enabled = if (wide) wideHasBackTarget else place.overlay) {
+        if (wide) {
+            when {
+                showProfile -> showProfile = false
+                tab == Tab.TIMETABLE && professorId != null -> professorId = null
+                tab == Tab.TIMETABLE && subjectId != null -> subjectId = null
+                tab == Tab.SUBJECTS -> subjectId = null
+                tab == Tab.PROFESSORS -> professorId = null
+                tab == Tab.ANNOUNCEMENTS -> announcementId = null
+                tab == Tab.EVENTS -> eventId = null
+            }
+        } else {
+            when {
+                professorId != null -> professorId = null
+                subjectId != null -> subjectId = null
+                shownEvent != null -> eventId = null
+                shownAnnouncement != null -> announcementId = null
+                else -> showProfile = false
+            }
         }
     }
 
-    Scaffold(
-        // Scaffold puts this slot just above the tab bar
-        snackbarHost = {
-            AnnouncementPopup(
-                alert = alert,
-                onOpen = {
-                    onAlertDone(it)
-                    if (it.single) showAnnouncement(it.ids.first()) else showAnnouncements()
-                },
-                onDismiss = onAlertDone,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            )
-        },
-        topBar = {
-            // the update bar pads itself under the status bar; the offline bar sits below it
-            Column(if (tooOld) Modifier else Modifier.statusBarsPadding()) {
-                if (tooOld) UpdateBar(onUpdate)
-                AnimatedVisibility(
-                    visible = !online || state.lastSyncFailed || state.partsFailed.isNotEmpty(),
-                    enter = slideInVertically() + fadeIn(),
-                    exit =
-                    slideOutVertically() + fadeOut(),
-                ) {
-                    OfflineBar(
-                        state.checkedAt,
-                        serverDown = online,
-                        partsFailed = if (online && !state.lastSyncFailed) state.partsFailed else emptySet(),
-                    )
-                }
-            }
-        },
-        bottomBar = {
-            AnimatedVisibility(
-                visible = !place.overlay,
-                enter = slideInVertically { it } + fadeIn(),
-                exit =
-                slideOutVertically { it } + fadeOut(),
-            ) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    NavigationBarItem(
-                        selected = tab == Tab.TIMETABLE,
-                        onClick = { selectTab(Tab.TIMETABLE) },
-                        icon = { Icon(EtIcons.Calendar, contentDescription = null) },
-                        label = { TabLabel(stringResource(R.string.tab_timetable)) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == Tab.SUBJECTS,
-                        onClick = { selectTab(Tab.SUBJECTS) },
-                        icon = { Icon(EtIcons.Book, contentDescription = null) },
-                        label = { TabLabel(stringResource(R.string.tab_subjects)) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == Tab.PROFESSORS,
-                        onClick = { selectTab(Tab.PROFESSORS) },
-                        icon = { Icon(EtIcons.Search, contentDescription = null) },
-                        label = { TabLabel(stringResource(R.string.tab_professors)) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == Tab.ANNOUNCEMENTS,
-                        onClick = { selectTab(Tab.ANNOUNCEMENTS) },
-                        icon = {
-                            val unreadText = pluralStringResource(R.plurals.announcements_unread_count, unread, unread)
-                            BadgedBox(badge = {
-                                if (unread > 0) {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        // white on the light red, near black on the dark theme's lighter red
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.semantics { contentDescription = unreadText },
-                                    ) {
-                                        Text(if (unread > 99) "99+" else unread.toString())
-                                    }
-                                }
-                            }) {
-                                Icon(EtIcons.Bell, contentDescription = null)
-                            }
-                        },
-                        label = { TabLabel(stringResource(R.string.tab_announcements_short)) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == Tab.EVENTS,
-                        onClick = { selectTab(Tab.EVENTS) },
-                        icon = { Icon(EtIcons.Ticket, contentDescription = null) },
-                        label = { TabLabel(stringResource(R.string.tab_events)) },
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        AnimatedContent(
-            targetState = place,
-            transitionSpec = {
-                when {
-                    // opening a page over a tab slides it in from the right, going back the other way
-                    targetState.overlay && !initialState.overlay ->
-                        (slideInHorizontally(tween(250)) { it / 3 } + fadeIn(tween(250))) togetherWith
-                            fadeOut(tween(150))
-                    !targetState.overlay && initialState.overlay ->
-                        fadeIn(tween(200)) togetherWith
-                            (slideOutHorizontally(tween(250)) { it / 3 } + fadeOut(tween(200)))
-                    else -> fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+    val scaffoldContent: @Composable () -> Unit = {
+        Scaffold(
+            // Scaffold puts this slot just above the tab bar
+            snackbarHost = {
+                AnnouncementPopup(
+                    alert = alert,
+                    onOpen = {
+                        onAlertDone(it)
+                        if (it.single) showAnnouncement(it.ids.first()) else showAnnouncements()
+                    },
+                    onDismiss = onAlertDone,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                )
+            },
+            topBar = {
+                // the update bar pads itself under the status bar; the offline bar sits below it
+                Column(if (tooOld) Modifier else Modifier.statusBarsPadding()) {
+                    if (tooOld) UpdateBar(onUpdate)
+                    AnimatedVisibility(
+                        visible = !online || state.lastSyncFailed || state.partsFailed.isNotEmpty(),
+                        enter = slideInVertically() + fadeIn(),
+                        exit =
+                        slideOutVertically() + fadeOut(),
+                    ) {
+                        OfflineBar(
+                            state.checkedAt,
+                            serverDown = online,
+                            partsFailed = if (online && !state.lastSyncFailed) state.partsFailed else emptySet(),
+                        )
+                    }
                 }
             },
-            label = "place",
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) { target ->
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                CompositionLocalProvider(LocalChangeNotes provides shownChanges) {
-                    val opened = target.announcementId?.let { id ->
-                        state.announcements.firstOrNull {
-                            it.announcement.id ==
-                                id
+            bottomBar = {
+                AnimatedVisibility(
+                    visible = !wide && !place.overlay,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit =
+                    slideOutVertically { it } + fadeOut(),
+                ) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                        NavigationBarItem(
+                            selected = tab == Tab.TIMETABLE,
+                            onClick = { selectTab(Tab.TIMETABLE) },
+                            icon = { Icon(EtIcons.Calendar, contentDescription = null) },
+                            label = { TabLabel(stringResource(R.string.tab_timetable)) },
+                        )
+                        NavigationBarItem(
+                            selected = tab == Tab.SUBJECTS,
+                            onClick = { selectTab(Tab.SUBJECTS) },
+                            icon = { Icon(EtIcons.Book, contentDescription = null) },
+                            label = { TabLabel(stringResource(R.string.tab_subjects)) },
+                        )
+                        NavigationBarItem(
+                            selected = tab == Tab.PROFESSORS,
+                            onClick = { selectTab(Tab.PROFESSORS) },
+                            icon = { Icon(EtIcons.Search, contentDescription = null) },
+                            label = { TabLabel(stringResource(R.string.tab_professors)) },
+                        )
+                        NavigationBarItem(
+                            selected = tab == Tab.ANNOUNCEMENTS,
+                            onClick = { selectTab(Tab.ANNOUNCEMENTS) },
+                            icon = { UnreadBellIcon(unread) },
+                            label = { TabLabel(stringResource(R.string.tab_announcements_short)) },
+                        )
+                        NavigationBarItem(
+                            selected = tab == Tab.EVENTS,
+                            onClick = { selectTab(Tab.EVENTS) },
+                            icon = { Icon(EtIcons.Ticket, contentDescription = null) },
+                            label = { TabLabel(stringResource(R.string.tab_events)) },
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            if (wide) {
+                Surface(Modifier.fillMaxSize().padding(padding), color = MaterialTheme.colorScheme.background) {
+                    CompositionLocalProvider(LocalChangeNotes provides shownChanges) {
+                        val opened = shownAnnouncement?.let { id ->
+                            state.announcements.firstOrNull { it.announcement.id == id }
+                        }
+                        when {
+                            showProfile -> NarrowCentered(true) {
+                                ProfileScreen(
+                                    state,
+                                    onBack = { showProfile = false },
+                                    onChangeEnrollment,
+                                    onSyncNow,
+                                    onSignOut,
+                                    deleteAccount,
+                                )
+                            }
+                            tab == Tab.TIMETABLE && professorId != null -> Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.TopCenter,
+                            ) {
+                                Box(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
+                                    ProfessorScreen(
+                                        dataset,
+                                        timetable.calendar,
+                                        professorId!!,
+                                        now,
+                                        onBack = { professorId = null },
+                                    )
+                                }
+                            }
+                            tab == Tab.TIMETABLE && subjectId != null -> Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.TopCenter,
+                            ) {
+                                Box(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
+                                    SubjectScreen(
+                                        dataset,
+                                        timetable,
+                                        subjectId!!,
+                                        now,
+                                        saveProfile,
+                                        onBack = { subjectId = null },
+                                    )
+                                }
+                            }
+                            tab == Tab.TIMETABLE -> Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.TopCenter,
+                            ) {
+                                Box(Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
+                                    tabs.SaveableStateProvider(Tab.TIMETABLE.name) {
+                                        TimetableScreen(
+                                            dataset,
+                                            timetable,
+                                            now,
+                                            actions,
+                                            openProfessor = { professorId = it },
+                                            openSubject = { subjectId = it },
+                                            reportProblem = reportProblem,
+                                            refresh = refresh,
+                                        )
+                                    }
+                                }
+                            }
+                            else -> Row(Modifier.fillMaxSize()) {
+                                Box(Modifier.weight(0.42f).fillMaxHeight()) {
+                                    tabs.SaveableStateProvider(tab.name) {
+                                        when (tab) {
+                                            Tab.SUBJECTS -> SubjectsScreen(dataset, timetable, actions) {
+                                                subjectId = it
+                                            }
+                                            Tab.PROFESSORS -> ProfessorsScreen(
+                                                dataset,
+                                                timetable.calendar,
+                                                now,
+                                                actions,
+                                            ) {
+                                                professorId = it
+                                            }
+                                            Tab.ANNOUNCEMENTS -> AnnouncementsScreen(
+                                                state.announcements,
+                                                now.date,
+                                                actions,
+                                                markAllRead,
+                                                refresh,
+                                            ) { announcementId = it }
+                                            Tab.EVENTS -> EventsScreen(
+                                                state.events,
+                                                Clock.System.now(),
+                                                state.checkedAt,
+                                                actions,
+                                                refresh,
+                                            ) { eventId = it }
+                                            Tab.TIMETABLE -> Unit
+                                        }
+                                    }
+                                }
+                                VerticalDivider()
+                                Box(Modifier.weight(0.58f).fillMaxHeight()) {
+                                    when (tab) {
+                                        Tab.SUBJECTS -> if (subjectId != null) {
+                                            SubjectScreen(
+                                                dataset,
+                                                timetable,
+                                                subjectId!!,
+                                                now,
+                                                saveProfile,
+                                                onBack = { subjectId = null },
+                                            )
+                                        } else {
+                                            DetailPlaceholder(R.string.tablet_select_subject)
+                                        }
+                                        Tab.PROFESSORS -> if (professorId != null) {
+                                            ProfessorScreen(
+                                                dataset,
+                                                timetable.calendar,
+                                                professorId!!,
+                                                now,
+                                                onBack = { professorId = null },
+                                            )
+                                        } else {
+                                            DetailPlaceholder(R.string.tablet_select_professor)
+                                        }
+                                        Tab.ANNOUNCEMENTS -> if (opened != null) {
+                                            AnnouncementScreen(
+                                                opened.announcement,
+                                                interactions,
+                                                markRead = { markRead(opened.announcement.id) },
+                                                onBack = { announcementId = null },
+                                            )
+                                        } else {
+                                            DetailPlaceholder(R.string.tablet_select_announcement)
+                                        }
+                                        Tab.EVENTS -> if (shownEvent != null) {
+                                            EventScreen(shownEvent, interactions) { eventId = null }
+                                        } else {
+                                            DetailPlaceholder(R.string.tablet_select_event)
+                                        }
+                                        Tab.TIMETABLE -> Unit
+                                    }
+                                }
+                            }
                         }
                     }
-                    when {
-                        target.professorId != null -> ProfessorScreen(
-                            dataset,
-                            timetable.calendar,
-                            target.professorId,
-                            now,
-                            onBack = { professorId = null },
-                        )
-                        target.subjectId != null -> SubjectScreen(
-                            dataset,
-                            timetable,
-                            target.subjectId,
-                            now,
-                            saveProfile,
-                            onBack = { subjectId = null },
-                        )
-                        // like an announcement below, a vanished event draws nothing
-                        target.eventId != null -> state.events.firstOrNull { it.id == target.eventId }?.let {
-                            EventScreen(it) { eventId = null }
+                }
+            } else {
+                AnimatedContent(
+                    targetState = place,
+                    transitionSpec = {
+                        when {
+                            // opening a page over a tab slides it in from the right, going back the other way
+                            targetState.overlay && !initialState.overlay ->
+                                (slideInHorizontally(tween(250)) { it / 3 } + fadeIn(tween(250))) togetherWith
+                                    fadeOut(tween(150))
+                            !targetState.overlay && initialState.overlay ->
+                                fadeIn(tween(200)) togetherWith
+                                    (slideOutHorizontally(tween(250)) { it / 3 } + fadeOut(tween(200)))
+                            else -> fadeIn(tween(200)) togetherWith fadeOut(tween(150))
                         }
-                        // an announcement gone from the phone while its page leaves draws nothing:
-                        // falling through to the tabs would use their state key twice
-                        target.announcementId != null -> if (opened != null) {
-                            AnnouncementScreen(opened.announcement, markRead = {
-                                markRead(opened.announcement.id)
-                            }, onBack = { announcementId = null })
-                        }
-                        target.profile -> ProfileScreen(state, onBack = {
-                            showProfile = false
-                        }, onChangeEnrollment, onSyncNow, onSignOut, deleteAccount)
-                        else -> tabs.SaveableStateProvider(target.tab.name) {
-                            when (target.tab) {
-                                Tab.TIMETABLE -> TimetableScreen(
+                    },
+                    label = "place",
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                ) { target ->
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        CompositionLocalProvider(LocalChangeNotes provides shownChanges) {
+                            val opened = target.announcementId?.let { id ->
+                                state.announcements.firstOrNull {
+                                    it.announcement.id ==
+                                        id
+                                }
+                            }
+                            when {
+                                target.professorId != null -> ProfessorScreen(
+                                    dataset,
+                                    timetable.calendar,
+                                    target.professorId,
+                                    now,
+                                    onBack = { professorId = null },
+                                )
+                                target.subjectId != null -> SubjectScreen(
                                     dataset,
                                     timetable,
+                                    target.subjectId,
                                     now,
-                                    actions,
-                                    openProfessor = { professorId = it },
-                                    openSubject = { subjectId = it },
-                                    reportProblem = reportProblem,
-                                    refresh = refresh,
+                                    saveProfile,
+                                    onBack = { subjectId = null },
                                 )
-                                Tab.SUBJECTS -> SubjectsScreen(dataset, timetable, actions) { subjectId = it }
-                                Tab.PROFESSORS -> ProfessorsScreen(dataset, timetable.calendar, now, actions) {
-                                    professorId =
-                                        it
+                                // like an announcement below, a vanished event draws nothing
+                                target.eventId != null -> state.events.firstOrNull { it.id == target.eventId }?.let {
+                                    EventScreen(it, interactions) { eventId = null }
                                 }
-                                Tab.ANNOUNCEMENTS -> AnnouncementsScreen(
-                                    state.announcements,
-                                    now.date,
-                                    actions,
-                                    markAllRead,
-                                    refresh,
-                                ) {
-                                    announcementId = it
+                                // an announcement gone from the phone while its page leaves draws nothing:
+                                // falling through to the tabs would use their state key twice
+                                target.announcementId != null -> if (opened != null) {
+                                    AnnouncementScreen(
+                                        opened.announcement,
+                                        interactions,
+                                        markRead = { markRead(opened.announcement.id) },
+                                        onBack = { announcementId = null },
+                                    )
                                 }
-                                Tab.EVENTS -> EventsScreen(
-                                    state.events,
-                                    Clock.System.now(),
-                                    state.checkedAt,
-                                    actions,
-                                    refresh,
-                                ) { eventId = it }
+                                target.profile -> ProfileScreen(state, onBack = {
+                                    showProfile = false
+                                }, onChangeEnrollment, onSyncNow, onSignOut, deleteAccount)
+                                else -> tabs.SaveableStateProvider(target.tab.name) {
+                                    when (target.tab) {
+                                        Tab.TIMETABLE -> TimetableScreen(
+                                            dataset,
+                                            timetable,
+                                            now,
+                                            actions,
+                                            openProfessor = { professorId = it },
+                                            openSubject = { subjectId = it },
+                                            reportProblem = reportProblem,
+                                            refresh = refresh,
+                                        )
+                                        Tab.SUBJECTS -> SubjectsScreen(dataset, timetable, actions) { subjectId = it }
+                                        Tab.PROFESSORS -> ProfessorsScreen(dataset, timetable.calendar, now, actions) {
+                                            professorId =
+                                                it
+                                        }
+                                        Tab.ANNOUNCEMENTS -> AnnouncementsScreen(
+                                            state.announcements,
+                                            now.date,
+                                            actions,
+                                            markAllRead,
+                                            refresh,
+                                        ) {
+                                            announcementId = it
+                                        }
+                                        Tab.EVENTS -> EventsScreen(
+                                            state.events,
+                                            Clock.System.now(),
+                                            state.checkedAt,
+                                            actions,
+                                            refresh,
+                                        ) { eventId = it }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (wide) {
+        Row(Modifier.fillMaxSize()) {
+            NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                Spacer(Modifier.height(12.dp))
+                NavigationRailItem(
+                    selected = tab == Tab.TIMETABLE && !showProfile,
+                    onClick = { selectTab(Tab.TIMETABLE) },
+                    icon = { Icon(EtIcons.Calendar, contentDescription = null) },
+                    label = { TabLabel(stringResource(R.string.tab_timetable)) },
+                )
+                NavigationRailItem(
+                    selected = tab == Tab.SUBJECTS && !showProfile,
+                    onClick = { selectTab(Tab.SUBJECTS) },
+                    icon = { Icon(EtIcons.Book, contentDescription = null) },
+                    label = { TabLabel(stringResource(R.string.tab_subjects)) },
+                )
+                NavigationRailItem(
+                    selected = tab == Tab.PROFESSORS && !showProfile,
+                    onClick = { selectTab(Tab.PROFESSORS) },
+                    icon = { Icon(EtIcons.Search, contentDescription = null) },
+                    label = { TabLabel(stringResource(R.string.tab_professors)) },
+                )
+                NavigationRailItem(
+                    selected = tab == Tab.ANNOUNCEMENTS && !showProfile,
+                    onClick = { selectTab(Tab.ANNOUNCEMENTS) },
+                    icon = { UnreadBellIcon(unread) },
+                    label = { TabLabel(stringResource(R.string.tab_announcements_short)) },
+                )
+                NavigationRailItem(
+                    selected = tab == Tab.EVENTS && !showProfile,
+                    onClick = { selectTab(Tab.EVENTS) },
+                    icon = { Icon(EtIcons.Ticket, contentDescription = null) },
+                    label = { TabLabel(stringResource(R.string.tab_events)) },
+                )
+            }
+            VerticalDivider()
+            Box(Modifier.weight(1f).fillMaxHeight()) { scaffoldContent() }
+        }
+    } else {
+        scaffoldContent()
+    }
+}
+
+@Composable
+private fun UnreadBellIcon(unread: Int) {
+    val unreadText = pluralStringResource(R.plurals.announcements_unread_count, unread, unread)
+    BadgedBox(badge = {
+        if (unread > 0) {
+            Badge(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.semantics { contentDescription = unreadText },
+            ) {
+                Text(if (unread > 99) "99+" else unread.toString())
+            }
+        }
+    }) {
+        Icon(EtIcons.Bell, contentDescription = null)
+    }
+}
+
+@Composable
+private fun DetailPlaceholder(textRes: Int) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            stringResource(textRes),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

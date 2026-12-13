@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import net.mehstudios.etimetable.SampleData
 import net.mehstudios.etimetable.api.ApiClient
 import net.mehstudios.etimetable.api.AppJson
+import net.mehstudios.etimetable.model.Announcement
 import net.mehstudios.etimetable.model.Enrollment
 import net.mehstudios.etimetable.model.Profile
 import net.mehstudios.etimetable.schedule.ChangeKind
@@ -20,6 +21,8 @@ import net.mehstudios.etimetable.store.inMemoryStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -95,5 +98,33 @@ class SyncTest {
             listOf(ChangeNote("contab-s", ChangeKind.ROOM, now, old = "EC004", new = "BN212a")),
             store.changeNotes(),
         )
+    }
+
+    @Test
+    fun refreshAnnouncementsReturnsTrueOnlyWhenAnnouncementsChange() = runTest {
+        var current = listOf(
+            Announcement(
+                id = "a1",
+                title = "Titlu initial",
+                body = "Corp",
+                author = "Secretariat",
+                publishedAt = Instant.fromEpochSeconds(1_000),
+            ),
+        )
+        val annEngine = MockEngine { request ->
+            val before = request.url.parameters["before"]
+            val list = if (before == null && request.url.parameters["pinned"] == null) current else emptyList()
+            respond(
+                AppJson.encodeToString(list),
+                headers = headersOf(HttpHeaders.ContentType to listOf("application/json")),
+            )
+        }
+        val annSync = Sync(ApiClient(annEngine, "http://server.test"), inMemoryStore(), clock)
+
+        assertTrue(annSync.refreshAnnouncements())
+        assertFalse(annSync.refreshAnnouncements())
+
+        current = listOf(current.first().copy(title = "Titlu modificat"))
+        assertTrue(annSync.refreshAnnouncements())
     }
 }

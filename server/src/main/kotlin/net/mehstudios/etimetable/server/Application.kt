@@ -53,6 +53,9 @@ import net.mehstudios.etimetable.server.dataset.DatasetRepository
 import net.mehstudios.etimetable.server.db.createDataSource
 import net.mehstudios.etimetable.server.db.migrate
 import net.mehstudios.etimetable.server.events.EventRepository
+import net.mehstudios.etimetable.server.interactions.InteractionRepository
+import net.mehstudios.etimetable.server.mail.MailSender
+import net.mehstudios.etimetable.server.mail.SmtpMailSender
 import net.mehstudios.etimetable.server.push.ClockCheck
 import net.mehstudios.etimetable.server.push.FcmSender
 import net.mehstudios.etimetable.server.push.GOOGLE_TOKEN_URL
@@ -119,7 +122,11 @@ fun main(args: Array<String>) {
         settingsFile = SettingsFile.locate(System.getenv()),
         pushProject = (senders[PushPlatform.ANDROID] as? FcmSender)?.projectId,
     )
-    val services = Services(db, senders, googleClockCheck(), setup)
+    val mail = config.smtp?.let(::SmtpMailSender)
+    if (mail == null) {
+        LoggerFactory.getLogger("eTimetable").info("Student password reset email is off: ETT_SMTP_HOST is not set")
+    }
+    val services = Services(db, senders, googleClockCheck(), setup, mail)
     if (runBlocking { services.admins.bootstrap(config.firstAdminEmail, config.firstAdminPassword) }) {
         LoggerFactory.getLogger("eTimetable").info("Created the first admin account, {}", config.firstAdminEmail)
     }
@@ -135,7 +142,7 @@ fun main(args: Array<String>) {
         ).warn("ETT_PUBLIC_URL is not set: the apps cannot be told if this server moves")
     }
     embeddedServer(Netty, port = config.port, host = config.host) {
-        module(services, secureCookies, config.downloads, config.publicUrl, config.behindProxy)
+        module(services, secureCookies, config.downloads, config.publicUrl, config.behindProxy, config.fallbackUrls)
     }.start(wait = true)
 }
 
@@ -211,6 +218,7 @@ class Services(
     pushSenders: Map<PushPlatform, PushSender> = emptyMap(),
     clockCheck: ClockCheck? = null,
     val setup: ServerSetup = ServerSetup(),
+    val mail: MailSender? = null,
 ) {
     val datasets = DatasetRepository(db)
     val announcements = AnnouncementRepository(db)
@@ -222,6 +230,7 @@ class Services(
     val composeDrafts = ComposeDrafts(db)
     val apiTokens = ApiTokens(db)
     val reports = TimetableReports(db)
+    val interactions = InteractionRepository(db)
     val pushTokens = PushTokens(db)
     val identity = ServerIdentity(db)
     val push = PushNotifier(pushTokens, pushSenders, clockCheck)
@@ -233,6 +242,7 @@ fun Application.module(
     downloads: Downloads = Downloads(),
     publicUrl: String? = null,
     behindProxy: Boolean = false,
+    fallbackUrls: List<String> = emptyList(),
 ) {
     // Only behind a proxy: the client's address is then the last one the proxy added to
     // X-Forwarded-For. Without a proxy those headers come from the client and mean nothing.
@@ -284,6 +294,10 @@ fun Application.module(
             rateLimiter(limit = 10, refillPeriod = 1.hours)
             requestKey { call -> call.principal<StudentPrincipal>()?.studentId ?: "" }
         }
+        register(INTERACTION_RATE_LIMIT) {
+            rateLimiter(limit = 60, refillPeriod = 1.minutes)
+            requestKey { call -> call.principal<StudentPrincipal>()?.studentId ?: "" }
+        }
     }
     install(Authentication) {
         bearer(STUDENT_AUTH) {
@@ -303,7 +317,7 @@ fun Application.module(
     routing {
         siteRoutes(services, downloads)
         deleteAccountRoutes(services)
-        apiRoutes(services, publicUrl)
+        apiRoutes(services, publicUrl, fallbackUrls)
         adminApiRoutes(services)
         adminRoutes(services)
     }

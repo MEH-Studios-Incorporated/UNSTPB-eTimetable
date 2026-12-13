@@ -17,6 +17,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import net.mehstudios.etimetable.server.admin.AdminRole
 import net.mehstudios.etimetable.server.admin.Totp
+import net.mehstudios.etimetable.server.admin.formatIpAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -277,6 +278,16 @@ class AdminSecurityTest {
         assertEquals("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", Totp.base32(secret))
         assertEquals(Totp.step(59), Totp.verify(secret, "287 082", 59, usedStep = null))
         assertEquals(null, Totp.verify(secret, "287082", 59, usedStep = Totp.step(59)))
+    }
+
+    @Test
+    fun formatsIpv6LoopbackAndMappedAddresses() {
+        assertEquals("::1", formatIpAddress("0:0:0:0:0:0:0:1"))
+        assertEquals("::1", formatIpAddress("[0:0:0:0:0:0:0:1]"))
+        assertEquals("127.0.0.1", formatIpAddress("::ffff:127.0.0.1"))
+        assertEquals("2001:db8::1", formatIpAddress("2001:0db8:0000:0000:0000:0000:0000:0001"))
+        assertEquals("10.0.0.5", formatIpAddress("10.0.0.5"))
+        assertEquals(null, formatIpAddress("   "))
     }
 
     private fun base32(text: String): ByteArray {

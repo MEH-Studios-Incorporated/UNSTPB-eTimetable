@@ -11,11 +11,12 @@ Announcements, Events (in English the Announcements tab says "News", the
 only label that fits). The profile opens from the top bar on every tab.
 Tapping a subject, room or professor anywhere opens its page.
 
-The apps run in portrait only. A timetable reads top to bottom and every
-screen is laid out for a phone held upright; a sideways version of each
-would only be more to build and test. Android 16 and newer ignore the lock on screens at least
-600 dp wide (tablets, unfolded foldables); there the app keeps a width of
-at most 600 dp, centred, so cards and lines of text stay a phone's size.
+The apps run in portrait on phones. On screens at least 600 dp wide
+(tablets, unfolded foldables), Android switches from the bottom bar to a
+left navigation rail, expands Timetable up to 1200 dp centered, shows
+two-column master-detail layouts on Subjects, Professors, Announcements and
+Events, and keeps sign-in, onboarding, notification prompt and profile at
+most 600 dp wide centered.
 
 ## First start
 
@@ -150,7 +151,11 @@ item unread again; changing its pin alone does not.
 - The Announcements tab shows the number of unread announcements on its
   icon (up to "99+").
 - Tapping one opens it in full, with its Markdown (paragraphs, lists, bold,
-  italic, links) formatted, and marks it read.
+  italic, links) formatted, and marks it read. Announcements can also carry
+  an image gallery (swipeable with a full-screen viewer), custom action
+  buttons, an anonymous poll (students can change their vote while open;
+  partial results stay hidden unless enabled by staff), and a one-time form
+  whose draft answers save automatically on the phone.
 - A push notification opens the announcement directly. Reading an
   announcement in the app removes its notification; signing out removes
   all of them.
@@ -177,8 +182,9 @@ item unread again; changing its pin alone does not.
 - Tapping a card opens the event: the picture fills the top of the page
   (square for a photo, up to 3:4 for a poster) and fades into the
   background, where the title starts; the back button floats over it. Then
-  the day and time, the place, the description with Markdown, and
-  "Deschide linkul" when there is a link.
+  the day and time, the place, the description with Markdown, an optional
+  extra image gallery, custom action buttons (or legacy "Deschide linkul"),
+  and optional poll and one-time form.
 - A notification for a new event opens it; it has its own channel,
   "Evenimentele facultății". Events have no read state and no badge.
 
@@ -233,7 +239,7 @@ last sync is on the profile itself, under "Sincronizează acum"), then:
   reach the phone through Google's Firebase Cloud Messaging, which carries
   the title and the first lines of the text. Timetable reports and their
   class details are visible to the staff managing the timetable and are
-  deleted with the account.
+  deleted with the account, along with poll votes and form responses.
 - Terms of use: the timetable is for information; the faculty's official
   announcements prevail.
 - Report a problem: opens an email to support@mehstudios.net with the app

@@ -59,29 +59,31 @@ class Sync(private val api: ApiClient, private val store: LocalStore, private va
         }
     }
 
-    /** Downloads the newest announcements and drops the ones deleted on the server. */
-    suspend fun refreshAnnouncements() {
+    /**
+     * Downloads the newest announcements and drops the ones deleted on the server.
+     * Returns true when the stored announcement list changed.
+     */
+    suspend fun refreshAnnouncements(): Boolean {
+        val before = store.announcements().associate { it.announcement.id to it.announcement }
         val all = mutableListOf<Announcement>()
-        var before: String? = null
+        var beforeId: String? = null
         while (all.size < ANNOUNCEMENT_LIMIT) {
-            val page = api.announcements(before)
+            val page = api.announcements(beforeId)
             if (page.isEmpty()) break
             all += page
-            before = page.last().id
+            beforeId = page.last().id
         }
         val pinned = mutableListOf<Announcement>()
-        before = null
+        beforeId = null
         while (pinned.size < ANNOUNCEMENT_LIMIT) {
-            val page = api.announcements(before, pinnedOnly = true)
+            val page = api.announcements(beforeId, pinnedOnly = true)
             if (page.isEmpty()) break
             pinned += page
-            before = page.last().id
+            beforeId = page.last().id
         }
-        store.replaceAnnouncements(
-            (all.take(ANNOUNCEMENT_LIMIT) + pinned.take(ANNOUNCEMENT_LIMIT)).distinctBy {
-                it.id
-            },
-        )
+        val next = (all.take(ANNOUNCEMENT_LIMIT) + pinned.take(ANNOUNCEMENT_LIMIT)).distinctBy { it.id }
+        store.replaceAnnouncements(next)
+        return before != next.associateBy { it.id }
     }
 
     /**

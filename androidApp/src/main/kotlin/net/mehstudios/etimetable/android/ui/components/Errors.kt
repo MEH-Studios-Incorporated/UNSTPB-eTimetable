@@ -21,6 +21,8 @@ fun ActionResult.message(): String? = when (this) {
         ErrorCodes.EMAIL_TAKEN -> stringResource(R.string.error_email_taken)
         ErrorCodes.INVALID_EMAIL -> stringResource(R.string.error_invalid_email)
         ErrorCodes.CLASH -> stringResource(R.string.error_clash)
+        ErrorCodes.INVALID_RESET_CODE -> stringResource(R.string.error_invalid_reset_code)
+        ErrorCodes.PASSWORD_RESET_UNAVAILABLE -> stringResource(R.string.password_reset_unavailable_hint)
         ErrorCodes.WEAK_PASSWORD -> pluralStringResource(
             R.plurals.error_weak_password,
             MIN_PASSWORD_LENGTH,

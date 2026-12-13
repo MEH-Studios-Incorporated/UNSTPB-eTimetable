@@ -58,6 +58,7 @@ import net.mehstudios.etimetable.android.R
 import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.android.ui.components.BrandBar
 import net.mehstudios.etimetable.android.ui.components.EtIcons
+import net.mehstudios.etimetable.android.ui.components.LanguageToggle
 import net.mehstudios.etimetable.android.ui.components.PageBar
 import net.mehstudios.etimetable.android.ui.components.appLanguage
 import net.mehstudios.etimetable.android.ui.components.label
@@ -116,7 +117,11 @@ fun OnboardingScreen(
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             // changing the group later is a page like the others; the first start is not
-            if (onCancel != null) PageBar(stringResource(R.string.change_enrollment), onCancel) else BrandBar()
+            if (onCancel != null) {
+                PageBar(stringResource(R.string.change_enrollment), onCancel)
+            } else {
+                BrandBar { LanguageToggle() }
+            }
             Text(
                 stringResource(R.string.onb_title),
                 style = MaterialTheme.typography.headlineSmall,
