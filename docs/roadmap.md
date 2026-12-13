@@ -35,7 +35,7 @@ for everyone.
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Not started. |
 | B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Partly there: one picture per event, Markdown text, one link, drafts and a live preview. No galleries, buttons, forms or polls. |
 | B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the import wizard, the week grid editor and the compose pages. Needs a review with a non-technical eye. |
-| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Not started. The app keeps an offline copy after the first sync. It follows the server to a new address (A2), but uses one address at a time. |
+| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Tested on 13 December 2026 with `tools/fault-proxy.py`; the sync now fetches each part on its own and the bar names the parts that failed. Results and the options for a second address or source are in `sync-failures.md`. Open: the maintainer's choice among them (we suggest a second address for the same server first). |
 
 ## B1 findings
 

@@ -139,7 +139,10 @@ The app keeps everything it shows in SQLite:
 
 The app syncs when opened, after a push, when the student pulls down on
 the timetable, the announcements or the events, and periodically in the
-background (WorkManager on Android, background refresh on iOS).
+background (WorkManager on Android, background refresh on iOS). The
+timetable, the announcements, the events and the profile are each fetched
+on their own, so one that fails does not hold back the others; what was
+tested and the options for a second address are in `sync-failures.md`.
 
 ## Accounts
 
