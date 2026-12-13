@@ -63,6 +63,7 @@ import net.mehstudios.etimetable.server.push.PushSender
 import net.mehstudios.etimetable.server.push.PushTokens
 import net.mehstudios.etimetable.server.push.ServiceAccountKey
 import net.mehstudios.etimetable.server.reports.TimetableReports
+import net.mehstudios.etimetable.server.site.deleteAccountRoutes
 import net.mehstudios.etimetable.server.site.siteRoutes
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
@@ -301,6 +302,7 @@ fun Application.module(
     monitor.subscribe(ApplicationStopped) { services.push.close() }
     routing {
         siteRoutes(services, downloads)
+        deleteAccountRoutes(services)
         apiRoutes(services, publicUrl)
         adminApiRoutes(services)
         adminRoutes(services)

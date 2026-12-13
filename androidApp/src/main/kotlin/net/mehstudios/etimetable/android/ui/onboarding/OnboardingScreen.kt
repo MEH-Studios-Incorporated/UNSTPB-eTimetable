@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,13 +25,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -158,6 +159,23 @@ fun OnboardingScreen(
     }
 }
 
+/** A chip that, selected, looks like a selected [ModeCard]: a blue outline, not a grey fill. */
+@Composable
+private fun Choice(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.surface),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            selectedBorderColor = MaterialTheme.colorScheme.primary,
+            selectedBorderWidth = 2.dp,
+        ),
+    )
+}
+
 @Composable
 private fun ModeCard(title: String, hint: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(
@@ -208,7 +226,7 @@ private fun NationalPicker(
             Section(stringResource(R.string.onb_programme))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 dataset.programmes.forEach { p ->
-                    FilterChip(
+                    Choice(
                         selected = p.id == programmeId,
                         onClick = {
                             programmeId = p.id
@@ -224,7 +242,7 @@ private fun NationalPicker(
                 Section(stringResource(R.string.onb_year))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     years.forEach { y ->
-                        FilterChip(
+                        Choice(
                             selected = y == year,
                             onClick = {
                                 year = y
@@ -240,7 +258,7 @@ private fun NationalPicker(
                 Section(stringResource(R.string.onb_group))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     groups.forEach { g ->
-                        FilterChip(
+                        Choice(
                             selected = g.id == groupId,
                             onClick = {
                                 groupId = g.id
@@ -255,9 +273,9 @@ private fun NationalPicker(
                 Section(stringResource(R.string.onb_half))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     halves.forEach { h ->
-                        FilterChip(selected = h.id == halfId, onClick = { halfId = h.id }, label = { Text(h.suffix) })
+                        Choice(selected = h.id == halfId, onClick = { halfId = h.id }, label = { Text(h.suffix) })
                     }
-                    FilterChip(selected = halfId == null, onClick = {
+                    Choice(selected = halfId == null, onClick = {
                         halfId = null
                     }, label = { Text(stringResource(R.string.onb_both_halves)) })
                 }
@@ -307,65 +325,70 @@ private fun ErasmusPicker(dataset: Dataset, current: Enrollment.Erasmus?, busy: 
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         )
         LazyColumn(Modifier.weight(1f)) {
-            items(subjects, key = { it.id }) { subject ->
+            subjects.forEach { subject ->
                 val activities = dataset.activities.filter {
                     it.subjectId == subject.id
                 }.sortedWith(compareBy({ it.type }, { it.slot.isoDay }, { it.slot.start }))
                 val count = activities.count { it.id in picked }
                 val open = expanded[subject.id] ?: (count > 0)
-                Column(
-                    Modifier.fillMaxWidth().clickable {
-                        expanded[subject.id] = !open
-                    }.padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                // the name stays at the top while its slots scroll under it
+                stickyHeader(key = subject.id) {
+                    Column(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).clickable {
+                            expanded[subject.id] = !open
+                        }.padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
-                        Box(Modifier.width(10.dp).height(10.dp).padding(0.dp)) {
-                            Surface(
-                                color = dataset.subjectColor(subject.id),
-                                shape = RoundedCornerShape(3.dp),
-                                modifier = Modifier.fillMaxSize(),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(Modifier.width(10.dp).height(10.dp).padding(0.dp)) {
+                                Surface(
+                                    color = dataset.subjectColor(subject.id),
+                                    shape = RoundedCornerShape(3.dp),
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                }
+                            }
+                            Text(
+                                subject.name.get(language),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (count >
+                                0
                             ) {
+                                Text(
+                                    count.toString(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                             }
                         }
+                        val programme = dataset.programmes.firstOrNull { it.id == subject.programmeId }?.code.orEmpty()
                         Text(
-                            subject.name.get(language),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
+                            "$programme · ${stringResource(R.string.onb_year_n, subject.year)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (count >
-                            0
-                        ) {
-                            Text(
-                                count.toString(),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                    }
+                }
+                item(key = "${subject.id}/slots") {
+                    if (open && activities.isEmpty()) {
+                        Text(
+                            stringResource(R.string.onb_no_classes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 36.dp, end = 16.dp, bottom = 12.dp),
+                        )
+                    }
+                    if (open) {
+                        activities.forEach { activity ->
+                            SlotRow(dataset, activity, activity.id in picked, clashes[activity.id]) { toggle(activity) }
                         }
                     }
-                    val programme = dataset.programmes.firstOrNull { it.id == subject.programmeId }?.code.orEmpty()
-                    Text(
-                        "$programme · ${stringResource(R.string.onb_year_n, subject.year)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    HorizontalDivider()
                 }
-                if (open && activities.isEmpty()) {
-                    Text(
-                        stringResource(R.string.onb_no_classes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 36.dp, end = 16.dp, bottom = 12.dp),
-                    )
-                }
-                if (open) {
-                    activities.forEach { activity ->
-                        SlotRow(dataset, activity, activity.id in picked, clashes[activity.id]) { toggle(activity) }
-                    }
-                }
-                HorizontalDivider()
             }
         }
         BottomAction(

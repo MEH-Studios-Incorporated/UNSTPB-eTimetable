@@ -7,13 +7,16 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.parameters
 import kotlinx.datetime.LocalDate
 import net.mehstudios.etimetable.api.ApiError
 import net.mehstudios.etimetable.api.ErrorCodes
@@ -25,6 +28,7 @@ import net.mehstudios.etimetable.model.ExtraSlot
 import net.mehstudios.etimetable.model.Profile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class AccountRoutesTest {
     private suspend fun HttpClient.signup(email: String = "ana@stud.upb.ro", password: String = "parola-buna") =
@@ -55,6 +59,30 @@ class AccountRoutesTest {
         val profile = client.get("/api/v1/me") { bearerAuth(token) }.body<Profile>()
         assertEquals("Ana Pop", profile.fullName)
         assertEquals("+40 712 345 678", profile.phone)
+    }
+
+    @Test
+    fun theWebPageDeletesAnAccountWithItsPassword() = withServer { _, client ->
+        val token = client.token()
+        assertEquals(HttpStatusCode.OK, client.get("/sterge-contul").status)
+
+        suspend fun delete(password: String) = client.submitForm(
+            "/sterge-contul",
+            parameters {
+                append("email", "Ana@stud.upb.ro")
+                append("password", password)
+            },
+        )
+        val wrong = delete("parola-rea")
+        assertEquals(HttpStatusCode.Unauthorized, wrong.status)
+        assertEquals(HttpStatusCode.OK, client.get("/api/v1/me") { bearerAuth(token) }.status)
+
+        val done = delete("parola-buna")
+        assertEquals(HttpStatusCode.OK, done.status)
+        assertTrue("Contul a fost șters" in done.bodyAsText())
+        // the account and its sessions are gone
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v1/me") { bearerAuth(token) }.status)
+        assertEquals(HttpStatusCode.Unauthorized, delete("parola-buna").status)
     }
 
     @Test

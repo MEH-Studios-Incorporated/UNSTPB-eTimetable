@@ -203,6 +203,9 @@ private fun HTML.landing(t: Texts, ticket: WeekTicket?, semesterName: String?, d
                     id = "confidentialitate"
                     h2 { +t.privacyTitle }
                     p { +t.privacyText }
+                    p {
+                        a(href = "$DELETE_ACCOUNT_PATH?lang=${t.lang}") { +t.deleteAccount }
+                    }
                 }
             }
         }
@@ -231,6 +234,7 @@ private fun HTML.landing(t: Texts, ticket: WeekTicket?, semesterName: String?, d
                     p("rights") { +"© 2026 Multimedia Entertainment Hub LLC. ${t.rights} ${t.logos}" }
                     a(href = "#confidentialitate") { +t.privacyTitle }
                     a(href = "mailto:support@mehstudios.net") { +t.support }
+                    a(href = "$DELETE_ACCOUNT_PATH?lang=${t.lang}") { +t.deleteAccount }
                     a(href = "/?lang=${t.other}") {
                         attributes["hreflang"] = t.other
                         attributes["lang"] = t.other
@@ -270,7 +274,7 @@ private fun FlowContent.phone(size: String, t: Texts, screens: List<String>, des
 }
 
 /** The FAIMA seal: black, or white on the dark footer ([dark]). */
-private fun FlowContent.seal(dark: Boolean) {
+internal fun FlowContent.seal(dark: Boolean) {
     picture {
         attributes["class"] = "seal"
         img(src = if (dark) "/static/faima-seal-white.png" else "/static/faima-seal.png", alt = "")
@@ -327,6 +331,7 @@ private class Texts(
     val rights: String,
     val logos: String,
     val support: String,
+    val deleteAccount: String,
     val weekWord: String,
     val oddWeek: String,
     val evenWeek: String,
@@ -418,13 +423,15 @@ private val RO = Texts(
         "evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la Google, care transmite titlul " +
         "și primele rânduri. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, " +
         "emailul, descrierea ta și detaliile orei. Nu păstrează locația, contactele sau date despre utilizare. " +
-        "Ștergerea contului șterge și sesizările tale.",
+        "Contul se poate șterge oricând, din aplicație sau de pe această pagină, și odată cu el se șterg " +
+        "și sesizările tale.",
     faculty = "Facultatea de Antreprenoriat, Ingineria și Managementul Afacerilor",
     university = "Universitatea Națională de Știință și Tehnologie POLITEHNICA București",
     developedBy = "Dezvoltată de",
     rights = "Toate drepturile rezervate.",
     logos = "Numele și siglele FAIMA și UNSTPB aparțin universității.",
     support = "Asistență",
+    deleteAccount = "Șterge contul",
     weekWord = "Săptămâna",
     oddWeek = "Săptămâna impară",
     evenWeek = "Săptămâna pară",
@@ -510,13 +517,15 @@ private val EN = Texts(
         "token. New announcements and events reach your phone through Google's Firebase Cloud Messaging, " +
         "which carries their title and first lines. If you report a timetable problem, authorized timetable " +
         "staff can see your name, email, description and the class details. It keeps no location, contacts " +
-        "or usage tracking. Deleting your account also removes your reports.",
+        "or usage tracking. You can delete your account at any time, in the app or from this page, and your " +
+        "reports go with it.",
     faculty = "Faculty of Entrepreneurship, Business Engineering and Management",
     university = "National University of Science and Technology POLITEHNICA Bucharest",
     developedBy = "Developed by",
     rights = "All rights reserved.",
     logos = "The FAIMA and UNSTPB names and logos belong to the university.",
     support = "Support",
+    deleteAccount = "Delete your account",
     weekWord = "Week",
     oddWeek = "Odd week",
     evenWeek = "Even week",
@@ -526,7 +535,7 @@ private val EN = Texts(
     ),
 )
 
-private val SITE_STYLES = """
+internal val SITE_STYLES = """
 /* Always light. FAIMA's own colours from faima.upb.ro: ink #292929, red #ED5B52, lilac #CED4F8, yellow #F5C753. */
 :root { --onp: #FFFFFF; --foot: #292929; --foot-line: #3A3A3A; --foot-text: #D6D6D2; --foot-muted: #A3A39F;
   --screen: #FAFAF9; --faima-red: #ED5B52; --faima-lilac: #CED4F8; --faima-yellow: #F5C753; color-scheme: light; }

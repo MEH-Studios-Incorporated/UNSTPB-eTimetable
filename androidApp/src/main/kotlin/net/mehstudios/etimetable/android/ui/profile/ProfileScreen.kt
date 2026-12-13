@@ -3,6 +3,8 @@
 
 package net.mehstudios.etimetable.android.ui.profile
 
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -63,6 +65,7 @@ import net.mehstudios.etimetable.android.data.ThemeMode
 import net.mehstudios.etimetable.android.data.TimetableLayout
 import net.mehstudios.etimetable.android.ui.components.MehCredit
 import net.mehstudios.etimetable.android.ui.components.PageBar
+import net.mehstudios.etimetable.android.ui.components.SUPPORT_EMAIL
 import net.mehstudios.etimetable.android.ui.components.longLabel
 import net.mehstudios.etimetable.android.ui.components.message
 import net.mehstudios.etimetable.android.ui.components.pickedLanguage
@@ -79,7 +82,8 @@ import net.mehstudios.etimetable.schedule.FacultyTimeZone
 private const val FAIMA_SITE = "https://faima.upb.ro/"
 
 /** Where the profile is: its menu, the settings, or about the app. */
-private enum class ProfilePage { MENU, SETTINGS, ABOUT }
+// in order of depth: Back from a page goes to the one before it, and slides that way
+private enum class ProfilePage { MENU, SETTINGS, ABOUT, LICENSES }
 
 @Composable
 fun ProfileScreen(
@@ -91,11 +95,13 @@ fun ProfileScreen(
     deleteAccount: suspend () -> ActionResult,
 ) {
     var page by rememberSaveable { mutableStateOf(ProfilePage.MENU) }
-    BackHandler(enabled = page != ProfilePage.MENU) { page = ProfilePage.MENU }
+    BackHandler(enabled = page != ProfilePage.MENU) {
+        page = if (page == ProfilePage.LICENSES) ProfilePage.ABOUT else ProfilePage.MENU
+    }
     AnimatedContent(
         targetState = page,
         transitionSpec = {
-            val deeper = targetState != ProfilePage.MENU
+            val deeper = targetState > initialState
             (slideInHorizontally(tween(250)) { if (deeper) it / 3 else -it / 3 } + fadeIn(tween(250))) togetherWith
                 (slideOutHorizontally(tween(200)) { if (deeper) -it / 3 else it / 3 } + fadeOut(tween(150)))
         },
@@ -106,7 +112,8 @@ fun ProfileScreen(
                 page = it
             }
             ProfilePage.SETTINGS -> SettingsPage { page = ProfilePage.MENU }
-            ProfilePage.ABOUT -> AboutPage { page = ProfilePage.MENU }
+            ProfilePage.ABOUT -> AboutPage(openLicenses = { page = ProfilePage.LICENSES }) { page = ProfilePage.MENU }
+            ProfilePage.LICENSES -> LicensesPage { page = ProfilePage.ABOUT }
         }
     }
 }
@@ -390,7 +397,7 @@ private fun startName(start: StartView) = stringResource(if (start == StartView.
 
 /** The app, its privacy note, FAIMA and Multimedia Entertainment Hub. */
 @Composable
-private fun AboutPage(onBack: () -> Unit) {
+private fun AboutPage(openLicenses: () -> Unit, onBack: () -> Unit) {
     val uri = LocalUriHandler.current
     Column(Modifier.fillMaxSize()) {
         PageBar(stringResource(R.string.about), onBack)
@@ -423,8 +430,28 @@ private fun AboutPage(onBack: () -> Unit) {
                 )
             }
 
+            MenuGroup(stringResource(R.string.terms_title)) {
+                Text(
+                    stringResource(R.string.terms_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+
+            val subject = stringResource(R.string.report_problem_subject, BuildConfig.VERSION_NAME)
+            val body = stringResource(
+                R.string.report_problem_body,
+                BuildConfig.VERSION_NAME,
+                Build.VERSION.RELEASE,
+                "${Build.MANUFACTURER} ${Build.MODEL}",
+            )
             MenuGroup(null) {
-                MenuRow(stringResource(R.string.faima_site), first = true, value = "faima.upb.ro") {
+                MenuRow(stringResource(R.string.report_problem), first = true, subtitle = SUPPORT_EMAIL) {
+                    uri.openUri("mailto:$SUPPORT_EMAIL?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
+                }
+                MenuRow(stringResource(R.string.licenses), onClick = openLicenses)
+                MenuRow(stringResource(R.string.faima_site), value = "faima.upb.ro") {
                     uri.openUri(FAIMA_SITE)
                 }
             }

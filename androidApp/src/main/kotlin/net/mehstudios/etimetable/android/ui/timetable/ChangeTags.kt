@@ -50,10 +50,11 @@ fun changesOf(activityId: String): List<ChangeNote> =
 /** "Sală schimbată, era BN 024" for one note. */
 @Composable
 fun ChangeNote.text(): String = when (kind) {
+    // a null old value: the timetable named no room or teacher before
     ChangeKind.ROOM -> old?.let { stringResource(R.string.change_room_was, it) }
-        ?: stringResource(R.string.change_room)
+        ?: stringResource(R.string.change_room_set)
     ChangeKind.TEACHER -> old?.let { stringResource(R.string.change_teacher_was, it) }
-        ?: stringResource(R.string.change_teacher)
+        ?: stringResource(R.string.change_teacher_set)
     ChangeKind.TIME -> {
         val before = oldSlot
         val after = newSlot

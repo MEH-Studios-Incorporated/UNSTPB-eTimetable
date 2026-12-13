@@ -72,6 +72,7 @@ val invertInDark = ColorFilter.colorMatrix(
 )
 
 private const val PASSWORDS_DIFFER = "passwords_differ"
+private const val FIELDS_MISSING = "fields_missing"
 
 @Composable
 fun SignInScreen(
@@ -88,22 +89,36 @@ fun SignInScreen(
     var rememberMe by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var lastResult by remember { mutableStateOf<ActionResult?>(null) }
+    // set by a tap on the button with empty fields, so the form does not start out red
+    var showMissing by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val dark = LocalDarkTheme.current
 
+    // the fields still empty, by their label, in the form's order
+    val missing = listOfNotNull(
+        R.string.first_name.takeIf { creating && firstName.isBlank() },
+        R.string.last_name.takeIf { creating && lastName.isBlank() },
+        R.string.email.takeIf { email.isBlank() },
+        R.string.phone.takeIf { creating && phone.isBlank() },
+        R.string.password.takeIf { password.isBlank() },
+        R.string.password_repeat.takeIf { creating && repeat.isBlank() },
+    )
+    val missingNames = missing.map { stringResource(it) }
     val error = when ((lastResult as? ActionResult.Refused)?.code) {
+        FIELDS_MISSING -> missingNames.takeIf { it.isNotEmpty() }
+            ?.let { stringResource(R.string.error_fields_missing, it.joinToString(", ")) }
         PASSWORDS_DIFFER -> stringResource(R.string.error_passwords_differ)
         ErrorCodes.MISSING_NAME -> stringResource(R.string.error_missing_name)
         ErrorCodes.INVALID_PHONE -> stringResource(R.string.error_invalid_phone)
         else -> lastResult?.message()
     }
-    val canSubmit = !busy &&
-        email.isNotBlank() &&
-        password.isNotBlank() &&
-        (!creating || (firstName.isNotBlank() && lastName.isNotBlank() && phone.isNotBlank() && repeat.isNotBlank()))
-
     fun submit() {
-        if (!canSubmit) return
+        if (busy) return
+        if (missing.isNotEmpty()) {
+            showMissing = true
+            lastResult = ActionResult.Refused(FIELDS_MISSING)
+            return
+        }
         // the server checks these too; checking here saves a round trip
         if (creating) {
             lastResult = when {
@@ -159,35 +174,87 @@ fun SignInScreen(
                     shrinkVertically() + fadeOut(),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Field(firstName, {
-                            firstName = it
-                        }, R.string.first_name, Modifier.weight(1f), KeyboardType.Text, KeyboardCapitalization.Words)
-                        Field(lastName, {
-                            lastName = it
-                        }, R.string.last_name, Modifier.weight(1f), KeyboardType.Text, KeyboardCapitalization.Words)
+                        Field(
+                            firstName,
+                            {
+                                firstName = it
+                            },
+                            R.string.first_name,
+                            Modifier.weight(1f),
+                            KeyboardType.Text,
+                            KeyboardCapitalization.Words,
+                            isError =
+                            showMissing && R.string.first_name in missing,
+                        )
+                        Field(
+                            lastName,
+                            {
+                                lastName = it
+                            },
+                            R.string.last_name,
+                            Modifier.weight(1f),
+                            KeyboardType.Text,
+                            KeyboardCapitalization.Words,
+                            isError =
+                            showMissing && R.string.last_name in missing,
+                        )
                     }
                 }
-                Field(email, { email = it }, R.string.email, Modifier.fillMaxWidth(), KeyboardType.Email)
+                Field(
+                    email,
+                    { email = it },
+                    R.string.email,
+                    Modifier.fillMaxWidth(),
+                    KeyboardType.Email,
+                    isError =
+                    showMissing && R.string.email in missing,
+                )
                 AnimatedVisibility(
                     visible = creating,
                     enter = expandVertically() + fadeIn(),
                     exit =
                     shrinkVertically() + fadeOut(),
                 ) {
-                    Field(phone, { phone = it }, R.string.phone, Modifier.fillMaxWidth(), KeyboardType.Phone)
+                    Field(
+                        phone,
+                        { phone = it },
+                        R.string.phone,
+                        Modifier.fillMaxWidth(),
+                        KeyboardType.Phone,
+                        isError =
+                        showMissing && R.string.phone in missing,
+                    )
                 }
-                Field(password, {
-                    password = it
-                }, R.string.password, Modifier.fillMaxWidth(), KeyboardType.Password, secret = true)
+                Field(
+                    password,
+                    {
+                        password = it
+                    },
+                    R.string.password,
+                    Modifier.fillMaxWidth(),
+                    KeyboardType.Password,
+                    secret = true,
+                    isError =
+                    showMissing && R.string.password in missing,
+                )
                 AnimatedVisibility(
                     visible = creating,
                     enter = expandVertically() + fadeIn(),
                     exit =
                     shrinkVertically() + fadeOut(),
                 ) {
-                    Field(repeat, {
-                        repeat = it
-                    }, R.string.password_repeat, Modifier.fillMaxWidth(), KeyboardType.Password, secret = true)
+                    Field(
+                        repeat,
+                        {
+                            repeat = it
+                        },
+                        R.string.password_repeat,
+                        Modifier.fillMaxWidth(),
+                        KeyboardType.Password,
+                        secret = true,
+                        isError =
+                        showMissing && R.string.password_repeat in missing,
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
@@ -199,7 +266,7 @@ fun SignInScreen(
                 Button(
                     shape = ButtonShape,
                     onClick = ::submit,
-                    enabled = canSubmit,
+                    enabled = !busy,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) {
                     Text(stringResource(if (creating) R.string.create_account else R.string.sign_in))
@@ -209,6 +276,7 @@ fun SignInScreen(
                     onClick = {
                         creating = !creating
                         lastResult = null
+                        showMissing = false
                     },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) {
@@ -230,12 +298,14 @@ private fun Field(
     type: KeyboardType,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     secret: Boolean = false,
+    isError: Boolean = false,
 ) {
     var revealed by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(label)) },
+        isError = isError,
         singleLine = true,
         visualTransformation = if (secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(

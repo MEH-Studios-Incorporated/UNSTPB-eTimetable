@@ -466,7 +466,7 @@ private fun MainScreen(
                                 Icon(EtIcons.Bell, contentDescription = null)
                             }
                         },
-                        label = { TabLabel(stringResource(R.string.tab_announcements)) },
+                        label = { TabLabel(stringResource(R.string.tab_announcements_short)) },
                     )
                     NavigationBarItem(
                         selected = tab == Tab.EVENTS,

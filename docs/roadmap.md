@@ -31,7 +31,7 @@ for everyone.
 
 | # | Item | Where it stands |
 | --- | --- | --- |
-| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | In progress: the Android app on an emulator, first round on 12 December 2026. Done: "Delete account" in the Android app's profile (Google Play requires it). Fixed so far: the offline bar over the status bar, the weekday capital mid-sentence, no message when the server is down, Back on the group page, the table layout with a large font, the dashboard's week on a weekend. Open findings and what is still to test are listed below. |
+| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | In progress: the Android app on an emulator, first round on 12 December 2026. Done: "Delete account" in the Android app's profile and at `/sterge-contul` on the server (Google Play requires both). Fixed so far: the offline bar over the status bar, the weekday capital mid-sentence, no message when the server is down, Back on the group page, the table layout with a large font, the dashboard's week on a weekend. Open findings and what is still to test are listed below. |
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Not started. |
 | B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Partly there: one picture per event, Markdown text, one link, drafts and a live preview. No galleries, buttons, forms or polls. |
 | B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the import wizard, the week grid editor and the compose pages. Needs a review with a non-technical eye. |
@@ -44,29 +44,22 @@ and English, light and dark, against the development server's seed data.
 
 Open:
 
-- The app has no "forgot password"; students go to the secretariat.
-- About the app lacks the terms of use, the open source licenses (the
-  Apache-licensed libraries and Libre Franklin's OFL ask for their notices
-  to ship with the app), "report a problem" and the last sync, all listed
-  in `docs/screens.md`.
-- The tab bar: "Announcements" is cut to "Announcement" and drawn smaller;
-  "Evenimente" reaches the screen edge and will clip with a larger font.
-- Sign-up and sign-in keep the button disabled until every field is
-  filled, with no hint of which one is missing.
-- Onboarding's selected chips are a grey fill while the enrollment cards
-  use a blue outline.
-- On a weekend every professor says "Nothing more today", with nothing
-  about when they next teach.
-- In Romanian the offline bar starts with the English word "Offline".
-- The Erasmus picker: an expanded subject's name scrolls away from its
-  slots.
-- The widget shows the next class day by its weekday only ("Joi" on a
-  Saturday, two days ahead) with no date, and the widget picker calls it
-  "Today's timetable".
-- A class that gets a room where it had none is tagged "Sală schimbată"
-  without saying it had none before.
+- The app has no "forgot password"; students go to the secretariat. A
+  reset by email needs the server to send mail (an SMTP server the
+  university provides, set in `deploy/.env.example`), which is a new
+  outside connection and needs the maintainer's decision first.
 - The development seed has a semester of 17 months (week 47); the
   dashboard should warn about a semester that long (B4).
+- On a tablet the app keeps a phone's width (600 dp, centred); a layout
+  that uses the width (two columns, a wider week table) is not designed.
+
+Fixed in the third round: the About page (terms of use, report a problem,
+open source licenses), a web page to delete an account, the English tab
+label ("News"), the sign-up hint for empty fields, a professor's next slot
+on a free day, "Fără internet" in the Romanian offline bar, the Erasmus
+picker's subject names staying at the top, the widget's dated day and
+name, "Sală stabilită" for a first room, the onboarding chips' style and
+the width on a tablet.
 
 Tested and working in the second round: announcement Markdown, the
 change tags, the timetable report form (it reaches the dashboard), the
@@ -80,8 +73,12 @@ notification; with the app open the bar shows instead of a notification;
 an event arrives on its own channel and opens the event, with its
 picture, Markdown and link.
 
-Still to test: a tablet, animations turned off, the public page, and iOS
-once the app exists.
+Also tested: animations turned off (everything works and nothing moves),
+the public page on a phone (the week is right, the download buttons say
+"în curând" without `ETT_ANDROID_URL` and `ETT_IOS_URL`), a tablet
+(1600 x 2560 at 320 dpi).
+
+Still to test: iOS, once the app exists. The dashboard's QA is B4.
 
 ## Done
 

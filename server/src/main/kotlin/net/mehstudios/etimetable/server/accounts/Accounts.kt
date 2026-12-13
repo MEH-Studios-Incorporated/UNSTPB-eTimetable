@@ -68,12 +68,21 @@ class Accounts(private val db: DataSource) {
     }
 
     suspend fun login(request: LoginRequest): SessionResponse = db.transaction { c ->
-        val row = c.query("SELECT id, password_hash FROM student WHERE lower(email) = lower(?)", request.email.trim()) {
+        val id = check(c, request.email, request.password)
+            ?: throw ApiProblem(HttpStatusCode.Unauthorized, ErrorCodes.WRONG_CREDENTIALS)
+        SessionResponse(newSession(c, id))
+    }
+
+    /** The student with this email and password, or null; as slow for an unknown email as for a known one. */
+    suspend fun verify(email: String, password: String): UUID? = db.transaction { c -> check(c, email, password) }
+
+    private fun check(c: java.sql.Connection, email: String, password: String): UUID? {
+        val row = c.query("SELECT id, password_hash FROM student WHERE lower(email) = lower(?)", email.trim()) {
             it.getObject(1, UUID::class.java) to it.getString(2)
         }.singleOrNull()
-        val valid = Passwords.verify(request.password, row?.second ?: DUMMY_HASH) && row != null
-        if (!valid) throw ApiProblem(HttpStatusCode.Unauthorized, ErrorCodes.WRONG_CREDENTIALS)
-        SessionResponse(newSession(c, row.first))
+        // an unknown email still checks a hash, so the answer takes as long
+        val ok = Passwords.verify(password, row?.second ?: DUMMY_HASH)
+        return if (ok && row != null) row.first else null
     }
 
     /** The student a bearer token belongs to, or null. */

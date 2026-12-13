@@ -7,16 +7,17 @@
     <string name="tagline">Orarul, profesorii și anunțurile FAIMA</string>
     <string name="tab_timetable">Orar</string>
     <string name="tab_announcements">Anunțuri</string>
+    <string name="tab_announcements_short">Anunțuri</string>
     <string name="profile">Profil</string>
     <string name="back">Înapoi</string>
     <string name="save">Salvează</string>
     <string name="retry">Încearcă din nou</string>
-    <string name="offline_since">Offline. Datele sunt din %1$s.</string>
+    <string name="offline_since">Fără internet. Datele sunt din %1$s.</string>
     <string name="update_needed">Versiunea aceasta a aplicației nu mai funcționează cu serverul. Actualizeaz-o ca să ai orarul la zi.</string>
     <string name="update_action">Actualizează</string>
     <string name="server_down_since">Serverul nu răspunde. Datele sunt din %1$s.</string>
     <string name="server_down">Serverul nu răspunde. Încearcă mai târziu.</string>
-    <string name="offline_never">Offline. Conectează-te o dată ca să descarci orarul.</string>
+    <string name="offline_never">Fără internet. Conectează-te o dată ca să descarci orarul.</string>
     <string name="no_semester">Facultatea nu a publicat încă orarul acestui semestru.</string>
 
     <string name="email">Email</string>
@@ -26,6 +27,7 @@
     <string name="password_repeat">Repetă parola</string>
     <string name="remember_me">Ține-mă minte pe acest telefon</string>
     <string name="error_passwords_differ">Cele două parole nu sunt la fel.</string>
+    <string name="error_fields_missing">Completează: %1$s.</string>
     <string name="error_missing_name">Completează prenumele și numele.</string>
     <string name="error_invalid_phone">Acesta nu pare un număr de telefon.</string>
     <string name="password">Parolă</string>
@@ -107,6 +109,7 @@
     <string name="prof_now_office">Acum la consultații, până la %1$s</string>
     <string name="prof_later_today">Liber acum. Azi din nou la %1$s</string>
     <string name="prof_done_today">Azi nu mai are nimic.</string>
+    <string name="prof_next_on">Liber acum. Următoarea dată: %1$s, la %2$s</string>
     <string name="prof_this_week">Săptămâna aceasta</string>
     <string name="prof_next_week">Săptămâna viitoare</string>
     <string name="prof_week_empty">Nimic în orar.</string>
@@ -161,7 +164,7 @@
     <string name="settings_general">General</string>
     <string name="menu_studies">Grupa și orarul</string>
     <string name="menu_app">Aplicația</string>
-    <string name="widget_label">Orarul de azi</string>
+    <string name="widget_label">Orarul tău</string>
     <string name="widget_description">Următoarea oră, restul zilei și, dacă are loc, ziua de mâine.</string>
     <string name="widget_now">Acum, până la %1$s</string>
     <string name="widget_in_minutes">În %1$d min</string>
@@ -258,9 +261,9 @@
     <string name="announcements_mark_all">Marchează toate ca citite</string>
     <string name="announcements_no_matches">Niciun anunț nu corespunde filtrelor.</string>
     <string name="change_room_was">Sală schimbată, era %1$s</string>
-    <string name="change_room">Sală schimbată</string>
+    <string name="change_room_set">Sală stabilită</string>
+    <string name="change_teacher_set">Profesor stabilit</string>
     <string name="change_teacher_was">Profesor schimbat, era %1$s</string>
-    <string name="change_teacher">Profesor schimbat</string>
     <string name="change_time">Oră schimbată</string>
     <string name="change_day_was">Zi schimbată, era %1$s</string>
     <string name="change_time_was">Oră schimbată, era %1$s</string>
@@ -296,4 +299,11 @@
         <item quantity="few">%d anunțuri necitite</item>
         <item quantity="other">%d de anunțuri necitite</item>
     </plurals>
+    <string name="terms_title">Condiții de folosire</string>
+    <string name="terms_text">Orarul din aplicație are rol informativ. Când diferă de un anunț oficial al facultății, anunțul facultății are prioritate. Aplicația este gratuită pentru studenții FAIMA și este oferită ca atare, fără garanția că e mereu disponibilă sau lipsită de erori.</string>
+    <string name="report_problem">Raportează o problemă</string>
+    <string name="report_problem_subject">eTimetable %1$s: o problemă</string>
+    <string name="report_problem_body">Ce s-a întâmplat și ce te așteptai să se întâmple?\n\n\n---\neTimetable %1$s, Android %2$s, %3$s</string>
+    <string name="licenses">Licențe open source</string>
+    <string name="licenses_intro">eTimetable folosește aceste biblioteci și fonturi open source. Atinge una ca să-i citești licența.</string>
 </resources>

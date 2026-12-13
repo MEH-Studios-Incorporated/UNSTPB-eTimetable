@@ -171,9 +171,10 @@ internal class WidgetData(
             return ((days * 86_400 + to.time.toSecondOfDay() - from.time.toSecondOfDay()) / 60).toInt()
         }
 
-        private fun dayName(date: LocalDate, locale: Locale) =
-            java.time.DayOfWeek.of(date.dayOfWeek.isoDayNumber).getDisplayName(java.time.format.TextStyle.FULL, locale)
-                .capitalized(locale)
+        /** "Joi, 17 dec.": with the date, since the next day with classes can be days away */
+        private fun dayName(date: LocalDate, locale: Locale) = date.toJava().format(
+            java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM", locale),
+        ).capitalized(locale)
 
         private fun LocalDate.toJava() = java.time.LocalDate.of(year, month.ordinal + 1, day)
 
