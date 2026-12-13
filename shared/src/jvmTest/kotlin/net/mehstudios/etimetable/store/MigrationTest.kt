@@ -35,4 +35,20 @@ class MigrationTest {
         store.deleteFormDraft("form-1")
         assertEquals(null, store.formDraft("form-1"))
     }
+
+    /** Events cached before version 4 lack galleries, polls and forms, so their ETag must not be sent again. */
+    @Test
+    fun eventsCachedBeforeVersionFourAreFetchedWhole() {
+        val copy = File.createTempFile("etimetable-v3", ".db").apply { deleteOnExit() }
+        File("src/commonMain/sqldelight/databases/1.db").copyTo(copy, overwrite = true)
+        val driver = JdbcSqliteDriver("jdbc:sqlite:${copy.path}")
+        EtimetableDatabase.Schema.migrate(driver, 1, 3)
+        driver.execute(null, "INSERT INTO events_cache (id, etag, json) VALUES (1, '\"old\"', '[]')", 0)
+
+        EtimetableDatabase.Schema.migrate(driver, 3, EtimetableDatabase.Schema.version)
+
+        val events = LocalStore(driver).events()
+        assertEquals(null, events?.etag)
+        assertEquals(emptyList(), events?.events)
+    }
 }

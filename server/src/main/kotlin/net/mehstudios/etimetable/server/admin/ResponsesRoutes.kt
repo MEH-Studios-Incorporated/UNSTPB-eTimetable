@@ -217,20 +217,28 @@ private suspend fun RoutingContext.responsesCsv(services: Services, admin: Admin
     if (form == null) return call.respond(HttpStatusCode.NotFound)
     val total = services.interactions.formResponseCount(form.id)
     val rows = services.interactions.formResponsesPage(form.id, form.anonymous, 0, total.coerceAtLeast(1))
-    fun cell(text: String) = "\"" + text.replace("\"", "\"\"") + "\""
     val header = listOf("trimis", "student", "email") + form.fields.map { it.label }
     val csv = buildString {
         append('\uFEFF')
-        append(header.joinToString(",", postfix = "\r\n") { cell(it) })
+        append(header.joinToString(",", postfix = "\r\n") { csvCell(it) })
         rows.forEach { row ->
             val cols = listOf(
                 row.submittedAt.toString(),
                 row.studentName,
                 row.studentEmail,
             ) + form.fields.map { f -> row.answers[f.id].orEmpty().joinToString("; ") }
-            append(cols.joinToString(",", postfix = "\r\n") { cell(it) })
+            append(cols.joinToString(",", postfix = "\r\n") { csvCell(it) })
         }
     }
     call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$fileName\"")
     call.respondText(csv, ContentType.Text.CSV.withCharset(Charsets.UTF_8))
+}
+
+/**
+ * One quoted CSV cell. Text a student wrote that starts like a formula (=, +, -, @, tab or
+ * carriage return) gets a leading apostrophe, so Excel and LibreOffice show it instead of running it.
+ */
+internal fun csvCell(text: String): String {
+    val safe = if (text.isNotEmpty() && text[0] in "=+-@\t\r") "'$text" else text
+    return "\"" + safe.replace("\"", "\"\"") + "\""
 }

@@ -182,7 +182,7 @@
     <string name="about">About the app</string>
     <string name="version">Version %1$s</string>
     <string name="privacy_title">Privacy</string>
-    <string name="privacy_text">The server keeps your email, a hash of your password, your name, your phone number, your group or picked subjects, your language and, while you are signed in, this phone\'s notification token. New announcements and events reach your phone through Google\'s Firebase Cloud Messaging, which carries their title and first lines. If you report a timetable problem, authorized timetable staff can see your name, email, description and the class details. It keeps no location, contacts or usage tracking. You can delete your account at any time from the profile; that also removes your reports, poll votes and form responses.</string>
+    <string name="privacy_text">The server keeps your email, a hash of your password, your name, your phone number, your group or picked subjects, your language and, while you are signed in, this phone\'s notification token. New announcements and events reach your phone through Google\'s Firebase Cloud Messaging, which carries their title and first lines. It also keeps your poll votes and form answers. If you report a timetable problem, authorized timetable staff can see your name, email, description and the class details; if you answer a form that is not anonymous, staff see your name and email next to your answers. It keeps no location, contacts or usage tracking. You can delete your account at any time from the profile; that also removes your reports, poll votes and form responses.</string>
     <string name="faima_site">FAIMA website</string>
     <string name="meh_site">mehstudios.net</string>
     <string name="copyright_owner" translatable="false">Multimedia Entertainment Hub LLC</string>
@@ -319,7 +319,7 @@
     <string name="poll_change_vote">Change vote</string>
     <string name="poll_vote_saved">Your vote was recorded. You can change it while the poll is open.</string>
     <string name="poll_anonymous_hint">Votes are anonymous.</string>
-    <string name="poll_results_hidden">Partial results are not shown for this poll.</string>
+    <string name="poll_results_hidden">Results are not shown for this poll.</string>
     <string name="poll_closed">This poll is closed.</string>
     <plurals name="poll_votes_count">
         <item quantity="one">%1$d vote</item>
@@ -330,7 +330,8 @@
     <string name="form_submit_default">Submit</string>
     <string name="form_submitted_title">Response submitted</string>
     <string name="form_submitted_hint">Forms can only be submitted once.</string>
-    <string name="form_anonymous_hint">Anonymous form: your name and email are not stored.</string>
+    <string name="form_anonymous_hint">Anonymous form: staff see your answers without your name or email.</string>
+    <string name="form_named_hint">Staff will see your name and email next to your answers.</string>
     <string name="form_draft_saved">Your answers are saved automatically on this phone until you submit.</string>
     <string name="form_required_error">Please fill in every required question.</string>
     <string name="form_closed">This form is closed.</string>

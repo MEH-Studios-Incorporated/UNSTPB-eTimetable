@@ -158,9 +158,12 @@ Serverul facultății păstrează emailul, o amprentă a parolei (nu parola
 însăși), numele, telefonul, grupa sau materiile alese, limba și, cât
 ești conectat, codul telefonului pentru notificări. Anunțurile și
 evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la
-Google, care duce titlul și primele rânduri. Nu păstrează locația,
+Google, care duce titlul și primele rânduri. Păstrează și voturile din
+sondaje și răspunsurile la formulare. La un sondaj, personalul vede doar
+totalurile. La un formular vede răspunsurile, iar numele și emailul tău
+doar dacă formularul nu spune că e anonim. Nu păstrează locația,
 contactele sau ce faci în aplicație. Contul îl poți șterge oricând din
-profil, cu tot ce ai ales și cu sesizările tale. Totul este și în
+profil, cu tot ce ai ales, cu sesizările, voturile și răspunsurile tale. Totul este și în
 "Profil", "Despre aplicație".
 
 ## Ajutor

@@ -402,7 +402,12 @@ private fun MainScreen(
 
     fun selectTab(selected: Tab) {
         tab = selected
-        if (wide) showProfile = false
+        if (wide) {
+            // on a tablet every tab shares these, so one tab's open page must not cover the next
+            showProfile = false
+            subjectId = null
+            professorId = null
+        }
         pendingAnnouncement = null
         pendingEvent = null
     }
@@ -601,16 +606,18 @@ private fun MainScreen(
                                 contentAlignment = Alignment.TopCenter,
                             ) {
                                 Box(Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
-                                    TimetableScreen(
-                                        dataset,
-                                        timetable,
-                                        now,
-                                        actions,
-                                        openProfessor = { professorId = it },
-                                        openSubject = { subjectId = it },
-                                        reportProblem = reportProblem,
-                                        refresh = refresh,
-                                    )
+                                    tabs.SaveableStateProvider(Tab.TIMETABLE.name) {
+                                        TimetableScreen(
+                                            dataset,
+                                            timetable,
+                                            now,
+                                            actions,
+                                            openProfessor = { professorId = it },
+                                            openSubject = { subjectId = it },
+                                            reportProblem = reportProblem,
+                                            refresh = refresh,
+                                        )
+                                    }
                                 }
                             }
                             else -> Row(Modifier.fillMaxSize()) {

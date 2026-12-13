@@ -148,6 +148,32 @@ class PasswordResetRoutesTest {
     }
 
     @Test
+    fun aNewCodeDoesNotBuyMoreGuesses() = kotlinx.coroutines.test.runTest {
+        val db = TestPostgres.freshDatabase()
+        val accounts = Accounts(db)
+        accounts.signup(SignupRequest("ioana@faima.test", "parola1234", "Ioana", "Pop", "0712345678"))
+        val first = accounts.createPasswordReset("ioana@faima.test")!!
+        val wrong = if (first.code == "000000") "111111" else "000000"
+        repeat(4) {
+            kotlin.test.assertFailsWith<ApiProblem> {
+                accounts.confirmPasswordReset("ioana@faima.test", wrong, "parola-noua-1")
+            }
+        }
+        // the old flow reset the count here; now the hour's fifth wrong guess still ends it
+        val second = accounts.createPasswordReset("ioana@faima.test")!!
+        val wrongAgain = if (second.code == "000000") "111111" else "000000"
+        kotlin.test.assertFailsWith<ApiProblem> {
+            accounts.confirmPasswordReset("ioana@faima.test", wrongAgain, "parola-noua-1")
+        }
+        kotlin.test.assertFailsWith<ApiProblem> {
+            accounts.confirmPasswordReset("ioana@faima.test", second.code, "parola-noua-1")
+        }
+        // three codes an hour, then nothing is sent
+        kotlin.test.assertNotNull(accounts.createPasswordReset("ioana@faima.test"))
+        kotlin.test.assertNull(accounts.createPasswordReset("ioana@faima.test"))
+    }
+
+    @Test
     fun expiredResetCodeIsRefused() = kotlinx.coroutines.test.runTest {
         val db = TestPostgres.freshDatabase()
         var now = Instant.parse("2026-10-01T10:00:00Z")

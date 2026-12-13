@@ -117,4 +117,13 @@ class SmtpMailSenderTest {
         assertEquals(SmtpTls.STARTTLS, parsed.tls)
         assertEquals("orar@upb.test", parsed.from)
     }
+
+    @Test
+    fun tlsChecksTheServersHostname() {
+        val ssl = javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket
+        ssl.use {
+            net.mehstudios.etimetable.server.mail.verifyHostname(it)
+            assertEquals("HTTPS", it.sslParameters.endpointIdentificationAlgorithm)
+        }
+    }
 }

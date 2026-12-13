@@ -76,7 +76,8 @@ fun diffTimetables(
             continue
         }
         val before = describeClass(old, previous, lang)
-        if (before == after) {
+        // decided in both languages, so the count and the audit entry do not depend on the viewer's
+        if (AdminLang.entries.all { describeClass(old, previous, it) == describeClass(new, activity, it) }) {
             unchanged++
         } else {
             changes += ClassChange(ChangeKind.CHANGED, activity.id, lines[activity.id], before, after)

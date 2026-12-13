@@ -182,7 +182,7 @@
     <string name="about">Despre aplicație</string>
     <string name="version">Versiunea %1$s</string>
     <string name="privacy_title">Confidențialitate</string>
-    <string name="privacy_text">Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele alese, limba și, cât timp ești conectat, tokenul de notificări al telefonului. Anunțurile și evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la Google, care transmite titlul și primele rânduri. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile orei. Nu păstrează locația, contactele sau date despre utilizare. Poți șterge contul oricând, din profil; odată cu el se șterg sesizările, voturile din sondaje și răspunsurile la formulare.</string>
+    <string name="privacy_text">Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele alese, limba și, cât timp ești conectat, tokenul de notificări al telefonului. Anunțurile și evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la Google, care transmite titlul și primele rânduri. Păstrează și voturile din sondaje și răspunsurile la formulare. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile orei; dacă răspunzi la un formular care nu e anonim, personalul vede numele și emailul tău lângă răspunsuri. Nu păstrează locația, contactele sau date despre utilizare. Poți șterge contul oricând, din profil; odată cu el se șterg sesizările, voturile din sondaje și răspunsurile la formulare.</string>
     <string name="faima_site">Site-ul FAIMA</string>
     <string name="meh_site">mehstudios.net</string>
     <string name="copyright_rights">© 2026. Toate drepturile rezervate.</string>
@@ -332,7 +332,8 @@
     <string name="form_submit_default">Trimite</string>
     <string name="form_submitted_title">Răspuns trimis</string>
     <string name="form_submitted_hint">Formularul poate fi completat o singură dată.</string>
-    <string name="form_anonymous_hint">Formular anonim: numele și emailul tău nu sunt salvate.</string>
+    <string name="form_anonymous_hint">Formular anonim: personalul vede răspunsurile fără numele și emailul tău.</string>
+    <string name="form_named_hint">Personalul va vedea numele și emailul tău lângă răspunsuri.</string>
     <string name="form_draft_saved">Răspunsurile se salvează automat pe telefon până le trimiți.</string>
     <string name="form_required_error">Completează toate întrebările obligatorii.</string>
     <string name="form_closed">Formularul s-a închis.</string>

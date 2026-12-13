@@ -35,7 +35,7 @@ for everyone.
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Drafted on a separate branch (`feature-research`). |
 | B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Implemented: image galleries (up to 8 photos), custom action buttons, polls (vote changes while open, anonymous totals, partial results hidden by default), one-time forms with auto-saved local drafts and optional anonymity (`support` blocked from individual answers), plus compose Markdown toolbar and live phone preview. |
 | B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Implemented: IPv6 loopback formatting (`::1`), Romanian column mapping descriptions, Excel `.xlsx` import hint, readable audience formatting, before/after bulk-edit diff preview, calendar break validation, and simpler compose hints. |
-| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Done (#56 + multi-address fallback): sync fetches each part independently, and Option 1 (`ETT_FALLBACK_URLS` -> `fallbackAddresses` in `/api/v1/health`) triggers immediate verified failover on full sync failure. |
+| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Done (#56 + multi-address fallback): sync fetches each part independently, and Option 1 (`ETT_FALLBACK_URLS` -> `fallbackAddresses` in `/api/v1/health`) triggers immediate verified failover on full sync failure. The maintainer chose option 1 on 2026-12-13. |
 
 ## B1 findings
 
@@ -45,7 +45,9 @@ and English, light and dark, against the development server's seed data.
 Closed on this branch:
 
 - Student self-service password reset via optional SMTP (`ETT_SMTP_*`) with
-  a 6-digit code flow and a secretariat fallback notice when disabled.
+  a 6-digit code flow and a secretariat fallback notice when disabled. The
+  maintainer approved the mail server as an outside connection on
+  2026-12-13 (`AGENTS.md`, section 1).
 - Tablet layout for screens >= 600 dp: left `NavigationRail`, timetable up
   to 1200 dp wide, two-column master-detail on Subjects, Professors,
   Announcements and Events.

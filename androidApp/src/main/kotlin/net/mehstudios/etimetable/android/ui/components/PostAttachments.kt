@@ -508,13 +508,11 @@ private fun FormCard(
                 form.title.ifBlank { stringResource(R.string.form_title_default) },
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (form.anonymous) {
-                Text(
-                    stringResource(R.string.form_anonymous_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                stringResource(if (form.anonymous) R.string.form_anonymous_hint else R.string.form_named_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             if (submitted) {
                 Text(

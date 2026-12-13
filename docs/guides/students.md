@@ -154,10 +154,12 @@ The faculty's server keeps your email, a hash of your password (not the
 password itself), your name, phone number, group or picked subjects,
 language and, while you are signed in, the phone's notification token. New
 announcements and events reach your phone through Google's Firebase Cloud
-Messaging, which carries their title and first lines. No location, no
-contacts, no tracking of what you do in the app. You can delete your
-account at any time from the profile, with everything you picked and your
-reports. The same is in "Profile", "About the app".
+Messaging, which carries their title and first lines. It also keeps your
+poll votes and form answers. Staff see only the totals of a poll. On a
+form, they see your answers, and also your name and email unless the
+form says it is anonymous. No location, no contacts, no tracking of what
+you do in the app. You can delete your account at any time from the
+profile, with everything you picked, your reports, votes and answers. The same is in "Profile", "About the app".
 
 ## Help
 

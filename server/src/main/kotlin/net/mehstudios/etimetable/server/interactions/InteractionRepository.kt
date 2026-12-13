@@ -211,12 +211,13 @@ class InteractionRepository(private val db: DataSource, private val clock: Clock
         return out
     }
 
+    // "??" is the jsonb "?" operator escaped for JDBC; it lets PostgreSQL use the V16 partial indexes
     private fun findPoll(c: Connection, pollId: String): PostPoll? {
         val raw = c.query(
             """
-            SELECT attachments::text FROM announcement WHERE attachments -> 'poll' ->> 'id' = ?
+            SELECT attachments::text FROM announcement WHERE attachments ?? 'poll' AND attachments -> 'poll' ->> 'id' = ?
             UNION ALL
-            SELECT attachments::text FROM event WHERE attachments -> 'poll' ->> 'id' = ?
+            SELECT attachments::text FROM event WHERE attachments ?? 'poll' AND attachments -> 'poll' ->> 'id' = ?
             LIMIT 1
             """.trimIndent(),
             pollId,
@@ -228,9 +229,9 @@ class InteractionRepository(private val db: DataSource, private val clock: Clock
     private fun findForm(c: Connection, formId: String): PostForm? {
         val raw = c.query(
             """
-            SELECT attachments::text FROM announcement WHERE attachments -> 'form' ->> 'id' = ?
+            SELECT attachments::text FROM announcement WHERE attachments ?? 'form' AND attachments -> 'form' ->> 'id' = ?
             UNION ALL
-            SELECT attachments::text FROM event WHERE attachments -> 'form' ->> 'id' = ?
+            SELECT attachments::text FROM event WHERE attachments ?? 'form' AND attachments -> 'form' ->> 'id' = ?
             LIMIT 1
             """.trimIndent(),
             formId,

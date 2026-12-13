@@ -20,3 +20,7 @@ CREATE TABLE form_draft (
     json TEXT NOT NULL,
     updated_at INTEGER NOT NULL
 );
+
+-- Events cached by an older app were saved without galleries, polls and forms, under the
+-- server's current ETag; forget it so the next sync downloads them whole.
+UPDATE events_cache SET etag = NULL;

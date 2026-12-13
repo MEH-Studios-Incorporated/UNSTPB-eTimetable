@@ -331,6 +331,44 @@ class RichPostsTest {
     }
 
     @Test
+    fun postsCannotTakeAnotherPostsFormAndAnsweredFormsStayAnonymous() = withApp { services, browser ->
+        val form = PostForm(
+            id = "form-a",
+            fields = listOf(FormField("f1", "Părerea ta", FormFieldKinds.SHORT_TEXT, required = true)),
+            anonymous = true,
+        )
+        val first = services.announcements.publish(
+            "A",
+            "Corp",
+            "Secretariat",
+            attachments = PostAttachments(form = form),
+        )
+        val token = browser.signupStudent("ana@faima.test", "Ana")
+        val answered = browser.post("/api/v1/forms/form-a/responses") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(FormSubmitRequest(mapOf("f1" to listOf("Bine"))))
+        }
+        assertEquals(HttpStatusCode.Created, answered.status)
+
+        // a second post sent with the first post's form id gets its own id
+        val copy = form.copy(anonymous = false)
+        val second = services.announcements.publish(
+            "B",
+            "Corp",
+            "Secretariat",
+            attachments = PostAttachments(form = copy),
+        )
+        assertTrue(second.form!!.id != "form-a")
+        services.announcements.delete(second.id)
+        assertEquals(1, services.interactions.formResponseCount("form-a"))
+
+        // unticking anonymous after answers came in does not reveal who answered
+        services.announcements.update(first.id, "A", "Corp", "Secretariat", false, PostAttachments(form = copy))
+        assertTrue(services.announcements.byId(first.id)!!.form!!.anonymous)
+    }
+
+    @Test
     fun formIsOneTimeValidatedAnonymousAndHiddenFromSupport() = withApp { services, browser ->
         val form = PostForm(
             id = "form-anon",

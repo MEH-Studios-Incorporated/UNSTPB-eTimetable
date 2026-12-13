@@ -154,7 +154,7 @@ and `ETT_PORT` is the port the server listens on.
 | `ETT_DB_NAME`, `ETT_DB_USER` | etimetable | PostgreSQL database and user |
 | `ETT_DB_PASSWORD` | none, required | PostgreSQL password |
 | `ETT_PUBLIC_URL` | empty | The address the apps and people use, no path; the apps follow it when it changes, and `https://` makes the dashboard cookie Secure |
-| `ETT_FALLBACK_URLS` | empty | Optional comma-separated secondary HTTPS addresses for the same server; apps fail over to them when the active address stops answering |
+| `ETT_FALLBACK_URLS` | empty | Optional comma-separated secondary HTTPS addresses for the same server; apps fail over to them when the active address stops answering. Needs `ETT_PUBLIC_URL` |
 | `ETT_BEHIND_PROXY` | false | A reverse proxy forwards the requests: take the client's address from `X-Forwarded-For` |
 | `ETT_HOST` | 0.0.0.0 | The address to listen on (with Docker: to publish the port on); 127.0.0.1 behind a proxy on the same machine |
 | `ETT_ADMIN_EMAIL`, `ETT_ADMIN_PASSWORD` | empty | First dashboard account, created only while there is none |
@@ -212,7 +212,9 @@ address, so nobody can send students to a server of their own. If the new
 address stops answering and the old one still answers with the same id, the
 app goes back. Secondary addresses listed in `ETT_FALLBACK_URLS` follow the
 same check (`https://` and matching `serverId`): when a full sync fails,
-the app tries each fallback immediately and retries once. A new app release
+the app tries each fallback immediately and retries once. The app moves
+back to the main address at its next address check (every 12 hours) only
+if `ETT_PUBLIC_URL` is set, so set it whenever you set `ETT_FALLBACK_URLS`. A new app release
 built with another address forgets the one it learned.
 
 ## Student password reset email (SMTP)
@@ -220,8 +222,11 @@ built with another address forgets the one it learned.
 Student self-service password resets are optional and off until `ETT_SMTP_HOST`
 and `ETT_SMTP_FROM` are set. When set, the server connects directly over SMTP
 (`starttls` on 587 by default, `ssl` on 465 or `none` on 25) to send 6-digit
-reset codes valid for 15 minutes (at most 5 wrong attempts per code), revoking
-existing student sessions once a password is changed. When SMTP is not set,
+reset codes valid for 15 minutes, revoking existing student sessions once a
+password is changed. An account gets at most 3 codes and 5 wrong codes an
+hour; asking for a new code does not reset the count. With `starttls` and
+`ssl` the server checks that the mail server's certificate is for
+`ETT_SMTP_HOST`. When SMTP is not set,
 the app shows a notice directing the student to the secretariat.
 
 ### Moving the server

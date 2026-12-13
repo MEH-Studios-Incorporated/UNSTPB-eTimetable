@@ -10,6 +10,7 @@ import net.mehstudios.etimetable.server.db.query
 import net.mehstudios.etimetable.server.db.transaction
 import net.mehstudios.etimetable.server.db.update
 import net.mehstudios.etimetable.server.events.EventRepository
+import net.mehstudios.etimetable.server.interactions.claimInteractions
 import java.sql.Connection
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -76,8 +77,9 @@ class AnnouncementRepository(private val db: DataSource, private val clock: Cloc
         val id = UUID.randomUUID().toString()
         val publishedAt = clock.now()
         val hashes = EventRepository.imageHashes(attachments.images)
-        val json = AppJson.encodeToString(PostAttachments.serializer(), attachments)
-        db.transaction { c ->
+        val saved = db.transaction { c ->
+            val saved = claimInteractions(c, id, null, attachments)
+            val json = AppJson.encodeToString(PostAttachments.serializer(), saved)
             EventRepository.dropAbandoned(c)
             c.update(
                 """
@@ -96,6 +98,7 @@ class AnnouncementRepository(private val db: DataSource, private val clock: Cloc
                 json,
                 c.createArrayOf("text", hashes.toTypedArray()),
             )
+            saved
         }
         return Announcement(
             id = id,
@@ -104,10 +107,10 @@ class AnnouncementRepository(private val db: DataSource, private val clock: Cloc
             publishedAt = publishedAt,
             author = author,
             pinned = pinned,
-            images = attachments.images,
-            buttons = attachments.buttons,
-            poll = attachments.poll,
-            form = attachments.form,
+            images = saved.images,
+            buttons = saved.buttons,
+            poll = saved.poll,
+            form = saved.form,
         )
     }
 
@@ -144,8 +147,9 @@ class AnnouncementRepository(private val db: DataSource, private val clock: Cloc
                 it.getString(1) to ((it.getArray(2)?.array as? Array<*>)?.filterIsInstance<String>().orEmpty())
             }.singleOrNull() ?: return@transaction
             val oldAttachments = AppJson.decodeFromString(PostAttachments.serializer(), oldRow.first)
-            val newHashes = EventRepository.imageHashes(attachments.images)
-            val json = AppJson.encodeToString(PostAttachments.serializer(), attachments)
+            val saved = claimInteractions(c, id, oldAttachments, attachments)
+            val newHashes = EventRepository.imageHashes(saved.images)
+            val json = AppJson.encodeToString(PostAttachments.serializer(), saved)
             c.update(
                 """
                 UPDATE announcement SET title = ?, body = ?, author = ?, pinned = ?, attachments = ?::jsonb, image_hashes = ?
@@ -159,7 +163,7 @@ class AnnouncementRepository(private val db: DataSource, private val clock: Cloc
                 c.createArrayOf("text", newHashes.toTypedArray()),
                 id,
             )
-            deleteOrphanedInteractions(c, oldAttachments, attachments)
+            deleteOrphanedInteractions(c, oldAttachments, saved)
             oldRow.second.filterNot { it in newHashes }.forEach { EventRepository.dropUnused(c, it) }
             EventRepository.dropAbandoned(c)
         }

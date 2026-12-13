@@ -469,7 +469,6 @@ private fun changesSince(
 }
 
 private fun reportsCsv(rows: List<TimetableReport>): String {
-    fun cell(text: String) = "\"" + text.replace("\"", "\"\"") + "\""
     val header =
         listOf(
             "primita", "stare", "semestru", "materie", "cand", "sala",
@@ -489,7 +488,7 @@ private fun reportsCsv(rows: List<TimetableReport>): String {
                 r.studentName,
                 r.studentEmail,
                 r.description,
-            ).joinToString(",") { cell(it) }
+            ).joinToString(",") { csvCell(it) }
         }
         ).joinToString("\r\n", postfix = "\r\n")
 }

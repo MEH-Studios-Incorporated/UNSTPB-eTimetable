@@ -10,6 +10,7 @@ import net.mehstudios.etimetable.model.PostImage
 import net.mehstudios.etimetable.server.db.query
 import net.mehstudios.etimetable.server.db.transaction
 import net.mehstudios.etimetable.server.db.update
+import net.mehstudios.etimetable.server.interactions.claimInteractions
 import java.sql.Connection
 import java.sql.ResultSet
 import java.time.OffsetDateTime
@@ -110,9 +111,10 @@ class EventRepository(private val db: DataSource, private val clock: Clock = Clo
     suspend fun publish(fields: EventFields, imageHash: String): Event {
         val id = UUID.randomUUID().toString()
         val hashes = imageHashes(fields.attachments.images)
-        val json = AppJson.encodeToString(PostAttachments.serializer(), fields.attachments)
         val effectiveLink = fields.link ?: fields.attachments.buttons.firstOrNull()?.url
         db.transaction { c ->
+            val saved = claimInteractions(c, id, null, fields.attachments)
+            val json = AppJson.encodeToString(PostAttachments.serializer(), saved)
             dropAbandoned(c)
             c.update(
                 """
@@ -138,7 +140,6 @@ class EventRepository(private val db: DataSource, private val clock: Clock = Clo
     /** Changes the text and, when [imageHash] differs, the picture (kept with [stage]). */
     suspend fun update(id: String, fields: EventFields, imageHash: String) {
         val newHashes = imageHashes(fields.attachments.images)
-        val json = AppJson.encodeToString(PostAttachments.serializer(), fields.attachments)
         val effectiveLink = fields.link ?: fields.attachments.buttons.firstOrNull()?.url
         db.transaction { c ->
             val oldRow = c.query("SELECT image_hash, attachments::text, image_hashes FROM event WHERE id = ?", id) {
@@ -149,6 +150,8 @@ class EventRepository(private val db: DataSource, private val clock: Clock = Clo
                 )
             }.singleOrNull() ?: return@transaction
             val oldAttachments = AppJson.decodeFromString(PostAttachments.serializer(), oldRow.second)
+            val saved = claimInteractions(c, id, oldAttachments, fields.attachments)
+            val json = AppJson.encodeToString(PostAttachments.serializer(), saved)
             c.update(
                 """
                 UPDATE event
@@ -167,7 +170,7 @@ class EventRepository(private val db: DataSource, private val clock: Clock = Clo
                 c.createArrayOf("text", newHashes.toTypedArray()),
                 id,
             )
-            deleteOrphanedInteractions(c, oldAttachments, fields.attachments)
+            deleteOrphanedInteractions(c, oldAttachments, saved)
             val dropped = (listOf(oldRow.first) + oldRow.third).distinct().filter {
                 it != imageHash && it !in newHashes
             }

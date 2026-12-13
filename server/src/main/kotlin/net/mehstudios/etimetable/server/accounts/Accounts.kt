@@ -200,7 +200,11 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
         c.query("SELECT email FROM student WHERE id = ?", studentId) { it.getString(1) }.singleOrNull()
     }
 
-    /** Issues a 6-digit password reset code valid for 15 minutes, or null when no account matches [email]. */
+    /**
+     * Issues a 6-digit password reset code valid for 15 minutes, or null when no account matches
+     * [email] or the account already had [MAX_RESET_CODES] codes this hour. A new code replaces the
+     * old one but keeps the hour's count of codes and wrong guesses.
+     */
     suspend fun createPasswordReset(email: String): PasswordResetIssue? {
         val clean = email.trim()
         if (!EMAIL.matches(clean) || clean.length > 254) return null
@@ -213,6 +217,14 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
             val row = c.query("SELECT id, email FROM student WHERE lower(email) = lower(?)", clean) {
                 it.getObject(1, UUID::class.java) to it.getString(2)
             }.singleOrNull() ?: return@transaction null
+            val sentThisHour = c.query(
+                """
+                SELECT codes_sent FROM student_password_reset
+                WHERE student_id = ? AND window_started_at > now() - interval '1 hour' FOR UPDATE
+                """.trimIndent(),
+                row.first,
+            ) { it.getInt(1) }.singleOrNull()
+            if (sentThisHour != null && sentThisHour >= MAX_RESET_CODES) return@transaction null
             val code = "%06d".format(random.nextInt(1_000_000))
             c.update(
                 """
@@ -221,8 +233,14 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
                 ON CONFLICT (student_id)
                 DO UPDATE SET code_hash = excluded.code_hash,
                               expires_at = excluded.expires_at,
-                              attempts = 0,
-                              created_at = now()
+                              created_at = now(),
+                              attempts = CASE WHEN student_password_reset.window_started_at > now() - interval '1 hour'
+                                  THEN student_password_reset.attempts ELSE 0 END,
+                              codes_sent = CASE WHEN student_password_reset.window_started_at > now() - interval '1 hour'
+                                  THEN student_password_reset.codes_sent + 1 ELSE 1 END,
+                              window_started_at = CASE
+                                  WHEN student_password_reset.window_started_at > now() - interval '1 hour'
+                                  THEN student_password_reset.window_started_at ELSE now() END
                 """.trimIndent(),
                 row.first,
                 sessionHash(code),
@@ -258,23 +276,15 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
                 )
             }.singleOrNull() ?: return@transaction false
 
+            // the row stays on failure so the hour's counts survive; only success deletes it
             val (expectedHash, expiresAt, attempts) = resetRow
-            if (expiresAt <= now || attempts >= MAX_RESET_ATTEMPTS) {
-                c.update("DELETE FROM student_password_reset WHERE student_id = ?", studentId)
-                return@transaction false
-            }
+            if (expiresAt <= now || attempts >= MAX_RESET_ATTEMPTS) return@transaction false
             val codeHash = sessionHash(trimmedCode)
             if (trimmedCode.length != 6 || !MessageDigest.isEqual(expectedHash, codeHash)) {
-                val nextAttempts = attempts + 1
-                if (nextAttempts >= MAX_RESET_ATTEMPTS) {
-                    c.update("DELETE FROM student_password_reset WHERE student_id = ?", studentId)
-                } else {
-                    c.update(
-                        "UPDATE student_password_reset SET attempts = ? WHERE student_id = ?",
-                        nextAttempts,
-                        studentId,
-                    )
-                }
+                c.update(
+                    "UPDATE student_password_reset SET attempts = attempts + 1 WHERE student_id = ?",
+                    studentId,
+                )
                 return@transaction false
             }
 
@@ -301,7 +311,12 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
 
     private companion object {
         const val UNIQUE_VIOLATION = "23505"
+
+        /** Wrong codes per account per hour, across all the codes sent in that hour. */
         const val MAX_RESET_ATTEMPTS = 5
+
+        /** Codes sent per account per hour. */
+        const val MAX_RESET_CODES = 3
         val RESET_LIFETIME = 15.minutes
     }
 }

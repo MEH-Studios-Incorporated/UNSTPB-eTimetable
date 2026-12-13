@@ -407,8 +407,10 @@ private val RO = Texts(
     privacyText = "Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele " +
         "alese, limba și, cât timp ești conectat, tokenul de notificări al telefonului. Anunțurile și " +
         "evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la Google, care transmite titlul " +
-        "și primele rânduri. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, " +
-        "emailul, descrierea ta și detaliile orei. Nu păstrează locația, contactele sau date despre utilizare. " +
+        "și primele rânduri. Păstrează și voturile din sondaje și răspunsurile la formulare. Dacă semnalezi " +
+        "o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile " +
+        "orei; dacă răspunzi la un formular care nu e anonim, personalul vede numele și emailul tău lângă " +
+        "răspunsuri. Nu păstrează locația, contactele sau date despre utilizare. " +
         "Contul se poate șterge oricând, din aplicație sau de pe această pagină, și odată cu el se șterg " +
         "sesizările, voturile din sondaje și răspunsurile la formulare.",
     faculty = "Facultatea de Antreprenoriat, Ingineria și Managementul Afacerilor",
@@ -501,8 +503,10 @@ private val EN = Texts(
     privacyText = "The server keeps your email, a hash of your password, your name, your phone number, your " +
         "group or picked subjects, your language and, while you are signed in, this phone's notification " +
         "token. New announcements and events reach your phone through Google's Firebase Cloud Messaging, " +
-        "which carries their title and first lines. If you report a timetable problem, authorized timetable " +
-        "staff can see your name, email, description and the class details. It keeps no location, contacts " +
+        "which carries their title and first lines. It also keeps your poll votes and form answers. If you " +
+        "report a timetable problem, authorized timetable staff can see your name, email, description and " +
+        "the class details; if you answer a form that is not anonymous, staff see your name and email next " +
+        "to your answers. It keeps no location, contacts " +
         "or usage tracking. You can delete your account at any time, in the app or from this page, and your " +
         "reports, poll votes and form responses go with it.",
     faculty = "Faculty of Entrepreneurship, Business Engineering and Management",

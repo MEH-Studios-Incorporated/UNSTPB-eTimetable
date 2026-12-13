@@ -50,12 +50,7 @@ class SmtpMailSender(private val config: SmtpConfig) : MailSender {
 
                 if (config.tls == SmtpTls.STARTTLS) {
                     conn.command("STARTTLS", 220)
-                    val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
-                        .createSocket(activeSocket, config.host, config.port, true) as SSLSocket
-                    ssl.useClientMode = true
-                    ssl.soTimeout = READ_TIMEOUT_MS
-                    ssl.startHandshake()
-                    activeSocket = ssl
+                    activeSocket = tlsOver(activeSocket)
                     conn = SmtpConn(activeSocket)
                     capabilities = conn.ehlo(ehloHost)
                 }
@@ -76,17 +71,22 @@ class SmtpMailSender(private val config: SmtpConfig) : MailSender {
         }
     }
 
+    /** TLS over [plain], checking that the certificate is for [SmtpConfig.host], not just signed by a trusted CA. */
+    private fun tlsOver(plain: Socket): SSLSocket {
+        val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+            .createSocket(plain, config.host, config.port, true) as SSLSocket
+        verifyHostname(ssl)
+        ssl.soTimeout = READ_TIMEOUT_MS
+        ssl.startHandshake()
+        return ssl
+    }
+
     private fun openSocket(): Socket {
         val tcp = Socket()
         tcp.connect(InetSocketAddress(config.host, config.port), CONNECT_TIMEOUT_MS)
         if (config.tls != SmtpTls.SSL) return tcp
         return try {
-            val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
-                .createSocket(tcp, config.host, config.port, true) as SSLSocket
-            ssl.useClientMode = true
-            ssl.soTimeout = READ_TIMEOUT_MS
-            ssl.startHandshake()
-            ssl
+            tlsOver(tcp)
         } catch (e: Exception) {
             runCatching { tcp.close() }
             throw e
@@ -206,4 +206,13 @@ class SmtpMailSender(private val config: SmtpConfig) : MailSender {
             return clean.ifEmpty { "localhost" }
         }
     }
+}
+
+/**
+ * Without this a raw [SSLSocket] accepts any certificate a trusted CA signed, for any host, so
+ * someone on the path could read the SMTP password and every reset code.
+ */
+internal fun verifyHostname(ssl: SSLSocket) {
+    ssl.useClientMode = true
+    ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
 }
