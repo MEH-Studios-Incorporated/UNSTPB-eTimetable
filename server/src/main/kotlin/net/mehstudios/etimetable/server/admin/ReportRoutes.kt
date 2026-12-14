@@ -477,7 +477,7 @@ private fun reportsCsv(rows: List<TimetableReport>): String {
     return (
         listOf(header.joinToString(",")) + rows.map { r ->
             listOf(
-                r.createdAt.toString(),
+                csvTime(r.createdAt),
                 r.status.value,
                 r.semesterId,
                 r.snapshot.subjectName,

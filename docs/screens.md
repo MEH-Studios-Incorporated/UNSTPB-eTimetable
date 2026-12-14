@@ -13,10 +13,10 @@ Tapping a subject, room or professor anywhere opens its page.
 
 The apps run in portrait on phones. On screens at least 600 dp wide
 (tablets, unfolded foldables), Android switches from the bottom bar to a
-left navigation rail, expands Timetable up to 1200 dp centered, shows
+left navigation rail, expands Timetable up to 1200 dp centred, shows
 two-column master-detail layouts on Subjects, Professors, Announcements and
 Events, and keeps sign-in, onboarding, notification prompt and profile at
-most 600 dp wide centered.
+most 600 dp wide, centred.
 
 ## First start
 
@@ -154,7 +154,7 @@ item unread again; changing its pin alone does not.
   italic, links) formatted, and marks it read. Announcements can also carry
   an image gallery (swipeable with a full-screen viewer), custom action
   buttons, an anonymous poll (students can change their vote while open;
-  partial results stay hidden unless enabled by staff), and a one-time form
+  students see the totals only when staff turn that on), and a one-time form
   whose draft answers save automatically on the phone.
 - A push notification opens the announcement directly. Reading an
   announcement in the app removes its notification; signing out removes

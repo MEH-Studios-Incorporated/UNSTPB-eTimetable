@@ -25,9 +25,8 @@ iOS app is next.
   professors, so you can go to another group's lab or recover a missed one.
 - A professor timetable: what each professor teaches, where and when, and
   their office hours.
-- Faculty announcements with push notifications.
-- Faculty events as cards with a picture: what, when and where, a
-  description and a link, published from the dashboard.
+- Faculty announcements and events with push notifications, photo
+  galleries, buttons, polls and forms, published from the dashboard.
 - In-browser schedule search and bulk room, professor and time changes,
   with a preview before saving. Android has a professor directory and
   announcement search.
@@ -68,8 +67,11 @@ and looks like something the faculty would put its name on.
   refused on the spot), today and week views with the next class and the
   current time, class details, the subjects with every slot (add another
   group's lab once or for the semester), professors, announcements, events
-  with their pictures, and the profile, with three timetable layouts and a home screen widget in three
-  sizes. It keeps working offline and updates itself every few hours. New
+  with their pictures, polls and forms, and the profile, with three
+  timetable layouts and a home screen widget in three sizes. Tablets get a
+  side rail and two columns. A forgotten password can be reset with a code
+  sent by email when the server has a mail server set. It keeps working
+  offline and updates itself every few hours. New
   announcements arrive as notifications once the build has a Firebase project
   (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 - The server stores semesters, announcements and student accounts in
@@ -77,10 +79,11 @@ and looks like something the faculty would put its name on.
   the server too. It sends each new announcement to the registered Android
   phones through Firebase Cloud Messaging. It installs on Linux or Windows,
   with Docker or without, and updates itself when we publish a release.
-- The faculty's dashboard at `/admin`: semesters and their holidays, the
-  timetable imported from one spreadsheet (and exported back to it),
-  announcements, events with their pictures, timetable problem reports, and
-  dashboard accounts with two-step sign-in and a log of every change.
+- The faculty's dashboard at `/admin`, in Romanian or English: semesters
+  and their holidays, the timetable imported from one spreadsheet (and
+  exported back to it), announcements and events with their pictures, polls
+  and forms, timetable problem reports, and dashboard accounts with
+  two-step sign-in and a log of every change.
 - The shared Kotlin code computes timetables, week numbers and clashes, and
   keeps an offline copy on the phone.
 - The iOS app builds on CI and shows the app name from the shared Kotlin

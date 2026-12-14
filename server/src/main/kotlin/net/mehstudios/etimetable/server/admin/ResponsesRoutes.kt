@@ -13,9 +13,11 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingContext
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.html.*
 import net.mehstudios.etimetable.model.PostForm
 import net.mehstudios.etimetable.model.PostPoll
+import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.interactions.AdminFormResponseRow
 import net.mehstudios.etimetable.server.interactions.AdminPollResults
@@ -223,7 +225,7 @@ private suspend fun RoutingContext.responsesCsv(services: Services, admin: Admin
         append(header.joinToString(",", postfix = "\r\n") { csvCell(it) })
         rows.forEach { row ->
             val cols = listOf(
-                row.submittedAt.toString(),
+                csvTime(row.submittedAt),
                 row.studentName,
                 row.studentEmail,
             ) + form.fields.map { f -> row.answers[f.id].orEmpty().joinToString("; ") }
@@ -241,4 +243,10 @@ private suspend fun RoutingContext.responsesCsv(services: Services, admin: Admin
 internal fun csvCell(text: String): String {
     val safe = if (text.isNotEmpty() && text[0] in "=+-@\t\r") "'$text" else text
     return "\"" + safe.replace("\"", "\"\"") + "\""
+}
+
+/** A time in a CSV export, in faculty time as the dashboard shows it: `2026-12-14 20:37:54`. */
+internal fun csvTime(at: kotlin.time.Instant): String {
+    val local = at.toLocalDateTime(FacultyTimeZone)
+    return "%s %02d:%02d:%02d".format(local.date, local.hour, local.minute, local.second)
 }

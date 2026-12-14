@@ -34,7 +34,7 @@ class ServerAddress(private val built: String, private val healthAt: suspend (St
         val health = runCatching { healthAt(here) }.getOrNull() ?: return failover(known)
         val id = health.serverId ?: return known
         val normHere = normalise(here) ?: here
-        val fallbacks = validFallbacks(health.fallbackAddresses, here, exclude = normHere)
+        val fallbacks = fallbacksFrom(health, normHere, known)
         val staying = if (here == built) {
             KnownAddress(serverId = id, fallbacks = fallbacks)
         } else {
@@ -45,7 +45,7 @@ class ServerAddress(private val built: String, private val healthAt: suspend (St
         if (here.startsWith("https://") && !target.startsWith("https://")) return staying
         val targetHealth = runCatching { healthAt(target) }.getOrNull() ?: return staying
         if (targetHealth.status != "ok" || targetHealth.serverId != id) return staying
-        val targetFallbacks = validFallbacks(targetHealth.fallbackAddresses, target, exclude = target)
+        val targetFallbacks = fallbacksFrom(targetHealth, target, known)
         return if (target == normalise(built)) {
             KnownAddress(serverId = id, fallbacks = targetFallbacks)
         } else {
@@ -72,7 +72,7 @@ class ServerAddress(private val built: String, private val healthAt: suspend (St
         for (candidate in candidates) {
             val there = runCatching { healthAt(candidate) }.getOrNull() ?: continue
             if (there.status == "ok" && there.serverId == id) {
-                val nextFallbacks = validFallbacks(there.fallbackAddresses, candidate, exclude = candidate)
+                val nextFallbacks = fallbacksFrom(there, candidate, known)
                 return if (candidate == normBuilt) {
                     KnownAddress(serverId = id, fallbacks = nextFallbacks)
                 } else {
@@ -81,6 +81,18 @@ class ServerAddress(private val built: String, private val healthAt: suspend (St
             }
         }
         return known
+    }
+
+    /**
+     * The fallbacks to keep after [health] answered at [from]. Each address of a server reads
+     * `ETT_FALLBACK_URLS` from its own settings, so an empty list counts only when it comes from
+     * the address the server names as its own; from any other address it keeps the known list.
+     */
+    private fun fallbacksFrom(health: Health, from: String, known: KnownAddress): List<String> {
+        val listed = validFallbacks(health.fallbackAddresses, from, exclude = from)
+        val home = health.address?.let(::normalise)
+        if (listed.isNotEmpty() || home == null || home == from) return listed
+        return validFallbacks(known.fallbacks, from, exclude = from)
     }
 
     private fun validFallbacks(raw: List<String>, from: String, exclude: String): List<String> =

@@ -61,25 +61,26 @@ class ServerAddressStore(
         Current.address = current
     }
 
-    /** At most every [INTERVAL_MS]: asks the server where it is and follows it if it moved. */
+    /**
+     * At most every [INTERVAL_MS]: asks the server where it is and follows it if it moved. A check
+     * that does not end on the address the server names as its own (it is down, or the app is on
+     * a fallback) is repeated at most every [FAILOVER_COOLDOWN_MS], so an outage does not cost
+     * every sync a round of probes and the app goes back to the main address soon after it returns.
+     */
     suspend fun checkIfDue(now: Long = System.currentTimeMillis()) {
         if (!isOnline()) return
         if (now - prefs.getLong(CHECKED_AT, 0L) in 0 until INTERVAL_MS) return
+        if (now - prefs.getLong(FAILOVER_AT, 0L) in 0 until FAILOVER_COOLDOWN_MS) return
         val before = current
         healthByAddress.clear()
         val next = address.check(known)
         val active = address.current(next)
         val normActive = ServerAddress.normalise(active) ?: active
-        val activeAnswered = healthByAddress.containsKey(normActive)
-        if (active == before && activeAnswered) {
-            saveNext(next, now, updateCheckedAt = true)
-        } else if (next != known || active != before) {
-            // Do not push CHECKED_AT forward after a fallback switch so returning to primary waits at most one interval from last success
-            saveNext(next, now, updateCheckedAt = active == before)
-        }
-        if (active != before) {
-            prefs.edit { putLong(FAILOVER_AT, now) }
-        }
+        val health = healthByAddress[normActive]
+        val home = health?.address?.let(ServerAddress::normalise)
+        val settled = health != null && (home == null || home == normActive)
+        if (next != known || active != before || health != null) saveNext(next, now, updateCheckedAt = settled)
+        if (!settled) prefs.edit { putLong(FAILOVER_AT, now) }
     }
 
     /** Tries known fallback addresses immediately after a sync failure; true when switched. */

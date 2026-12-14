@@ -96,8 +96,8 @@ while the poll is open), and one-time forms whose answers save
 automatically on your phone until you submit.
 
 "Events" has the faculty's events with a picture, day, time and place. Past
-ones from the last 60 days are folded at the bottom. Custom buttons or
-"Open the link" go to the event's page, when it has one.
+ones from the last 60 days are folded at the bottom. Buttons and
+"Open the link" open the links the faculty added.
 
 On tablets or screens at least 600 dp wide, navigation moves to a side
 rail on the left and Subjects, Professors, Announcements and Events open

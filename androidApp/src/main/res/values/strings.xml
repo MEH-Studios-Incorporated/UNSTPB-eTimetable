@@ -318,7 +318,7 @@
     <string name="poll_vote">Vote</string>
     <string name="poll_change_vote">Change vote</string>
     <string name="poll_vote_saved">Your vote was recorded. You can change it while the poll is open.</string>
-    <string name="poll_anonymous_hint">Votes are anonymous.</string>
+    <string name="poll_anonymous_hint">Staff see only the totals, not who voted.</string>
     <string name="poll_results_hidden">Results are not shown for this poll.</string>
     <string name="poll_closed">This poll is closed.</string>
     <plurals name="poll_votes_count">

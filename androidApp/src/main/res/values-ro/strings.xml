@@ -319,7 +319,7 @@
     <string name="poll_vote">Votează</string>
     <string name="poll_change_vote">Schimbă votul</string>
     <string name="poll_vote_saved">Votul tău a fost înregistrat. Îl poți schimba cât timp sondajul este deschis.</string>
-    <string name="poll_anonymous_hint">Voturile sunt anonime.</string>
+    <string name="poll_anonymous_hint">Personalul vede doar totalurile, nu cine a votat.</string>
     <string name="poll_results_hidden">Rezultatele nu sunt afișate pentru acest sondaj.</string>
     <string name="poll_closed">Sondajul s-a închis.</string>
     <plurals name="poll_votes_count">

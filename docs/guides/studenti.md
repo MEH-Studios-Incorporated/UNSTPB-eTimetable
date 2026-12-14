@@ -99,9 +99,9 @@ telefon până la trimitere.
 
 "Evenimente" are evenimentele facultății, cu imagine, zi, oră și loc. Cele
 trecute din ultimele 60 de zile sunt jos, strânse. Butoanele de sub
-descriere sau "Deschide linkul" duc la pagina evenimentului, dacă are una.
+descriere și "Deschide linkul" deschid linkurile puse de facultate.
 
-Pe tabletă sau pe un ecran mai lat de 600 dp, bara de jos trece într-un
+Pe tabletă sau pe un ecran de cel puțin 600 dp, bara de jos trece într-un
 meniu lateral în stânga, iar listele de materii, profesori, anunțuri și
 evenimente se deschid pe două coloane.
 
