@@ -401,6 +401,9 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- An update on Windows could stop halfway and put the old version back
+  when the server process ended on its own while the installer was
+  stopping it ("Cannot find a process with the process identifier").
 - The dashboard's session and sign-in lists showed the local address as
   `0:0:0:0:0:0:0:1` and other IPv6 addresses in full; they now show `::1`
   and the short form.

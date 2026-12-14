@@ -172,7 +172,8 @@ function StopServer {
 	if ($svc -and $svc.Status -ne "Stopped") { Stop-Service -Name "etimetable" }
 	# @() because a function returns nothing, not an empty list, when no server runs
 	$running = @(ServerProcesses)
-	foreach ($p in $running) { Stop-Process -Id $p.ProcessId -Force }
+	# one may exit between the listing and the stop (Stop-ScheduledTask above ends it); that is fine
+	foreach ($p in $running) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
 	if ($task -or $svc -or $running.Count -gt 0) { Say "  stopped the running server"; Start-Sleep 3 }
 }
 
