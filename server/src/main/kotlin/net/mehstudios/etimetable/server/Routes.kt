@@ -6,6 +6,7 @@ package net.mehstudios.etimetable.server
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.log
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
 import io.ktor.server.plugins.ratelimit.RateLimitName
@@ -26,9 +27,13 @@ import io.ktor.server.routing.route
 import net.mehstudios.etimetable.api.ApiError
 import net.mehstudios.etimetable.api.AppJson
 import net.mehstudios.etimetable.api.ErrorCodes
+import net.mehstudios.etimetable.api.FormSubmitRequest
 import net.mehstudios.etimetable.api.Health
 import net.mehstudios.etimetable.api.LoginRequest
 import net.mehstudios.etimetable.api.MAX_PUSH_TOKEN
+import net.mehstudios.etimetable.api.PasswordResetConfirm
+import net.mehstudios.etimetable.api.PasswordResetRequest
+import net.mehstudios.etimetable.api.PollVoteRequest
 import net.mehstudios.etimetable.api.PushTokenRequest
 import net.mehstudios.etimetable.api.SignupRequest
 import net.mehstudios.etimetable.api.TimetableReportRequest
@@ -44,11 +49,12 @@ const val STUDENT_AUTH = "student"
 private val IMAGE_HASH = Regex("[0-9a-f]{64}")
 val AUTH_RATE_LIMIT = RateLimitName("auth")
 val PUSH_TOKEN_RATE_LIMIT = RateLimitName("push-token")
+val INTERACTION_RATE_LIMIT = RateLimitName("interaction")
 
 data class StudentPrincipal(val studentId: UUID)
 
 /** [publicUrl] is ETT_PUBLIC_URL; the health answer gives it to the apps with the server's id. */
-fun Route.apiRoutes(services: Services, publicUrl: String? = null) {
+fun Route.apiRoutes(services: Services, publicUrl: String? = null, fallbackUrls: List<String> = emptyList()) {
     route("/api/v1") {
         get("/health") {
             val databaseUp = runCatching {
@@ -64,6 +70,8 @@ fun Route.apiRoutes(services: Services, publicUrl: String? = null) {
                     address = publicUrl,
                     serverId = serverId,
                     minAppVersion = MIN_APP_VERSION,
+                    fallbackAddresses = fallbackUrls,
+                    passwordResetEnabled = services.mail != null,
                 ),
             )
         }
@@ -115,6 +123,33 @@ fun Route.apiRoutes(services: Services, publicUrl: String? = null) {
                 call.respond(HttpStatusCode.Created, services.accounts.signup(call.receive<SignupRequest>()))
             }
             post("/auth/login") { call.respond(services.accounts.login(call.receive<LoginRequest>())) }
+            post("/auth/password-reset/request") {
+                val mailer = services.mail
+                    ?: throw ApiProblem(HttpStatusCode.ServiceUnavailable, ErrorCodes.PASSWORD_RESET_UNAVAILABLE)
+                val req = call.receive<PasswordResetRequest>()
+                val issue = services.accounts.createPasswordReset(req.email)
+                if (issue != null) {
+                    try {
+                        mailer.send(
+                            to = issue.email,
+                            subject = "UNSTPB eTimetable - Cod resetare parolă",
+                            body = """
+                                Codul tău de resetare a parolei pentru UNSTPB eTimetable este: ${issue.code}
+
+                                Codul este valabil 15 minute. Dacă nu ai cerut resetarea parolei, poți ignora acest mesaj.
+                            """.trimIndent(),
+                        )
+                    } catch (e: Exception) {
+                        call.application.log.warn("Failed to send password reset email", e)
+                    }
+                }
+                call.respond(HttpStatusCode.NoContent)
+            }
+            post("/auth/password-reset/confirm") {
+                val req = call.receive<PasswordResetConfirm>()
+                services.accounts.confirmPasswordReset(req.email, req.code, req.newPassword)
+                call.respond(HttpStatusCode.NoContent)
+            }
         }
 
         authenticate(STUDENT_AUTH) {
@@ -159,6 +194,29 @@ fun Route.apiRoutes(services: Services, publicUrl: String? = null) {
             delete("/me") {
                 services.accounts.delete(call.studentId())
                 call.respond(HttpStatusCode.NoContent)
+            }
+            rateLimit(INTERACTION_RATE_LIMIT) {
+                get("/polls/{pollId}") {
+                    val pollId = call.parameters["pollId"].orEmpty()
+                    call.respond(services.interactions.pollState(pollId, call.studentId()))
+                }
+                put("/polls/{pollId}/vote") {
+                    val pollId = call.parameters["pollId"].orEmpty()
+                    val body = call.receive<PollVoteRequest>()
+                    call.respond(services.interactions.vote(pollId, call.studentId(), body.optionIds))
+                }
+                get("/forms/{formId}/me") {
+                    val formId = call.parameters["formId"].orEmpty()
+                    call.respond(services.interactions.formSubmission(formId, call.studentId()))
+                }
+                post("/forms/{formId}/responses") {
+                    val formId = call.parameters["formId"].orEmpty()
+                    val body = call.receive<FormSubmitRequest>()
+                    call.respond(
+                        HttpStatusCode.Created,
+                        services.interactions.submitForm(formId, call.studentId(), body.answers),
+                    )
+                }
             }
         }
     }

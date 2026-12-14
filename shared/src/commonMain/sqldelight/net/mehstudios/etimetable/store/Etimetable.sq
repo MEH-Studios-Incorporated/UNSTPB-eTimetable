@@ -107,3 +107,51 @@ DELETE FROM change_note WHERE seen_at < ?;
 
 deleteAllChangeNotes:
 DELETE FROM change_note;
+
+CREATE TABLE poll_state_cache (
+    poll_id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+selectPollState:
+SELECT json FROM poll_state_cache WHERE poll_id = ?;
+
+savePollState:
+INSERT OR REPLACE INTO poll_state_cache (poll_id, json, updated_at) VALUES (?, ?, ?);
+
+deleteAllPollStates:
+DELETE FROM poll_state_cache;
+
+CREATE TABLE form_submission_cache (
+    form_id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+selectFormSubmission:
+SELECT json FROM form_submission_cache WHERE form_id = ?;
+
+saveFormSubmission:
+INSERT OR REPLACE INTO form_submission_cache (form_id, json, updated_at) VALUES (?, ?, ?);
+
+deleteAllFormSubmissions:
+DELETE FROM form_submission_cache;
+
+CREATE TABLE form_draft (
+    form_id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+selectFormDraft:
+SELECT json FROM form_draft WHERE form_id = ?;
+
+saveFormDraft:
+INSERT OR REPLACE INTO form_draft (form_id, json, updated_at) VALUES (?, ?, ?);
+
+deleteFormDraft:
+DELETE FROM form_draft WHERE form_id = ?;
+
+deleteAllFormDrafts:
+DELETE FROM form_draft;

@@ -29,10 +29,11 @@ class ServerAddressRoutesTest {
     private fun withModule(
         publicUrl: String? = null,
         behindProxy: Boolean = false,
+        fallbackUrls: List<String> = emptyList(),
         block: suspend (Services, HttpClient) -> Unit,
     ) = testApplication {
         val services = Services(TestPostgres.freshDatabase())
-        application { module(services, publicUrl = publicUrl, behindProxy = behindProxy) }
+        application { module(services, publicUrl = publicUrl, behindProxy = behindProxy, fallbackUrls = fallbackUrls) }
         block(services, createClient { install(ContentNegotiation) { json(AppJson) } })
     }
 
@@ -46,6 +47,15 @@ class ServerAddressRoutesTest {
         assertEquals("https://orar.faima.test", first.address)
         UUID.fromString(first.serverId)
         assertEquals(first.serverId, second.serverId)
+    }
+
+    @Test
+    fun healthListsConfiguredFallbackAddresses() = withModule(
+        publicUrl = "https://orar.faima.test",
+        fallbackUrls = listOf("https://backup.faima.test"),
+    ) { _, client ->
+        val health = client.get("/api/v1/health").body<Health>()
+        assertEquals(listOf("https://backup.faima.test"), health.fallbackAddresses)
     }
 
     @Test
@@ -74,6 +84,12 @@ class ServerAddressRoutesTest {
         assertEquals(false, ServerConfig.fromEnvironment(db).behindProxy)
         assertEquals("127.0.0.1", ServerConfig.fromEnvironment(db + ("ETT_HOST" to "127.0.0.1")).host)
         assertFailsWith<IllegalStateException> { ServerConfig.fromEnvironment(db + ("ETT_BEHIND_PROXY" to "maybe")) }
+        assertEquals(
+            listOf("https://a.faima.test", "https://b.faima.test"),
+            ServerConfig.fromEnvironment(
+                db + ("ETT_FALLBACK_URLS" to "https://a.faima.test/, https://b.faima.test"),
+            ).fallbackUrls,
+        )
     }
 
     private suspend fun HttpClient.wrongLogin(forwardedFor: String) = post("/api/v1/auth/login") {

@@ -34,7 +34,10 @@ Product rules that are easy to get wrong:
   development it runs on our own machines with `docker compose`. Nothing
   runs on MS:NET infrastructure. The only outside services are the push
   gateways (Firebase Cloud Messaging for Android, Apple's push service for
-  iOS); anything else needs the maintainer's approval first (section 10).
+  iOS), plus, only when the university sets `ETT_SMTP_*`, its own mail
+  server for password reset codes (approved by the maintainer on
+  2026-12-13). Anything else needs the maintainer's approval first
+  (section 10).
 - The server must keep working with only the variables in
   `deploy/.env.example` set. No hard-coded hosts or keys, and no hard-coded
   accounts except the support account below.

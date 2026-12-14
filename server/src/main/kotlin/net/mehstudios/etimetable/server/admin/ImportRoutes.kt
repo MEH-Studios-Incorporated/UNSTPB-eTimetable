@@ -29,12 +29,21 @@ import net.mehstudios.etimetable.server.timetable.TimetableSheet
 /** The largest timetable file the dashboard and the API accept. */
 internal const val MAX_SHEET_BYTES = 5 * 1024 * 1024
 
-private val STEPS = listOf(
-    "Încarcă" to "CSV sau Excel",
-    "Coloane" to "Potrivirea coloanelor",
-    "Previzualizare" to "Ce se schimbă în orar",
-    "Confirmă" to "Nimic nu e salvat încă",
-)
+private fun steps(lang: AdminLang) = if (lang.isEn) {
+    listOf(
+        "Upload" to "CSV or Excel",
+        "Columns" to "Match columns",
+        "Preview" to "Review timetable changes",
+        "Confirm" to "Nothing saved yet",
+    )
+} else {
+    listOf(
+        "Încarcă" to "CSV sau Excel",
+        "Coloane" to "Potrivirea coloanelor",
+        "Previzualizare" to "Ce se schimbă în orar",
+        "Confirmă" to "Nimic nu e salvat încă",
+    )
+}
 
 private const val PREVIEW_PAGE_SIZE = 25
 private const val SAMPLE_ROWS = 5
@@ -51,6 +60,7 @@ internal fun Route.importRoutes(services: Services) {
     }
 
     action("/semesters/{id}/import", services) { admin ->
+        val lang = admin.lang
         val semesterId = call.parameters["id"].orEmpty()
         services.datasets.dataset(semesterId) ?: return@action call.respond(HttpStatusCode.NotFound)
         var bytes: ByteArray? = null
@@ -70,7 +80,10 @@ internal fun Route.importRoutes(services: Services) {
         }
         val rows = Csv.parse(text)
         if (rows.isEmpty()) {
-            val err = "Fișierul este gol sau nu este un CSV sau un Excel (.xlsx).".encodeURLParameter()
+            val err = lang.t(
+                "Fișierul este gol sau nu este un CSV sau un Excel (.xlsx).",
+                "The file is empty or is not a valid CSV or Excel (.xlsx) file.",
+            ).encodeURLParameter()
             return@action call.respondRedirect("/admin/semesters/$semesterId/import?err=$err")
         }
         val id = services.importDrafts.create(
@@ -89,12 +102,13 @@ internal fun Route.importRoutes(services: Services) {
         call.respondHtml {
             wizardPage(admin, dataset, draft, rows, step = 2) {
                 notice(call.parameters["err"], error = true)
-                columnsStep(draft, rows)
+                columnsStep(draft, rows, admin.lang)
             }
         }
     }
 
     action("/semesters/{id}/import/{draft}/columns", services) { admin ->
+        val lang = admin.lang
         val (dataset, draft) = draftOrRedirect(services, admin) ?: return@action
         val form = call.receiveParameters()
         val header = Csv.parse(draft.text).firstOrNull().orEmpty()
@@ -110,8 +124,14 @@ internal fun Route.importRoutes(services: Services) {
         val twice = mapping.values.groupBy { it }.filterValues { it.size > 1 }.keys.firstOrNull()
         val missing = ColumnMatch.missing(mapping)
         val err = when {
-            twice != null -> "Coloana ${columnLetter(twice)} din fișier este aleasă de mai multe ori."
-            missing.isNotEmpty() -> "Alege coloanele obligatorii: ${missing.joinToString(", ")}."
+            twice != null -> lang.t(
+                "Coloana ${columnLetter(twice)} din fișier este aleasă de mai multe ori.",
+                "Column ${columnLetter(twice)} in the file is selected more than once.",
+            )
+            missing.isNotEmpty() -> lang.t(
+                "Alege coloanele obligatorii: ${missing.joinToString(", ") { columnDescription(it, lang) }}.",
+                "Select required columns: ${missing.joinToString(", ") { columnDescription(it, lang) }}.",
+            )
             else -> null
         }
         if (err != null) return@action call.respondRedirect("$base/columns?err=${err.encodeURLParameter()}")
@@ -119,6 +139,7 @@ internal fun Route.importRoutes(services: Services) {
     }
 
     page("/semesters/{id}/import/{draft}/preview", services) { admin ->
+        val lang = admin.lang
         val (_, draft) = draftOrRedirect(services, admin) ?: return@page
         val base = "/admin/semesters/${draft.semesterId}/import/${draft.id}"
         if (ColumnMatch.missing(draft.mapping).isNotEmpty()) return@page call.respondRedirect("$base/columns")
@@ -126,7 +147,7 @@ internal fun Route.importRoutes(services: Services) {
         val version = services.datasets.version(draft.semesterId) ?: return@page call.respond(HttpStatusCode.NotFound)
         val dataset = services.datasets.dataset(draft.semesterId) ?: return@page call.respond(HttpStatusCode.NotFound)
         val rows = Csv.parse(draft.text)
-        val check = checkImport(dataset, rows, draft.mapping)
+        val check = checkImport(dataset, rows, draft.mapping, lang)
         val impact = impactOf(services, dataset, check)
         val isCurrent = services.datasets.current()?.semesterId == draft.semesterId
         call.respondHtml {
@@ -139,32 +160,40 @@ internal fun Route.importRoutes(services: Services) {
     }
 
     page("/semesters/{id}/import/{draft}/rows/{line}", services) { admin ->
+        val lang = admin.lang
         val (dataset, draft) = draftOrRedirect(services, admin) ?: return@page
         val base = "/admin/semesters/${draft.semesterId}/import/${draft.id}"
         val rows = Csv.parse(draft.text)
         val line = call.parameters["line"]?.toIntOrNull()?.takeIf { it in 2..rows.size }
             ?: return@page call.respondRedirect("$base/preview")
-        val check = checkImport(dataset, rows, draft.mapping)
+        val check = checkImport(dataset, rows, draft.mapping, lang)
         call.respondHtml {
             wizardPage(admin, dataset, draft, rows, step = 3) {
                 notice(call.parameters["err"], error = true)
-                rowForm(draft, rows, line, check.errors.filter { it.line == line })
+                rowForm(draft, rows, line, check.errors.filter { it.line == line }, lang)
             }
         }
     }
 
     action("/semesters/{id}/import/{draft}/rows/{line}", services) { admin ->
+        val lang = admin.lang
         val (dataset, draft) = draftOrRedirect(services, admin) ?: return@action
         val base = "/admin/semesters/${draft.semesterId}/import/${draft.id}"
         val rows = Csv.parse(draft.text)
         val line = call.parameters["line"]?.toIntOrNull()?.takeIf { it in 2..rows.size }
             ?: return@action call.respondRedirect(
-                "$base/preview?err=${"Rândul nu mai este în fișier.".encodeURLParameter()}",
+                "$base/preview?err=${lang.t(
+                    "Rândul nu mai este în fișier.",
+                    "That row is no longer in the file.",
+                ).encodeURLParameter()}",
             )
         val form = call.receiveParameters()
         val cells = rows[line - 1].toMutableList()
         if (draft.mapping.keys.all { form["cell_$it"].isNullOrBlank() }) {
-            val err = "Un rând gol nu se poate salva; lasă cel puțin o celulă completată.".encodeURLParameter()
+            val err = lang.t(
+                "Un rând gol nu se poate salva; lasă cel puțin o celulă completată.",
+                "Cannot save an empty row; fill in at least one cell.",
+            ).encodeURLParameter()
             return@action call.respondRedirect("$base/rows/$line?err=$err")
         }
         draft.mapping.forEach { (column, index) ->
@@ -175,27 +204,37 @@ internal fun Route.importRoutes(services: Services) {
         }
         val text = Csv.replaceRow(draft.text, line - 1, cells)
         if (text.toByteArray().size > MAX_SHEET_BYTES) {
-            val err = "Fișierul ar depăși 5 MB; rândul nu a fost salvat.".encodeURLParameter()
+            val err = lang.t(
+                "Fișierul ar depăși 5 MB; rândul nu a fost salvat.",
+                "File would exceed 5 MB; row was not saved.",
+            ).encodeURLParameter()
             return@action call.respondRedirect("$base/rows/$line?err=$err")
         }
         services.importDrafts.saveText(draft.id, text)
-        val left = checkImport(dataset, Csv.parse(text), draft.mapping).errors.count { it.line != null }
+        val left = checkImport(dataset, Csv.parse(text), draft.mapping, lang).errors.count { it.line != null }
         val msg = if (left == 0) {
-            "Rândul $line a fost corectat. Fișierul nu mai are erori."
+            lang.t(
+                "Rândul $line a fost corectat. Fișierul nu mai are erori.",
+                "Row $line corrected. The file has no more errors.",
+            )
         } else {
-            val more = if (left == 1) "este un rând" else "sunt $left ${plural(left, "rând", "rânduri")}"
-            "Rândul $line a fost salvat. Mai $more cu erori."
+            val roMore = if (left == 1) "este un rând" else "sunt $left ${plural(left, "rând", "rânduri")}"
+            lang.t(
+                "Rândul $line a fost salvat. Mai $roMore cu erori.",
+                "Row $line saved. $left ${plural(left, "rând", "rânduri", "row", "rows", lang)} remaining with errors.",
+            )
         }
         val filter = if (left == 0) "" else "filter=errors&"
         call.respondRedirect("$base/preview?${filter}msg=${msg.encodeURLParameter()}")
     }
 
     page("/semesters/{id}/import/{draft}/confirm", services) { admin ->
+        val lang = admin.lang
         val (dataset, draft) = draftOrRedirect(services, admin) ?: return@page
         val base = "/admin/semesters/${draft.semesterId}/import/${draft.id}"
         val version = call.parameters["version"]?.toLongOrNull() ?: return@page call.respondRedirect("$base/preview")
         val rows = Csv.parse(draft.text)
-        val check = checkImport(dataset, rows, draft.mapping)
+        val check = checkImport(dataset, rows, draft.mapping, lang)
         if (!check.canSave) return@page call.respondRedirect("$base/preview")
         val stale = services.datasets.version(draft.semesterId) != version
         val isCurrent = services.datasets.current()?.semesterId == draft.semesterId
@@ -203,27 +242,42 @@ internal fun Route.importRoutes(services: Services) {
         call.respondHtml {
             wizardPage(admin, dataset, draft, rows, step = 4) {
                 notice(call.parameters["err"], error = true)
-                confirmStep(dataset, draft, check, impact.students, version, stale, isCurrent)
+                confirmStep(dataset, draft, check, impact.students, version, stale, isCurrent, lang)
             }
         }
     }
 
     action("/semesters/{id}/import/{draft}/confirm", services) { admin ->
+        val lang = admin.lang
         val (dataset, draft) = draftOrRedirect(services, admin) ?: return@action
         val base = "/admin/semesters/${draft.semesterId}/import/${draft.id}"
         val form = call.receiveParameters()
         val version = form["version"]?.toLongOrNull() ?: return@action call.respondRedirect("$base/preview")
         fun back(path: String, message: String) =
             "$base/$path${if ('?' in path) "&" else "?"}err=${message.encodeURLParameter()}"
-        val check = checkImport(dataset, Csv.parse(draft.text), draft.mapping)
+        val check = checkImport(dataset, Csv.parse(draft.text), draft.mapping, lang)
         val imported = check.result.dataset
-            ?: return@action call.respondRedirect(back("preview", "Fișierul are erori, așa că nu se poate importa."))
+            ?: return@action call.respondRedirect(
+                back(
+                    "preview",
+                    lang.t(
+                        "Fișierul are erori, așa că nu se poate importa.",
+                        "The file has errors and cannot be imported.",
+                    ),
+                ),
+            )
         if (form["checked"] != "on") {
             return@action call.respondRedirect(
-                back("confirm?version=$version", "Bifează că ai verificat diferențele."),
+                back(
+                    "confirm?version=$version",
+                    lang.t("Bifează că ai verificat diferențele.", "Confirm that you have reviewed the changes."),
+                ),
             )
         }
-        val changed = "Orarul semestrului s-a schimbat după previzualizare. Verifică din nou diferențele."
+        val changed = lang.t(
+            "Orarul semestrului s-a schimbat după previzualizare. Verifică din nou diferențele.",
+            "The semester timetable changed after preview. Review the changes again.",
+        )
         if (services.datasets.version(draft.semesterId) != version) {
             return@action call.respondRedirect(back("preview", changed))
         }
@@ -239,7 +293,10 @@ internal fun Route.importRoutes(services: Services) {
             AuditCategory.TIMETABLE,
             "a importat orarul semestrului ${draft.semesterId} din ${draft.fileName}: $summary",
         )
-        val msg = "Orarul a fost importat: $summary.".encodeURLParameter()
+        val enSummary = "${check.diff.count(
+            ChangeKind.ADDED,
+        )} added, ${check.diff.count(ChangeKind.CHANGED)} changed, ${check.diff.count(ChangeKind.REMOVED)} removed"
+        val msg = lang.t("Orarul a fost importat: $summary.", "Timetable imported: $enSummary.").encodeURLParameter()
         call.respondRedirect("/admin/semesters/${draft.semesterId}?msg=$msg")
     }
 
@@ -248,7 +305,10 @@ internal fun Route.importRoutes(services: Services) {
         uuid(call.parameters["draft"])?.let { id ->
             if (services.importDrafts.get(id, admin.id, semesterId) != null) services.importDrafts.delete(id)
         }
-        val msg = "Importul a fost anulat; orarul a rămas cum era.".encodeURLParameter()
+        val msg = admin.lang.t(
+            "Importul a fost anulat; orarul a rămas cum era.",
+            "Import cancelled; the timetable was left unchanged.",
+        ).encodeURLParameter()
         call.respondRedirect("/admin/semesters/$semesterId?msg=$msg")
     }
 }
@@ -273,7 +333,10 @@ private suspend fun RoutingContext.draftOrRedirect(services: Services, admin: Ad
     }
     val draft = uuid(call.parameters["draft"])?.let { services.importDrafts.get(it, admin.id, semesterId) }
     if (draft == null) {
-        val err = "Fișierul nu mai este în import (se păstrează 24 de ore). Încarcă-l din nou.".encodeURLParameter()
+        val err = admin.lang.t(
+            "Fișierul nu mai este în import (se păstrează 24 de ore). Încarcă-l din nou.",
+            "The uploaded file expired (kept for 24 hours). Upload it again.",
+        ).encodeURLParameter()
         call.respondRedirect("/admin/semesters/$semesterId/import?err=$err")
         return null
     }
@@ -281,14 +344,15 @@ private suspend fun RoutingContext.draftOrRedirect(services: Services, admin: Ad
 }
 
 private fun HTML.uploadPage(admin: Admin, dataset: Dataset, err: String?) {
+    val lang = admin.lang
     val semester = dataset.semester
     adminPage(
-        "Import orar",
+        lang.t("Import orar", "Import timetable"),
         admin,
         Section.SEMESTERS,
-        context = { a(href = "/admin/semesters/${semester.id}") { +semester.name.ro } },
+        context = { a(href = "/admin/semesters/${semester.id}") { +semester.name.get(lang.code) } },
     ) {
-        stepper(step = 1, draft = null, base = null)
+        stepper(step = 1, draft = null, base = null, lang = lang)
         notice(err, error = true)
         form(
             action = "/admin/semesters/${semester.id}/import",
@@ -296,7 +360,7 @@ private fun HTML.uploadPage(admin: Admin, dataset: Dataset, err: String?) {
             encType = FormEncType.multipartFormData,
             classes = "card",
         ) {
-            field("sheet", "Fișierul cu orarul") {
+            field("sheet", lang.t("Fișierul cu orarul", "Timetable file")) {
                 fileInput(name = "sheet") {
                     id = "sheet"
                     accept = ".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -304,15 +368,21 @@ private fun HTML.uploadPage(admin: Admin, dataset: Dataset, err: String?) {
                 }
             }
             p("hint") {
-                +"Un fișier CSV sau Excel (.xlsx, prima foaie) cu un rând pe activitate, "
-                +"în formatul din ghidul de administrare. "
-                +"Cel mai simplu: descarcă orarul actual, modifică-l și încarcă-l înapoi. "
-                +"Înainte de salvare vezi coloanele găsite și tot ce se schimbă în orar."
+                +lang.t(
+                    "Un fișier CSV sau Excel (.xlsx, prima foaie) cu un rând pe activitate, " +
+                        "în formatul din ghidul de administrare. " +
+                        "Cel mai simplu: descarcă orarul actual, modifică-l și încarcă-l înapoi. " +
+                        "Înainte de salvare vezi coloanele găsite și tot ce se schimbă în orar.",
+                    "A CSV or Excel (.xlsx, first sheet) file with one row per activity, " +
+                        "matching the administration guide format. " +
+                        "Easiest way: download the current timetable, edit it, and upload it back. " +
+                        "Before saving, you can review column matches and every change.",
+                )
             }
             div("form-actions") {
-                button { +"Încarcă fișierul" }
+                button { +lang.t("Încarcă fișierul", "Upload file") }
                 a(href = "/admin/semesters/${semester.id}/export.csv", classes = "btn secondary") {
-                    +"Descarcă orarul actual (CSV)"
+                    +lang.t("Descarcă orarul actual (CSV)", "Download current timetable (CSV)")
                 }
             }
         }
@@ -321,15 +391,19 @@ private fun HTML.uploadPage(admin: Admin, dataset: Dataset, err: String?) {
 }
 
 private fun FlowContent.apiNote(admin: Admin) {
+    val lang = admin.lang
     p("hint") {
-        +"Importuri automate: un program poate trimite același fișier prin API, cu un token "
+        +lang.t(
+            "Importuri automate: un program poate trimite același fișier prin API, cu un token ",
+            "Automated imports: scripts can upload the same file via API with a token ",
+        )
         if (admin.role == AdminRole.ADMIN) {
-            +"creat la "
-            a(href = "/admin/api-tokens") { +"Tokenuri API" }
+            +lang.t("creat la ", "created under ")
+            a(href = "/admin/api-tokens") { +lang.t("Tokenuri API", "API tokens") }
         } else {
-            +"pe care îl creează un administrator"
+            +lang.t("pe care îl creează un administrator", "created by an administrator")
         }
-        +". Trece prin aceeași verificare."
+        +lang.t(". Trece prin aceeași verificare.", ". It goes through the same validation.")
     }
 }
 
@@ -342,36 +416,51 @@ private fun HTML.wizardPage(
     step: Int,
     content: FlowContent.() -> Unit,
 ) {
+    val lang = admin.lang
     val semester = dataset.semester
     val base = "/admin/semesters/${semester.id}/import/${draft.id}"
     val count = (rows.size - 1).coerceAtLeast(0)
     adminPage(
-        "Import orar",
+        lang.t("Import orar", "Import timetable"),
         admin,
         Section.SEMESTERS,
         context = {
-            a(href = "/admin/semesters/${semester.id}") { +semester.name.ro }
-            +" · ${draft.fileName} · $count ${plural(count, "rând citit", "rânduri citite")}"
+            a(href = "/admin/semesters/${semester.id}") { +semester.name.get(lang.code) }
+            +" · ${draft.fileName} · $count ${plural(
+                count,
+                "rând citit",
+                "rânduri citite",
+                "row read",
+                "rows read",
+                lang,
+            )}"
         },
         actions = {
             form(action = "$base/cancel", method = FormMethod.post, classes = "inline") {
-                button(classes = "secondary") { +"Renunță la import" }
+                button(classes = "secondary") { +lang.t("Renunță la import", "Cancel import") }
             }
         },
     ) {
-        stepper(step, draft, base)
+        stepper(step, draft, base, lang)
         content()
     }
 }
 
-private fun FlowContent.stepper(step: Int, draft: ImportDraft?, base: String?) {
+private fun FlowContent.stepper(step: Int, draft: ImportDraft?, base: String?, lang: AdminLang) {
     ol("stepper") {
-        attributes["aria-label"] = "Pașii importului"
-        STEPS.forEachIndexed { index, (title, defaultHint) ->
+        attributes["aria-label"] = lang.t("Pașii importului", "Import steps")
+        steps(lang).forEachIndexed { index, (title, defaultHint) ->
             val n = index + 1
             val hint = when {
-                n == 1 && draft != null -> "CSV, ${(draft.text.toByteArray().size + 1023) / 1024} KB"
-                n == 2 && draft != null -> "${draft.mapping.size} din ${TimetableSheet.COLUMNS.size} potrivite"
+                n == 1 && draft != null -> {
+                    val format = if (draft.fileName.endsWith(".xlsx", ignoreCase = true)) "Excel" else "CSV"
+                    "$format, ${(draft.text.toByteArray().size + 1023) / 1024} KB"
+                }
+                n == 2 && draft != null ->
+                    "${draft.mapping.size} ${lang.t(
+                        "din",
+                        "of",
+                    )} ${TimetableSheet.COLUMNS.size} ${lang.t("potrivite", "matched")}"
                 else -> defaultHint
             }
             li(if (n < step) "done" else null) {
@@ -411,25 +500,42 @@ internal fun columnLetter(index: Int): String {
     return out.toString()
 }
 
-private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>) {
+private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>, lang: AdminLang) {
     val header = rows.firstOrNull().orEmpty()
     val missing = ColumnMatch.missing(draft.mapping)
     val action = "/admin/semesters/${draft.semesterId}/import/${draft.id}/columns"
     if (missing.isEmpty()) {
         div("notice ready") {
             span {
-                +"Am găsit după nume ${draft.mapping.size} din ${TimetableSheet.COLUMNS.size} coloane, "
-                +"toate cele obligatorii. Dacă primele rânduri de mai jos arată bine, continuă."
+                +lang.t(
+                    "Am găsit după nume ${draft.mapping.size} din ${TimetableSheet.COLUMNS.size} coloane, " +
+                        "toate cele obligatorii. Dacă primele rânduri de mai jos arată bine, continuă.",
+                    "Matched ${draft.mapping.size} of ${TimetableSheet.COLUMNS.size} columns by header, " +
+                        "including all required ones. If the sample rows below look right, continue.",
+                )
             }
             form(action = action, method = FormMethod.post, classes = "inline") {
                 hiddenInput(name = "keep") { value = "1" }
-                button { +"Continuă la previzualizare" }
+                button { +lang.t("Continuă la previzualizare", "Continue to preview") }
             }
         }
     } else {
         notice(
-            "Nu am găsit ${plural(missing.size, "coloana obligatorie", "coloanele obligatorii")} " +
-                "${missing.joinToString(", ")}. Alege-le din lista coloanelor din fișier.",
+            lang.t(
+                "Nu am găsit ${plural(missing.size, "coloana obligatorie", "coloanele obligatorii")}: " +
+                    "${missing.joinToString(", ") { columnDescription(it, lang) }}. " +
+                    "Alege-le din lista coloanelor din fișier.",
+                "Missing required ${plural(
+                    missing.size,
+                    "coloana obligatorie",
+                    "coloanele obligatorii",
+                    "column",
+                    "columns",
+                    lang,
+                )}: " +
+                    "${missing.joinToString(", ") { columnDescription(it, lang) }}. " +
+                    "Select them from the columns in your file.",
+            ),
             error = true,
         )
     }
@@ -438,33 +544,40 @@ private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>
             table("mapping") {
                 thead {
                     tr {
-                        th { +"Coloana din orar" }
-                        th { +"Ce conține" }
-                        th { +"Coloana din fișier" }
-                        th { +"Stare" }
+                        th { +lang.t("Câmp din orar", "Timetable field") }
+                        th { +lang.t("Coloana din fișier", "File column") }
+                        th { +lang.t("Stare", "Status") }
                     }
                 }
                 tbody {
                     TimetableSheet.COLUMNS.forEach { column ->
                         val chosen = draft.mapping[column]
                         val optional = column in TimetableSheet.OPTIONAL
+                        val label = columnDescription(column, lang)
                         tr {
-                            td { code { +column } }
-                            td { +ColumnMatch.DESCRIPTIONS[column].orEmpty() }
+                            td {
+                                +label
+                                div("hint") { code { +column } }
+                            }
                             td {
                                 select {
                                     name = "col_$column"
-                                    attributes["aria-label"] = "Coloana din fișier pentru $column"
+                                    attributes["aria-label"] = lang.t(
+                                        "Coloana din fișier pentru $label",
+                                        "File column for $label",
+                                    )
                                     option {
                                         value = ""
                                         selected = chosen == null
-                                        +"(nu este în fișier)"
+                                        +lang.t("(nu este în fișier)", "(not in file)")
                                     }
                                     header.forEachIndexed { i, name ->
                                         option {
                                             value = i.toString()
                                             selected = chosen == i
-                                            +"${columnLetter(i)}: ${name.ifBlank { "(fără nume)" }}"
+                                            +"${columnLetter(i)}: ${name.ifBlank {
+                                                lang.t("(fără nume)", "(unnamed)")
+                                            }}"
                                         }
                                     }
                                 }
@@ -473,15 +586,15 @@ private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>
                                 when {
                                     chosen != null -> {
                                         span("dot ok")
-                                        +"Potrivită"
+                                        +lang.t("Potrivită", "Matched")
                                     }
                                     optional -> {
                                         span("dot")
-                                        +"Lipsește, opțională"
+                                        +lang.t("Lipsește, opțională", "Missing, optional")
                                     }
                                     else -> {
                                         span("dot open")
-                                        +"Lipsește, obligatorie"
+                                        +lang.t("Lipsește, obligatorie", "Missing, required")
                                     }
                                 }
                             }
@@ -493,20 +606,22 @@ private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>
         val ignored = header.indices.filter { it !in draft.mapping.values }
         if (ignored.isNotEmpty()) {
             p("hint") {
-                +"Nu se importă: "
-                +ignored.joinToString(", ") { "${columnLetter(it)} (${header[it].ifBlank { "fără nume" }})" }
+                +lang.t("Nu se importă: ", "Ignored columns: ")
+                +ignored.joinToString(", ") {
+                    "${columnLetter(it)} (${header[it].ifBlank { lang.t("fără nume", "unnamed") }})"
+                }
                 +"."
             }
         }
         div("form-actions") {
-            button { +"Salvează potrivirea și continuă" }
+            button { +lang.t("Salvează potrivirea și continuă", "Save mapping and continue") }
             a(href = "/admin/semesters/${draft.semesterId}/import", classes = "btn secondary") {
-                +"Încarcă alt fișier"
+                +lang.t("Încarcă alt fișier", "Upload another file")
             }
         }
     }
     h2 {
-        +"Primele rânduri"
+        +lang.t("Primele rânduri", "First rows")
         span("count") { +minOf(SAMPLE_ROWS, rows.size - 1).coerceAtLeast(0).toString() }
     }
     val names = draft.mapping.entries.associate { (column, index) -> index to column }
@@ -514,12 +629,15 @@ private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>
         table("sample") {
             thead {
                 tr {
-                    th(classes = "num") { +"Rând" }
+                    th(classes = "num") { +lang.t("Rând", "Row") }
                     header.forEachIndexed { i, name -> th { +"${columnLetter(i)}: $name" } }
                 }
                 tr("mapped") {
                     th { }
-                    header.indices.forEach { i -> th { +(names[i] ?: "nu se importă") } }
+                    header.indices.forEach { i ->
+                        val col = names[i]
+                        th { +(col?.let { columnDescription(it, lang) } ?: lang.t("nu se importă", "ignored")) }
+                    }
                 }
             }
             tbody {
@@ -540,12 +658,12 @@ private sealed interface PreviewRow {
     class Error(val error: TimetableSheet.RowError) : PreviewRow
 }
 
-private val FILTERS = listOf(
-    Triple("all", "Toate modificările", ""),
-    Triple("added", "Adăugate", "added"),
-    Triple("changed", "Modificate", "changed"),
-    Triple("removed", "Eliminate", "removed"),
-    Triple("errors", "Rânduri cu erori", "error"),
+private fun filters(lang: AdminLang) = listOf(
+    Triple("all", lang.t("Toate modificările", "All changes"), ""),
+    Triple("added", lang.t("Adăugate", "Added"), "added"),
+    Triple("changed", lang.t("Modificate", "Changed"), "changed"),
+    Triple("removed", lang.t("Eliminate", "Removed"), "removed"),
+    Triple("errors", lang.t("Rânduri cu erori", "Rows with errors"), "error"),
 )
 
 private fun FlowContent.previewStep(
@@ -558,6 +676,7 @@ private fun FlowContent.previewStep(
     query: Parameters,
     isCurrent: Boolean,
 ) {
+    val lang = admin.lang
     val base = "/admin/semesters/${draft.semesterId}/import/${draft.id}"
     val lineErrors = check.errors.filter { it.line != null }
     check.errors.filter { it.line == null }.forEach { notice(it.message, error = true) }
@@ -571,7 +690,8 @@ private fun FlowContent.previewStep(
                 is PreviewRow.Error -> it.error.line
             }
         } + check.diff.changes.filter { it.line == null }.map { PreviewRow.Change(it) }
-    val filter = query["filter"]?.takeIf { f -> FILTERS.any { it.first == f } } ?: "all"
+    val filterList = filters(lang)
+    val filter = query["filter"]?.takeIf { f -> filterList.any { it.first == f } } ?: "all"
     val shown = all.filter {
         when (filter) {
             "all" -> true
@@ -592,8 +712,8 @@ private fun FlowContent.previewStep(
         div("import-main") {
             div("table-card diff") {
                 nav("diff-filters") {
-                    attributes["aria-label"] = "Filtru după modificare"
-                    FILTERS.forEach { (key, label, dot) ->
+                    attributes["aria-label"] = lang.t("Filtru după modificare", "Filter by change type")
+                    filterList.forEach { (key, label, dot) ->
                         a(
                             href = linkTo(path, query, mapOf("filter" to key.takeIf { it != "all" }, "page" to null)),
                             classes = if (key == filter) "active" else null,
@@ -609,28 +729,55 @@ private fun FlowContent.previewStep(
                 }
                 if (shown.isEmpty()) {
                     emptyState(
-                        if (filter == "all") "Fișierul nu schimbă nimic" else "Nimic în această categorie",
-                        if (filter == "all") "Orarul importat este la fel cu cel de acum." else null,
+                        if (filter == "all") {
+                            lang.t("Fișierul nu schimbă nimic", "File introduces no changes")
+                        } else {
+                            lang.t("Nimic în această categorie", "Nothing in this category")
+                        },
+                        if (filter == "all") {
+                            lang.t(
+                                "Orarul importat este la fel cu cel de acum.",
+                                "Imported timetable matches the current one.",
+                            )
+                        } else {
+                            null
+                        },
                     )
                 } else {
-                    div("scroll") { diffTable(paging.slice(shown), base) }
-                    pager(paging, path, query)
+                    div("scroll") { diffTable(paging.slice(shown), base, lang) }
+                    pager(paging, path, query, lang)
                 }
             }
-            groupWeek(dataset, check, impact, path, query)
+            groupWeek(dataset, check, impact, path, query, lang)
         }
         div("import-side") {
-            affectedCard(impact.students, isCurrent)
+            affectedCard(impact.students, isCurrent, lang)
             div("card") {
-                h2 { +"Înainte să confirmi" }
+                h2 { +lang.t("Înainte să confirmi", "Before you confirm") }
                 ul("todo") {
                     if (lineErrors.isNotEmpty()) {
                         li {
                             span("mark bad")
                             div {
-                                +"${lineErrors.size} ${plural(lineErrors.size, "rând are erori", "rânduri au erori")}. "
-                                +"Corectează-le aici, cu linkul de pe fiecare rând, sau în fișier, pe care îl încarci "
-                                +"din nou; până atunci importul nu se poate confirma."
+                                +lang.t(
+                                    "${lineErrors.size} ${plural(
+                                        lineErrors.size,
+                                        "rând are erori",
+                                        "rânduri au erori",
+                                    )}. " +
+                                        "Corectează-le aici, cu linkul de pe fiecare rând, sau în fișier, " +
+                                        "pe care îl încarci din nou; până atunci importul nu se poate confirma.",
+                                    "${lineErrors.size} ${plural(
+                                        lineErrors.size,
+                                        "rând are erori",
+                                        "rânduri au erori",
+                                        "row has errors",
+                                        "rows have errors",
+                                        lang,
+                                    )}. " +
+                                        "Fix them here using the link on each row, or upload a " +
+                                        "corrected file; until then you cannot confirm.",
+                                )
                             }
                         }
                     }
@@ -639,12 +786,28 @@ private fun FlowContent.previewStep(
                         li {
                             span("mark")
                             div {
-                                +"$removed ${plural(removed, "activitate dispare", "activități dispar")} din orar. "
+                                +lang.t(
+                                    "$removed ${plural(removed, "activitate dispare", "activități dispar")} din orar. ",
+                                    "$removed ${plural(
+                                        removed,
+                                        "activitate dispare",
+                                        "activități dispar",
+                                        "activity will be removed",
+                                        "activities will be removed",
+                                        lang,
+                                    )}. ",
+                                )
                                 val losing = impact.students.losing
                                 if (losing > 0) {
-                                    +"Studenți care pierd o activitate aleasă (Erasmus sau adăugată în plus): $losing."
+                                    +lang.t(
+                                        "Studenți care pierd o activitate aleasă (Erasmus sau adăugată în plus): $losing.",
+                                        "Students losing a chosen activity (Erasmus or added slot): $losing.",
+                                    )
                                 } else {
-                                    +"Niciun student nu pierde o activitate aleasă (Erasmus sau adăugată în plus)."
+                                    +lang.t(
+                                        "Niciun student nu pierde o activitate aleasă (Erasmus sau adăugată în plus).",
+                                        "No student loses a picked activity (Erasmus or added slot).",
+                                    )
                                 }
                             }
                         }
@@ -654,10 +817,23 @@ private fun FlowContent.previewStep(
                             span("mark")
                             div {
                                 val n = check.result.warnings.size
-                                +"$n ${plural(n, "suprapunere", "suprapuneri")} de săli sau profesori; "
-                                +"se importă oricum."
+                                +lang.t(
+                                    "$n ${plural(
+                                        n,
+                                        "suprapunere",
+                                        "suprapuneri",
+                                    )} de săli sau profesori; se importă oricum.",
+                                    "$n room or professor ${plural(
+                                        n,
+                                        "suprapunere",
+                                        "suprapuneri",
+                                        "overlap",
+                                        "overlaps",
+                                        lang,
+                                    )}; imported anyway.",
+                                )
                                 details {
-                                    summary { +"Vezi lista" }
+                                    summary { +lang.t("Vezi lista", "View list") }
                                     ul("problems") { check.result.warnings.forEach { li { +it } } }
                                 }
                             }
@@ -667,17 +843,31 @@ private fun FlowContent.previewStep(
                         span("mark ok")
                         div {
                             val n = check.diff.unchanged
-                            +"$n ${plural(n, "activitate rămâne neschimbată", "activități rămân neschimbate")}."
+                            +lang.t(
+                                "$n ${plural(n, "activitate rămâne neschimbată", "activități rămân neschimbate")}.",
+                                "$n ${plural(
+                                    n,
+                                    "activitate rămâne neschimbată",
+                                    "activități rămân neschimbate",
+                                    "activity unchanged",
+                                    "activities unchanged",
+                                    lang,
+                                )}.",
+                            )
                         }
                     }
                 }
                 div("form-actions") {
-                    a(href = "$base/columns", classes = "btn secondary") { +"Înapoi la coloane" }
+                    a(href = "$base/columns", classes = "btn secondary") {
+                        +lang.t("Înapoi la coloane", "Back to columns")
+                    }
                     if (check.canSave) {
-                        a(href = "$base/confirm?version=$version", classes = "btn") { +"Continuă la confirmare" }
+                        a(href = "$base/confirm?version=$version", classes = "btn") {
+                            +lang.t("Continuă la confirmare", "Continue to confirmation")
+                        }
                     } else {
                         a(href = "/admin/semesters/${draft.semesterId}/import", classes = "btn") {
-                            +"Încarcă fișierul corectat"
+                            +lang.t("Încarcă fișierul corectat", "Upload corrected file")
                         }
                     }
                 }
@@ -694,22 +884,23 @@ private fun FlowContent.groupWeek(
     impact: ImportImpact,
     path: String,
     query: Parameters,
+    lang: AdminLang,
 ) {
     val new = impact.new ?: return
     val chosen = impact.groups.firstOrNull { it.id == query["group"] } ?: impact.groups.firstOrNull() ?: return
     val unreadable = check.errors.mapNotNull { it.activityId }.toSet()
-    val entries = groupWeekAfterImport(dataset, new, check.diff, chosen.id, unreadable)
+    val entries = groupWeekAfterImport(dataset, new, check.diff, chosen.id, unreadable, lang)
     div("import-week") {
         id = "pe-grupa"
-        weekGrid(entries, TeachingCalendar(dataset.semester), path, query) {
-            h2 { +"Pe orarul grupei" }
+        weekGrid(entries, TeachingCalendar(dataset.semester), path, query, lang = lang) {
+            h2 { +lang.t("Pe orarul grupei", "Group schedule preview") }
             form(action = "$path#pe-grupa", method = FormMethod.get, classes = "wg-pick") {
                 query.entries().filter { it.key !in setOf("group", "msg", "err") }.forEach { (k, vs) ->
                     vs.forEach { v -> hiddenInput(name = k) { value = v } }
                 }
                 label {
                     htmlFor = "import-group"
-                    +"Grupa"
+                    +lang.t("Grupa", "Group")
                 }
                 select {
                     id = "import-group"
@@ -719,42 +910,84 @@ private fun FlowContent.groupWeek(
                         option {
                             value = g.id
                             selected = g == chosen
-                            +"${g.code} · ${g.changes} ${plural(g.changes, "modificare", "modificări")}"
+                            +"${g.code} · ${g.changes} ${plural(
+                                g.changes,
+                                "modificare",
+                                "modificări",
+                                "change",
+                                "changes",
+                                lang,
+                            )}"
                         }
                     }
                 }
-                noScript { button(classes = "secondary small") { +"Arată" } }
+                noScript { button(classes = "secondary small") { +lang.t("Arată", "Show") } }
             }
         }
     }
 }
 
 /** How many student accounts the import touches and why, without names. */
-private fun FlowContent.affectedCard(students: AffectedStudents, isCurrent: Boolean) {
+private fun FlowContent.affectedCard(students: AffectedStudents, isCurrent: Boolean, lang: AdminLang) {
     div("card affected") {
-        h2 { +"Studenți afectați" }
+        h2 { +lang.t("Studenți afectați", "Affected students") }
         if (students.total == 0) {
-            p { +"Niciun cont de student nu are în orar activitățile care se schimbă." }
+            p {
+                +lang.t(
+                    "Niciun cont de student nu are în orar activitățile care se schimbă.",
+                    "No student account currently has any of the changed activities.",
+                )
+            }
         } else {
             p("total") {
                 span("n tnum") { +students.total.toString() }
-                +" ${plural(students.total, "cont de student", "conturi de studenți")} cu orarul schimbat"
+                +lang.t(
+                    " ${plural(students.total, "cont de student", "conturi de studenți")} cu orarul schimbat",
+                    " ${plural(
+                        students.total,
+                        "cont de student",
+                        "conturi de studenți",
+                        "student account",
+                        "student accounts",
+                        lang,
+                    )} affected",
+                )
             }
             ul("todo") {
                 affectedLine(
                     students.national,
-                    "din grupele sau semigrupele cu activități adăugate, modificate sau eliminate",
+                    lang.t(
+                        "din grupele sau semigrupele cu activități adăugate, modificate sau eliminate",
+                        "in groups or half-groups with added, changed or removed activities",
+                    ),
                 )
-                affectedLine(students.erasmus, "Erasmus, care au ales o activitate modificată sau eliminată")
+                affectedLine(
+                    students.erasmus,
+                    lang.t(
+                        "Erasmus, care au ales o activitate modificată sau eliminată",
+                        "Erasmus students who picked a changed or removed activity",
+                    ),
+                )
                 affectedLine(
                     students.slots,
-                    "cu o activitate eliminată printre cele adăugate în plus sau la care au renunțat",
+                    lang.t(
+                        "cu o activitate eliminată printre cele adăugate în plus sau la care au renunțat",
+                        "with a removed activity among their extra or dropped slots",
+                    ),
                 )
             }
         }
         p("hint") {
-            +"Numărăm după grupa și alegerile salvate în aplicație; un student poate fi în mai multe rânduri. "
-            if (!isCurrent) +"Semestrul nu este curent, așa că alegerile sunt cele pentru semestrul de acum."
+            +lang.t(
+                "Numărăm după grupa și alegerile salvate în aplicație; un student poate fi în mai multe rânduri. ",
+                "Counted from group and slot choices stored on the server; one student can match multiple lines. ",
+            )
+            if (!isCurrent) {
+                +lang.t(
+                    "Semestrul nu este curent, așa că alegerile sunt cele pentru semestrul de acum.",
+                    "This semester is not live yet, so counts use choices from the current semester.",
+                )
+            }
         }
     }
 }
@@ -776,23 +1009,27 @@ private fun FlowContent.rowForm(
     rows: List<List<String>>,
     line: Int,
     errors: List<TimetableSheet.RowError>,
+    lang: AdminLang,
 ) {
     val base = "/admin/semesters/${draft.semesterId}/import/${draft.id}"
     val header = rows.first()
     val row = rows[line - 1]
     form(action = "$base/rows/$line", method = FormMethod.post, classes = "card row-fix") {
-        h2 { +"Corectează rândul $line" }
+        h2 { +lang.t("Corectează rândul $line", "Fix row $line") }
         errors.forEach { div("notice error") { +it.toString() } }
         p("hint") {
-            +"Schimbările se păstrează doar în fișierul acestui import, ${draft.fileName}. "
-            +"Coloanele care nu se importă rămân cum sunt."
+            +lang.t(
+                "Schimbările se păstrează doar în fișierul acestui import, ${draft.fileName}. " +
+                    "Coloanele care nu se importă rămân cum sunt.",
+                "Changes only update this import draft (${draft.fileName}). Unmapped columns stay untouched.",
+            )
         }
         div("cols") {
             TimetableSheet.COLUMNS.filter { it in draft.mapping }.forEach { column ->
                 val index = draft.mapping.getValue(column)
-                val name = header.getOrElse(index) { "" }.ifBlank { "fără nume" }
-                val what = ColumnMatch.DESCRIPTIONS[column] ?: column
-                field("cell_$column", "$what (coloana ${columnLetter(index)}, $name)") {
+                val name = header.getOrElse(index) { "" }.ifBlank { lang.t("fără nume", "unnamed") }
+                val what = columnDescription(column, lang)
+                field("cell_$column", "$what (${lang.t("coloana", "column")} ${columnLetter(index)}, $name)") {
                     textInput(name = "cell_$column") {
                         id = "cell_$column"
                         value = row.getOrElse(index) { "" }
@@ -801,22 +1038,24 @@ private fun FlowContent.rowForm(
             }
         }
         div("form-actions") {
-            button { +"Salvează rândul" }
-            a(href = "$base/preview?filter=errors", classes = "btn secondary") { +"Înapoi la previzualizare" }
+            button { +lang.t("Salvează rândul", "Save row") }
+            a(href = "$base/preview?filter=errors", classes = "btn secondary") {
+                +lang.t("Înapoi la previzualizare", "Back to preview")
+            }
         }
     }
 }
 
-private fun FlowContent.diffTable(rows: List<PreviewRow>, base: String) {
+private fun FlowContent.diffTable(rows: List<PreviewRow>, base: String, lang: AdminLang) {
     table {
         thead {
             tr {
-                th(classes = "num") { +"Rând" }
-                th { +"Modificare" }
-                th { +"Activitate" }
-                th { +"Grupe" }
-                th { +"Zi și oră" }
-                th { +"Sală" }
+                th(classes = "num") { +lang.t("Rând", "Row") }
+                th { +lang.t("Modificare", "Change") }
+                th { +lang.t("Activitate", "Activity") }
+                th { +lang.t("Grupe", "Groups") }
+                th { +lang.t("Zi și oră", "Day & time") }
+                th { +lang.t("Sală", "Room") }
             }
         }
         tbody {
@@ -824,28 +1063,29 @@ private fun FlowContent.diffTable(rows: List<PreviewRow>, base: String) {
                 when (row) {
                     is PreviewRow.Error -> tr("error-row") {
                         td("num tnum") { +row.error.line.toString() }
-                        td { span("kind error") { +"Eroare" } }
+                        td { span("kind error") { +lang.t("Eroare", "Error") } }
                         td {
                             colSpan = "4"
                             attributes["role"] = "alert"
-                            +"Rândul ${row.error.line}: ${row.error.message} "
+                            +"${lang.t("Rândul", "Row")} ${row.error.line}: ${row.error.message} "
                             a(href = "$base/rows/${row.error.line}", classes = "fix") {
-                                attributes["aria-label"] = "Corectează rândul ${row.error.line}"
-                                +"Corectează"
+                                attributes["aria-label"] =
+                                    lang.t("Corectează rândul ${row.error.line}", "Fix row ${row.error.line}")
+                                +lang.t("Corectează", "Fix")
                             }
                         }
                     }
-                    is PreviewRow.Change -> changeRow(row.change)
+                    is PreviewRow.Change -> changeRow(row.change, lang)
                 }
             }
         }
     }
 }
 
-private fun TBODY.changeRow(change: ClassChange) {
+private fun TBODY.changeRow(change: ClassChange, lang: AdminLang) {
     tr(change.kind.key) {
         td("num tnum") { +(change.line?.toString() ?: "-") }
-        td { span("kind ${change.kind.key}") { +change.kind.label } }
+        td { span("kind ${change.kind.key}") { +change.kind.label(lang) } }
         td {
             div("subject") { fieldValue(change, "subject") }
             div("hint") {
@@ -853,9 +1093,9 @@ private fun TBODY.changeRow(change: ClassChange) {
                 +" · "
                 fieldValue(change, "weeks")
                 +" · "
-                fieldValue(change, "professor", empty = "fără profesor")
+                fieldValue(change, "professor", empty = lang.t("fără profesor", "no professor"))
                 val erasmusChanged = change.kind == ChangeKind.CHANGED && "erasmus" in change.changedFields
-                if (change.value("erasmus") == "da" || erasmusChanged) {
+                if (change.value("erasmus") in setOf("da", "yes") || erasmusChanged) {
                     +" · Erasmus: "
                     fieldValue(change, "erasmus")
                 }
@@ -863,7 +1103,7 @@ private fun TBODY.changeRow(change: ClassChange) {
         }
         td { fieldValue(change, "audience") }
         td("tnum when") { fieldValue(change, "time") }
-        td { fieldValue(change, "room", empty = "fără sală") }
+        td { fieldValue(change, "room", empty = lang.t("fără sală", "no room")) }
     }
 }
 
@@ -886,76 +1126,145 @@ private fun FlowContent.confirmStep(
     version: Long,
     stale: Boolean,
     isCurrent: Boolean,
+    lang: AdminLang,
 ) {
     val base = "/admin/semesters/${draft.semesterId}/import/${draft.id}"
     if (stale) {
         div("notice error") {
-            +"Orarul semestrului s-a schimbat după ce ai deschis previzualizarea, de exemplu dintr-o editare în panou. "
-            +"Verifică din nou diferențele. "
-            a(href = "$base/preview") { +"Înapoi la previzualizare" }
+            +lang.t(
+                "Orarul semestrului s-a schimbat după ce ai deschis previzualizarea, de exemplu " +
+                    "dintr-o editare în panou. Verifică din nou diferențele. ",
+                "The semester timetable changed after you opened the preview, for example " +
+                    "from a manual edit. Review the changes again. ",
+            )
+            a(href = "$base/preview") { +lang.t("Înapoi la previzualizare", "Back to preview") }
         }
         return
     }
     form(action = "$base/confirm", method = FormMethod.post, classes = "card confirm") {
         hiddenInput(name = "version") { value = version.toString() }
-        p { +"Importul înlocuiește tot orarul semestrului ${dataset.semester.name.ro}:" }
+        p {
+            +lang.t(
+                "Importul înlocuiește tot orarul semestrului ${dataset.semester.name.get(lang.code)}:",
+                "This import replaces the entire timetable for ${dataset.semester.name.get(lang.code)}:",
+            )
+        }
         val added = check.diff.count(ChangeKind.ADDED)
         val changed = check.diff.count(ChangeKind.CHANGED)
         val removed = check.diff.count(ChangeKind.REMOVED)
         ul("todo") {
             li {
                 span("mark ok")
-                div { +"$added ${plural(added, "activitate nouă", "activități noi")}" }
+                div {
+                    +"$added ${plural(
+                        added,
+                        "activitate nouă",
+                        "activități noi",
+                        "new activity",
+                        "new activities",
+                        lang,
+                    )}"
+                }
             }
             li {
                 span("mark")
-                div { +"$changed ${plural(changed, "activitate modificată", "activități modificate")}" }
+                div {
+                    +"$changed ${plural(
+                        changed,
+                        "activitate modificată",
+                        "activități modificate",
+                        "changed activity",
+                        "changed activities",
+                        lang,
+                    )}"
+                }
             }
             li {
                 span("mark bad")
-                div { +"$removed ${plural(removed, "activitate eliminată", "activități eliminate")}" }
+                div {
+                    +"$removed ${plural(
+                        removed,
+                        "activitate eliminată",
+                        "activități eliminate",
+                        "removed activity",
+                        "removed activities",
+                        lang,
+                    )}"
+                }
             }
             li {
                 span("mark ok")
                 div {
                     val n = check.diff.unchanged
-                    +"$n ${plural(n, "activitate neschimbată", "activități neschimbate")}"
+                    +"$n ${plural(
+                        n,
+                        "activitate neschimbată",
+                        "activități neschimbate",
+                        "unchanged activity",
+                        "unchanged activities",
+                        lang,
+                    )}"
                 }
             }
             li {
                 span("mark")
                 div {
                     val n = students.total
-                    +"$n ${plural(n, "cont de student", "conturi de studenți")} cu orarul schimbat"
+                    +lang.t(
+                        "$n ${plural(n, "cont de student", "conturi de studenți")} cu orarul schimbat",
+                        "$n ${plural(
+                            n,
+                            "cont de student",
+                            "conturi de studenți",
+                            "student account",
+                            "student accounts",
+                            lang,
+                        )} affected",
+                    )
                 }
             }
         }
         if (students.losing > 0 && removed > 0) {
             p {
                 val n = students.losing
-                val one = removed == 1
-                val pronoun = if (one) "o" else "le"
-                +(if (one) "Activitatea eliminată dispare" else "Activitățile eliminate dispar")
-                +" și din alegerile Erasmus sau activitățile adăugate în plus ale "
-                +(if (n == 1) "unui student" else "celor $n ${plural(n, "student", "studenți")}")
-                +" care $pronoun ${if (n == 1) "avea" else "aveau"}. "
-                +"Aplicația nu $pronoun mai arată, așa că trebuie alese altele."
+                if (lang.isEn) {
+                    val items = if (removed == 1) "The removed activity" else "The removed activities"
+                    +"$items will also disappear from the Erasmus picks or extra slots of "
+                    +"$n ${if (n == 1) "student" else "students"} who had ${if (removed == 1) "it" else "them"}. "
+                    +"The app stops showing removed slots, so replacements will need to be picked."
+                } else {
+                    val one = removed == 1
+                    val pronoun = if (one) "o" else "le"
+                    +(if (one) "Activitatea eliminată dispare" else "Activitățile eliminate dispar")
+                    +" și din alegerile Erasmus sau activitățile adăugate în plus ale "
+                    +(if (n == 1) "unui student" else "celor $n ${plural(n, "student", "studenți")}")
+                    +" care $pronoun ${if (n == 1) "avea" else "aveau"}. "
+                    +"Aplicația nu $pronoun mai arată, așa că trebuie alese altele."
+                }
             }
         }
         p("hint") {
             +if (isCurrent) {
-                "Aplicațiile primesc orarul nou la următoarea sincronizare."
+                lang.t(
+                    "Aplicațiile primesc orarul nou la următoarea sincronizare.",
+                    "Apps receive the updated timetable on their next sync.",
+                )
             } else {
-                "Semestrul nu este curent: studenții îl văd după ce îl faci curent."
+                lang.t(
+                    "Semestrul nu este curent: studenții îl văd după ce îl faci curent.",
+                    "This semester is not current yet: students see it once you make it current.",
+                )
             }
         }
         label("check") {
             checkBoxInput(name = "checked") { required = true }
-            +"Am verificat diferențele"
+            +lang.t("Am verificat diferențele", "I have reviewed the changes")
         }
         div("form-actions") {
-            button { +"Importă orarul" }
-            a(href = "$base/preview", classes = "btn secondary") { +"Înapoi la previzualizare" }
+            button { +lang.t("Importă orarul", "Import timetable") }
+            a(href = "$base/preview", classes = "btn secondary") {
+                +lang.t("Înapoi la previzualizare", "Back to preview")
+            }
         }
     }
 }

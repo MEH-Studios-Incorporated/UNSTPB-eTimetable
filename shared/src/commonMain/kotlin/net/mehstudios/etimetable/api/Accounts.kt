@@ -17,6 +17,12 @@ data class SignupRequest(
 @Serializable
 data class LoginRequest(val email: String, val password: String)
 
+@Serializable
+data class PasswordResetRequest(val email: String)
+
+@Serializable
+data class PasswordResetConfirm(val email: String, val code: String, val newPassword: String)
+
 /** A session token, sent back as `Authorization: Bearer <token>`. */
 @Serializable
 data class SessionResponse(val token: String)
@@ -57,6 +63,14 @@ object ErrorCodes {
 
     /** The semester's timetable changed while an import was checked; send the file again. */
     const val TIMETABLE_CHANGED = "timetable_changed"
+    const val POLL_CLOSED = "poll_closed"
+    const val INVALID_VOTE = "invalid_vote"
+    const val FORM_CLOSED = "form_closed"
+    const val FORM_ALREADY_SUBMITTED = "form_already_submitted"
+    const val INVALID_FORM = "invalid_form"
+    const val NOT_FOUND = "not_found"
+    const val PASSWORD_RESET_UNAVAILABLE = "password_reset_unavailable"
+    const val INVALID_RESET_CODE = "invalid_reset_code"
     const val INTERNAL = "internal"
 }
 

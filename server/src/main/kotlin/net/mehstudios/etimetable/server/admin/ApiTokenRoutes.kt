@@ -38,35 +38,45 @@ private const val MAX_TOKEN_NAME = 100
 /** The Tokenuri API page, for administrators: make a token for a program, see when it was used, revoke it. */
 internal fun Route.apiTokenRoutes(services: Services) {
     page("/api-tokens", services, Access.ACCOUNTS) { admin ->
+        val lang = admin.lang
         val tokens = services.apiTokens.list()
         call.respondHtml {
             adminPage(
-                "Tokenuri API",
+                lang.t("Tokenuri API", "API tokens"),
                 admin,
                 Section.API_TOKENS,
-                context = { +"Programele care trimit orarul fără browser se identifică cu un token." },
-                actions = { a(href = "#new", classes = "btn") { +"Token nou" } },
+                context = {
+                    +lang.t(
+                        "Programele care trimit orarul fără browser se identifică cu un token.",
+                        "Automated tools that upload the timetable without a browser sign in with a token.",
+                    )
+                },
+                actions = { a(href = "#new", classes = "btn") { +lang.t("Token nou", "New token") } },
             ) {
                 notice(call.parameters["msg"])
                 notice(call.parameters["err"], error = true)
                 tableCard {
                     if (tokens.isEmpty()) {
                         emptyState(
-                            "Niciun token",
-                            "Un token lasă un program să trimită fișierul cu orarul unui semestru, " +
-                                "cu aceeași verificare ca importul din panou.",
+                            lang.t("Niciun token", "No tokens"),
+                            lang.t(
+                                "Un token lasă un program să trimită fișierul cu orarul unui semestru, " +
+                                    "cu aceeași verificare ca importul din panou.",
+                                "A token lets an external tool upload a semester timetable file, " +
+                                    "with the same validation as importing from the dashboard.",
+                            ),
                         )
                         return@tableCard
                     }
                     table {
                         thead {
                             tr {
-                                th { +"Nume" }
-                                th { +"Drepturi" }
-                                th { +"Creat" }
-                                th { +"Expiră" }
-                                th { +"Folosit ultima dată" }
-                                th { +"Stare" }
+                                th { +lang.t("Nume", "Name") }
+                                th { +lang.t("Drepturi", "Scope") }
+                                th { +lang.t("Creat", "Created") }
+                                th { +lang.t("Expiră", "Expires") }
+                                th { +lang.t("Folosit ultima dată", "Last used") }
+                                th { +lang.t("Stare", "Status") }
                                 th { }
                             }
                         }
@@ -79,22 +89,26 @@ internal fun Route.apiTokenRoutes(services: Services) {
                                         div("hint") { +t.createdByEmail }
                                     }
                                     td { code { +t.scope } }
-                                    td("tnum") { +shortTime(t.createdAt) }
-                                    td("tnum") { +(t.expiresAt?.let(::shortTime) ?: "Nu expiră") }
-                                    td("tnum") { +(t.lastUsedAt?.let(::shortTime) ?: "Niciodată") }
+                                    td("tnum") { +shortTime(t.createdAt, lang) }
+                                    td("tnum") {
+                                        +(t.expiresAt?.let { shortTime(it, lang) } ?: lang.t("Nu expiră", "Never"))
+                                    }
+                                    td("tnum") {
+                                        +(t.lastUsedAt?.let { shortTime(it, lang) } ?: lang.t("Niciodată", "Never"))
+                                    }
                                     td {
                                         when {
                                             t.revokedAt != null -> {
                                                 span("dot")
-                                                +"Revocat ${shortTime(t.revokedAt)}"
+                                                +"${lang.t("Revocat", "Revoked")} ${shortTime(t.revokedAt, lang)}"
                                             }
                                             !t.usable(now) -> {
                                                 span("dot")
-                                                +"Expirat"
+                                                +lang.t("Expirat", "Expired")
                                             }
                                             else -> {
                                                 span("dot ok")
-                                                +"Activ"
+                                                +lang.t("Activ", "Active")
                                             }
                                         }
                                     }
@@ -105,10 +119,13 @@ internal fun Route.apiTokenRoutes(services: Services) {
                                                 method = FormMethod.post,
                                                 classes = "inline",
                                             ) {
-                                                onSubmit =
-                                                    "return confirm('Revoci tokenul? Programul care îl folosește " +
-                                                    "nu mai poate trimite orarul.')"
-                                                button(classes = "danger") { +"Revocă" }
+                                                onSubmit = "return confirm('${
+                                                    lang.t(
+                                                        "Revoci tokenul? Programul care îl folosește nu mai poate trimite orarul.",
+                                                        "Revoke this token? Tools using it will no longer be able to upload timetables.",
+                                                    )
+                                                }')"
+                                                button(classes = "danger") { +lang.t("Revocă", "Revoke") }
                                             }
                                         }
                                     }
@@ -119,47 +136,56 @@ internal fun Route.apiTokenRoutes(services: Services) {
                 }
                 h2 {
                     id = "new"
-                    +"Token nou"
+                    +lang.t("Token nou", "New token")
                 }
                 form(action = "/admin/api-tokens", method = FormMethod.post, classes = "card") {
                     div("cols") {
                         style = "gap: 0 16px"
-                        field("name", "Nume") {
+                        field("name", lang.t("Nume", "Name")) {
                             textInput(name = "name") {
                                 id = "name"
                                 required = true
                                 maxLength = MAX_TOKEN_NAME.toString()
-                                placeholder = "Agentul care pregătește orarul"
+                                placeholder = lang.t(
+                                    "Agentul care pregătește orarul",
+                                    "Timetable scheduling script",
+                                )
                             }
                         }
-                        field("scope", "Drepturi") {
+                        field("scope", lang.t("Drepturi", "Scope")) {
                             select {
                                 id = "scope"
                                 name = "scope"
                                 option {
                                     value = SCOPE_TIMETABLE_WRITE
-                                    +"$SCOPE_TIMETABLE_WRITE (orarul semestrelor)"
+                                    +"$SCOPE_TIMETABLE_WRITE (${lang.t("orarul semestrelor", "semester timetables")})"
                                 }
                             }
                         }
-                        field("expires", "Expiră pe (opțional)") {
+                        field("expires", lang.t("Expiră pe (opțional)", "Expires on (optional)")) {
                             dateInput(name = "expires") { id = "expires" }
                         }
                     }
                     p("hint") {
-                        +"Tokenul apare o singură dată, după creare; serverul păstrează doar amprenta lui. "
-                        +"Cine îl are poate înlocui orarul oricărui semestru, "
-                        +"așa că dă-l doar programului care are nevoie de el."
+                        +lang.t(
+                            "Tokenul apare o singură dată, după creare; serverul păstrează doar amprenta lui. " +
+                                "Cine îl are poate înlocui orarul oricărui semestru, " +
+                                "așa că dă-l doar programului care are nevoie de el.",
+                            "The secret appears only once after creation; the server only keeps its hash. " +
+                                "Anyone holding it can replace any semester timetable, " +
+                                "so share it only with the tool that needs it.",
+                        )
                     }
-                    div("form-actions") { button { +"Creează tokenul" } }
+                    div("form-actions") { button { +lang.t("Creează tokenul", "Create token") } }
                 }
-                h2 { +"Cum se folosește" }
-                div("card") { usage("<token>") }
+                h2 { +lang.t("Cum se folosește", "How to use") }
+                div("card") { usage("<token>", lang) }
             }
         }
     }
 
     action("/api-tokens", services, Access.ACCOUNTS) { admin ->
+        val lang = admin.lang
         val form = call.receiveParameters()
         val name = form["name"].orEmpty().trim()
         val scope = form["scope"].orEmpty()
@@ -167,11 +193,15 @@ internal fun Route.apiTokenRoutes(services: Services) {
         val expiryText = form["expires"].orEmpty().trim()
         val expiry = runCatching { LocalDate.parse(expiryText) }.getOrNull()
         val err = when {
-            name.isEmpty() || name.length > MAX_TOKEN_NAME ->
-                "Numele este obligatoriu și are cel mult $MAX_TOKEN_NAME de caractere."
-            scope != SCOPE_TIMETABLE_WRITE -> "Drepturi necunoscute."
-            expiryText.isNotEmpty() && (expiry == null || expiry <= today) ->
-                "Data de expirare trebuie să fie după ziua de azi."
+            name.isEmpty() || name.length > MAX_TOKEN_NAME -> lang.t(
+                "Numele este obligatoriu și are cel mult $MAX_TOKEN_NAME de caractere.",
+                "Name is required and must be at most $MAX_TOKEN_NAME characters.",
+            )
+            scope != SCOPE_TIMETABLE_WRITE -> lang.t("Drepturi necunoscute.", "Unknown scope.")
+            expiryText.isNotEmpty() && (expiry == null || expiry <= today) -> lang.t(
+                "Data de expirare trebuie să fie după ziua de azi.",
+                "Expiry date must be after today.",
+            )
             else -> null
         }
         if (err != null) return@action call.respondRedirect("/admin/api-tokens?err=${err.encodeURLParameter()}")
@@ -179,44 +209,60 @@ internal fun Route.apiTokenRoutes(services: Services) {
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a creat tokenul API ${token.name} ($scope)")
         call.respondHtml {
             adminPage(
-                "Token creat",
+                lang.t("Token creat", "Token created"),
                 admin,
                 Section.API_TOKENS,
-                context = { a(href = "/admin/api-tokens") { +"Tokenuri API" } },
+                context = { a(href = "/admin/api-tokens") { +lang.t("Tokenuri API", "API tokens") } },
             ) {
                 div("card") {
                     p {
-                        +"Tokenul ${token.name}. Copiază-l acum în programul care îl folosește: "
-                        +"nu îl mai poți vedea după ce pleci de pe pagină."
+                        +lang.t(
+                            "Tokenul ${token.name}. Copiază-l acum în programul care îl folosește: " +
+                                "nu îl mai poți vedea după ce pleci de pe pagină.",
+                            "Token ${token.name}. Copy it now into the tool that uses it: " +
+                                "you will not be able to see it again after leaving this page.",
+                        )
                     }
                     p("secret") { +secret }
-                    usage(secret)
-                    div("form-actions") { a(href = "/admin/api-tokens", classes = "btn") { +"L-am copiat" } }
+                    usage(secret, lang)
+                    div("form-actions") {
+                        a(href = "/admin/api-tokens", classes = "btn") { +lang.t("L-am copiat", "I copied it") }
+                    }
                 }
             }
         }
     }
 
     action("/api-tokens/{id}/revoke", services, Access.ACCOUNTS) { admin ->
+        val lang = admin.lang
         val token = uuid(call.parameters["id"])?.let { services.apiTokens.revoke(it) }
             ?: return@action call.respondRedirect("/admin/api-tokens")
         services.audit.record(admin, AuditCategory.ACCOUNTS, "a revocat tokenul API ${token.name}")
-        call.respondRedirect("/admin/api-tokens?msg=${"Tokenul ${token.name} a fost revocat.".encodeURLParameter()}")
+        call.respondRedirect(
+            "/admin/api-tokens?msg=${
+                lang.t("Tokenul ${token.name} a fost revocat.", "Token ${token.name} revoked.").encodeURLParameter()
+            }",
+        )
     }
 }
 
-private fun FlowContent.usage(token: String) {
+private fun FlowContent.usage(token: String, lang: AdminLang = AdminLang.RO) {
     p {
-        +"Programul trimite fișierul CSV, în formatul din ghidul de administrare, la adresa semestrului. "
-        +"Cu dry_run=true primește doar diferențele și erorile, fără să se salveze ceva; "
-        +"fără el, orarul se înlocuiește dacă fișierul nu are erori."
+        +lang.t(
+            "Programul trimite fișierul CSV, în formatul din ghidul de administrare, la adresa semestrului. " +
+                "Cu dry_run=true primește doar diferențele și erorile, fără să se salveze ceva; " +
+                "fără el, orarul se înlocuiește dacă fișierul nu are erori.",
+            "The tool posts the CSV file, in the format documented in the admin guide, to the semester endpoint. " +
+                "With dry_run=true it only receives the diff and errors without saving; " +
+                "without it, the timetable is replaced if there are no errors.",
+        )
     }
     pre("usage") {
         +"curl -X POST \\\n"
         +"  -H \"Authorization: Bearer $token\" \\\n"
         +"  -H \"Content-Type: text/csv\" \\\n"
         +"  --data-binary @orar.csv \\\n"
-        +"  \"https://<server>/api/admin/v1/semesters/<semestru>/timetable?dry_run=true\""
+        +"  \"https://<server>/api/admin/v1/semesters/<${lang.t("semestru", "semester")}>/timetable?dry_run=true\""
     }
 }
 

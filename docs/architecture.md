@@ -152,10 +152,12 @@ chooses. Passwords are hashed with Argon2id, and the app keeps a session
 token. Admin accounts are separate, with three roles: admin (everything),
 editor (timetables, announcements, events and problem reports) and IT (the
 Server page and the system part of the log, nothing of the faculty's data).
-Which role opens which page is the `Access` of each route. The app has no
-password reset of its own yet: an admin sets a new password on the
-dashboard's Studenți page. When no admin can sign in, `--reset-admin EMAIL`
-on the server's machine (`bin/reset-admin.sh`) gives an account back.
+Which role opens which page is the `Access` of each route. Students reset
+forgotten passwords in the app with a 6-digit email code when SMTP
+(`ETT_SMTP_*`) is configured on the server; otherwise an admin sets a new
+password on the dashboard's Studenți page. When no admin can sign in,
+`--reset-admin EMAIL` on the server's machine (`bin/reset-admin.sh`)
+gives an account back.
 
 ## Push notifications
 

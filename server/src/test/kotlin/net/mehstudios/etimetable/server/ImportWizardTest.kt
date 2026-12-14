@@ -32,6 +32,7 @@ import net.mehstudios.etimetable.api.SignupRequest
 import net.mehstudios.etimetable.model.Enrollment
 import net.mehstudios.etimetable.model.Profile
 import net.mehstudios.etimetable.server.admin.Admin
+import net.mehstudios.etimetable.server.admin.AdminLang
 import net.mehstudios.etimetable.server.admin.AdminRole
 import net.mehstudios.etimetable.server.admin.AuditFilter
 import net.mehstudios.etimetable.server.admin.ChangeKind
@@ -356,6 +357,17 @@ class ImportWizardTest {
         assertEquals(12, diff.changes.single { it.kind == ChangeKind.ADDED }.line)
         assertEquals(old.activities[1].id, diff.changes.last().activityId)
         assertEquals(0, diffTimetables(old, old).changes.size)
+    }
+
+    @Test
+    fun aRomanianNameChangeCountsInEnglishToo() {
+        val old = sampleDataset()
+        val subject = old.subjects.first { s -> old.activities.any { it.subjectId == s.id } }
+        val renamed = subject.copy(name = subject.name.copy(ro = subject.name.ro + " (nou)"))
+        val new = old.copy(subjects = old.subjects.map { if (it.id == subject.id) renamed else it })
+        val touched = old.activities.count { it.subjectId == subject.id }
+        assertEquals(touched, diffTimetables(old, new, lang = AdminLang.EN).count(ChangeKind.CHANGED))
+        assertEquals(touched, diffTimetables(old, new, lang = AdminLang.RO).count(ChangeKind.CHANGED))
     }
 
     @Test

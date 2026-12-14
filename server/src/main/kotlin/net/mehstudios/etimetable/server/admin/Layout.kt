@@ -17,6 +17,7 @@ import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.head
 import kotlinx.html.header
+import kotlinx.html.hiddenInput
 import kotlinx.html.img
 import kotlinx.html.lang
 import kotlinx.html.link
@@ -33,56 +34,111 @@ import kotlinx.html.title
 import kotlinx.html.unsafe
 
 /**
- * A dashboard section in the sidebar, under its [group] heading when it starts one, shown to
+ * A dashboard section in the sidebar, under its [groupRo]/[groupEn] heading when it starts one, shown to
  * the roles its [access] allows.
  */
 enum class Section(
-    val label: String,
+    private val labelRo: String,
+    private val labelEn: String,
     val href: String,
-    val group: String?,
+    private val groupRo: String?,
+    private val groupEn: String?,
     val icon: String,
     val access: Access = Access.STAFF,
 ) {
-    OVERVIEW("Prezentare", "/admin", null, "M4 11l8-6 8 6v8H4z"),
-    SEMESTERS("Semestre și orar", "/admin/semesters", "Orar", "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"),
-    SCHEDULE("Gestionare orar", "/admin/schedule", null, "M4 4h16v16H4zM4 10h16M10 4v16"),
-    SUBJECTS("Materii", "/admin/subjects", null, "M5 4h13v16H5zM9 4v16"),
-    PROFESSORS("Profesori", "/admin/professors", null, "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5"),
-    ROOMS("Săli", "/admin/rooms", null, "M6 20V4h12v16M4 20h16M14 12v1"),
-    ANNOUNCEMENTS("Anunțuri", "/admin/announcements", "Comunicare", "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"),
-    EVENTS("Evenimente", "/admin/events", null, "M4 8h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"),
-    REPORTS("Probleme de orar", "/admin/reports", null, "M5 21V4M5 4h13l-3 4 3 4H5"),
+    OVERVIEW("Prezentare", "Overview", "/admin", null, null, "M4 11l8-6 8 6v8H4z"),
+    SEMESTERS(
+        "Semestre și orar",
+        "Semesters & timetable",
+        "/admin/semesters",
+        "Orar",
+        "Timetable",
+        "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+    ),
+    SCHEDULE("Gestionare orar", "Manage schedule", "/admin/schedule", null, null, "M4 4h16v16H4zM4 10h16M10 4v16"),
+    SUBJECTS("Materii", "Subjects", "/admin/subjects", null, null, "M5 4h13v16H5zM9 4v16"),
+    PROFESSORS(
+        "Profesori",
+        "Professors",
+        "/admin/professors",
+        null,
+        null,
+        "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5",
+    ),
+    ROOMS("Săli", "Rooms", "/admin/rooms", null, null, "M6 20V4h12v16M4 20h16M14 12v1"),
+    ANNOUNCEMENTS(
+        "Anunțuri",
+        "Announcements",
+        "/admin/announcements",
+        "Comunicare",
+        "Communication",
+        "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",
+    ),
+    EVENTS("Evenimente", "Events", "/admin/events", null, null, "M4 8h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"),
+    REPORTS("Probleme de orar", "Timetable reports", "/admin/reports", null, null, "M5 21V4M5 4h13l-3 4 3 4H5"),
     STUDENTS(
         "Studenți",
+        "Students",
         "/admin/students",
         "Conturi",
+        "Accounts",
         "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c1-3 3-4 6-4s5 1 6 4M16 11a3 3 0 1 0 0-6M18 15c2 1 3 2 3 4",
         Access.STUDENTS,
     ),
-    ADMINS("Administratori", "/admin/admins", null, "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z", Access.ACCOUNTS),
+    ADMINS(
+        "Administratori",
+        "Admins",
+        "/admin/admins",
+        null,
+        null,
+        "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z",
+        Access.ACCOUNTS,
+    ),
     API_TOKENS(
         "Tokenuri API",
+        "API tokens",
         "/admin/api-tokens",
+        null,
         null,
         "M8 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11 13l8-8M16 8l3 3M14 10l2 2",
         Access.ACCOUNTS,
     ),
-    SERVER("Server", "/admin/server", "Sistem", "M4 4h16v6H4zM4 14h16v6H4zM8 7h1M8 17h1", Access.SERVER),
-    AUDIT("Jurnal", "/admin/audit", null, "M8 4h11v16H8zM5 8h3M5 12h3M5 16h3M11 9h5M11 13h5", Access.SERVER),
+    SERVER(
+        "Server",
+        "Server",
+        "/admin/server",
+        "Sistem",
+        "System",
+        "M4 4h16v6H4zM4 14h16v6H4zM8 7h1M8 17h1",
+        Access.SERVER,
+    ),
+    AUDIT(
+        "Jurnal",
+        "Audit log",
+        "/admin/audit",
+        null,
+        null,
+        "M8 4h11v16H8zM5 8h3M5 12h3M5 16h3M11 9h5M11 13h5",
+        Access.SERVER,
+    ),
+    ;
+
+    fun label(lang: AdminLang): String = lang.t(labelRo, labelEn)
+    fun group(lang: AdminLang): String? = if (lang.isEn) groupEn else groupRo
 }
 
 /** The dashboard's name for each role. */
-fun roleName(role: AdminRole) = when (role) {
+fun roleName(role: AdminRole, lang: AdminLang = AdminLang.RO) = when (role) {
     AdminRole.ADMIN -> "Administrator"
     AdminRole.EDITOR -> "Editor"
     AdminRole.IT -> "IT"
-    AdminRole.SUPPORT -> "Suport"
+    AdminRole.SUPPORT -> lang.t("Suport", "Support")
 }
 
 /**
- * Every dashboard page: the sidebar with the sections, a top bar with the teaching week and
- * the theme switch, then a header with [pageTitle], an optional [context] line and [actions]
- * on the right, then [content].
+ * Every dashboard page: the sidebar with the sections, a top bar with the teaching week,
+ * language switch and the theme switch, then a header with [pageTitle], an optional [context] line
+ * and [actions] on the right, then [content].
  */
 fun HTML.adminPage(
     pageTitle: String,
@@ -90,9 +146,11 @@ fun HTML.adminPage(
     current: Section?,
     context: (FlowContent.() -> Unit)? = null,
     actions: (FlowContent.() -> Unit)? = null,
+    pageLang: AdminLang = admin.lang,
+    allowLangSwitch: Boolean = admin?.shell?.canSwitchLanguage != false,
     content: FlowContent.() -> Unit,
 ) {
-    lang = "ro"
+    lang = pageLang.code
     admin?.shell?.theme?.let { attributes["data-theme"] = it }
     head {
         meta(charset = "utf-8")
@@ -105,9 +163,9 @@ fun HTML.adminPage(
     }
     body(if (admin == null) "plain" else "shell") {
         if (admin != null) {
-            sidebar(admin, current)
+            sidebar(admin, current, pageLang)
             div("page") {
-                topBar(admin.shell)
+                topBar(admin.shell, pageLang, allowLangSwitch)
                 main {
                     header("page-head") {
                         div {
@@ -120,27 +178,28 @@ fun HTML.adminPage(
                 }
             }
         } else {
+            div("plain-top") { langToggle(pageLang, enabled = allowLangSwitch) }
             main { content() }
         }
     }
 }
 
-private fun FlowContent.sidebar(admin: Admin, current: Section?) {
+private fun FlowContent.sidebar(admin: Admin, current: Section?, lang: AdminLang) {
     aside("side") {
         a(href = "/admin", classes = "brand") {
             img(src = "/admin/static/faima-seal-white.png", alt = "")
             span {
                 span("name") { +"eTimetable" }
-                span("sub") { +"Administrare FAIMA" }
+                span("sub") { +lang.t("Administrare FAIMA", "FAIMA Administration") }
             }
         }
         nav {
-            attributes["aria-label"] = "Secțiuni"
+            attributes["aria-label"] = lang.t("Secțiuni", "Sections")
             // a group's heading shows above its first section this role can open
             var group: String? = null
             var shownGroup: String? = null
             Section.entries.forEach { section ->
-                group = section.group ?: group
+                group = section.group(lang) ?: group
                 if (!section.access.allows(admin.role)) return@forEach
                 if (group != shownGroup) {
                     shownGroup = group
@@ -149,11 +208,19 @@ private fun FlowContent.sidebar(admin: Admin, current: Section?) {
                 a(href = section.href, classes = if (section == current) "active" else null) {
                     if (section == current) attributes["aria-current"] = "page"
                     unsafe { +svgIcon(section.icon) }
-                    span("label") { +section.label }
+                    span("label") { +section.label(lang) }
                     val open = admin.shell?.openReports ?: 0
                     if (section == Section.REPORTS && open > 0) {
                         span("badge tnum") {
-                            attributes["title"] = "$open ${plural(open, "problemă deschisă", "probleme deschise")}"
+                            attributes["title"] =
+                                "$open ${plural(
+                                    open,
+                                    "problemă deschisă",
+                                    "probleme deschise",
+                                    "open report",
+                                    "open reports",
+                                    lang,
+                                )}"
                             +open.toString()
                         }
                     }
@@ -162,23 +229,51 @@ private fun FlowContent.sidebar(admin: Admin, current: Section?) {
         }
         div("who") {
             span("email") { +admin.email }
-            span("role") { +roleName(admin.role) }
+            span("role") { +roleName(admin.role, lang) }
             div("links") {
-                a(href = "/admin/account") { +"Contul meu" }
+                a(href = "/admin/account") { +lang.t("Contul meu", "My account") }
                 a(href = "/") {
                     attributes["target"] = "_blank"
-                    +"Pagina publică"
+                    +lang.t("Pagina publică", "Public page")
                 }
                 form(action = "/admin/logout", method = FormMethod.post) {
-                    button(classes = "link") { +"Ieșire" }
+                    button(classes = "link") { +lang.t("Ieșire", "Sign out") }
                 }
             }
         }
     }
 }
 
-/** The teaching week as the app shows it, the semester, and the theme switch. */
-private fun FlowContent.topBar(shell: Shell?) {
+internal fun FlowContent.langToggle(
+    lang: AdminLang,
+    buttonClasses: String = "secondary small",
+    enabled: Boolean = true,
+) {
+    form(action = "/admin/lang", method = FormMethod.post, classes = "inline lang-switch") {
+        hiddenInput(name = "lang") { value = lang.other.code }
+        hiddenInput(name = "next") {
+            value = ""
+            attributes["data-lang-next"] = ""
+        }
+        button(type = ButtonType.submit, classes = buttonClasses) {
+            if (!enabled) {
+                disabled = true
+                val why = lang.t(
+                    "Revino la pagină înainte de a schimba limba",
+                    "Return to the page before switching language",
+                )
+                attributes["aria-label"] = why
+                title = why
+            } else {
+                attributes["aria-label"] = lang.t("Switch to English", "Schimbă în română")
+            }
+            +lang.other.code.uppercase()
+        }
+    }
+}
+
+/** The teaching week as the app shows it, the semester, language switch, and the theme switch. */
+private fun FlowContent.topBar(shell: Shell?, lang: AdminLang, allowLangSwitch: Boolean = true) {
     div("topbar") {
         if (shell?.week != null) {
             span("ticket") {
@@ -190,12 +285,13 @@ private fun FlowContent.topBar(shell: Shell?) {
         }
         if (shell?.semester != null) span("semester") { +shell.semester }
         span("spacer")
+        langToggle(lang, enabled = allowLangSwitch)
         button(type = ButtonType.button, classes = "secondary small theme-toggle") {
             attributes["data-theme-toggle"] = ""
             attributes["hidden"] = ""
-            attributes["aria-label"] = "Schimbă tema"
+            attributes["aria-label"] = lang.t("Schimbă tema", "Switch theme")
             unsafe { +svgIcon(ICON_MOON, 16) }
-            span { +"Temă" }
+            span { +lang.t("Temă", "Theme") }
         }
     }
 }
@@ -227,6 +323,23 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
 .btn.secondary, button.secondary { background: var(--surface); color: var(--text); border-color: var(--strong); }
 .btn.danger, button.danger { background: var(--surface); color: var(--now); border-color: var(--border); }
 button.link { padding: 0; border: 0; background: none; color: inherit; font-weight: 500; }
+input::-ms-reveal, input::-ms-clear { display: none; }
+.pw-wrap { position: relative; display: block; width: 100%; max-width: 560px; }
+.pw-wrap input { width: 100%; max-width: none; padding-right: 40px; }
+.pw-wrap .pw-toggle { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 32px; height: 32px;
+  padding: 0; margin: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center; }
+.pw-wrap .pw-toggle:hover { color: var(--text); filter: none; background: var(--alt); }
+.pw-wrap .pw-toggle svg { display: block; }
+input[type=file] { max-width: 100%; font: inherit; font-size: 14px; color: var(--muted); }
+input[type=file]::file-selector-button,
+input[type=file]::-webkit-file-upload-button {
+  padding: 6px 12px; margin-right: 10px; border: 1px solid var(--strong); border-radius: 6px;
+  background: var(--surface); color: var(--text); font: 600 13px/18px "Libre Franklin", system-ui, sans-serif;
+  cursor: pointer; transition: background-color 150ms, border-color 150ms;
+}
+input[type=file]::file-selector-button:hover,
+input[type=file]::-webkit-file-upload-button:hover { border-color: var(--muted); background: var(--alt); }
 """
 
 /**
@@ -238,6 +351,7 @@ private val FEATURE_STYLES: List<String> = listOf(
     OVERVIEW_STYLES,
     WEEK_GRID_STYLES,
     COMPOSE_STYLES,
+    RICH_COMPOSE_STYLES,
     IMPORT_STYLES,
     DRAFT_STYLES,
 )
@@ -256,9 +370,9 @@ private val ADMIN_STYLES = """
   --side: #141414; --side-line: #2A2A2A; --side-hover: #2A2A2A; --ok: #5DB57E; --error-soft: #2A1514; --error-text: #F6A39D;
   --row-hover: #1A1A1A; --shadow: 0 8px 24px rgba(0, 0, 0, 0.5); color-scheme: dark; }
 .btn, button { transition: filter 150ms, background-color 150ms, border-color 150ms; }
-:root[data-theme=dark] .btn:not(.secondary):not(.danger), :root[data-theme=dark] button:not(.secondary):not(.danger):not(.link) { color: #0A0A0A; }
+:root[data-theme=dark] .btn:not(.secondary):not(.danger), :root[data-theme=dark] button:not(.secondary):not(.danger):not(.link):not(.pw-toggle) { color: #0A0A0A; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme=light]) .btn:not(.secondary):not(.danger), :root:not([data-theme=light]) button:not(.secondary):not(.danger):not(.link) { color: #0A0A0A; }
+  :root:not([data-theme=light]) .btn:not(.secondary):not(.danger), :root:not([data-theme=light]) button:not(.secondary):not(.danger):not(.link):not(.pw-toggle) { color: #0A0A0A; }
 }
 .btn.secondary:hover, button.secondary:hover { filter: none; border-color: var(--muted); }
 .btn.small, button.small { padding: 5px 10px; font-size: 13px; line-height: 18px; }
@@ -402,8 +516,11 @@ form.building { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; m
 form.building strong { min-width: 72px; font-size: 16px; }
 form.building input { width: auto; flex: 1 1 200px; }
 .chips a .hint { margin: 0; font-size: 12px; }
-.inline-form { display: inline-flex; gap: 6px; margin: 0 6px 0 0; }
+.inline-form { display: inline-flex; gap: 6px; margin: 0 6px 0 0; align-items: center; }
 .inline-form input { width: 150px; padding: 5px 8px; font-size: 13px; }
+.inline-form .pw-wrap { display: inline-block; width: 168px; max-width: none; }
+.inline-form .pw-wrap input { width: 100%; padding: 5px 32px 5px 8px; font-size: 13px; }
+.inline-form .pw-wrap .pw-toggle { width: 26px; height: 26px; right: 3px; }
 .announcement h3 { font-size: 16px; margin: 0 0 2px; }
 .announcement .meta { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
 .announcement .body { border-top: 1px solid var(--border); padding-top: 10px; }
@@ -423,13 +540,17 @@ form.building input { width: auto; flex: 1 1 200px; }
 .current-image { display: block; max-width: 240px; border-radius: 6px; margin-bottom: 8px; }
 .preview { background: var(--surface); border: 1px dashed var(--strong); border-radius: 8px; padding: 18px 20px; }
 .preview .label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
-body.plain { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #1E1E1E; }
-body.plain main { max-width: 400px; padding: 24px 16px; }
+body.plain { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1E1E1E; position: relative; }
+body.plain .plain-top { position: absolute; top: 16px; right: 20px; }
+body.plain .plain-top button { background: rgba(255, 255, 255, 0.08); color: #EDEDED; border-color: rgba(255, 255, 255, 0.22); }
+body.plain .plain-top button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.4); }
+.lang-switch button:disabled, body.plain .plain-top button:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+body.plain main { width: 100%; max-width: 400px; padding: 24px 16px; }
 .login { background: var(--surface); border-radius: 10px; padding: 28px 28px 24px; }
 .login img { display: block; width: 88px; height: 88px; margin: 0 auto 14px; }
 .login h1 { text-align: center; font-size: 20px; margin: 0 0 4px; }
 .login .sub { text-align: center; color: var(--muted); margin: 0 0 20px; }
-.login button { width: 100%; justify-content: center; margin-top: 6px; }
+.login button:not(.pw-toggle) { width: 100%; justify-content: center; margin-top: 6px; }
 .login .back { display: block; text-align: center; margin-top: 16px; font-size: 13px; }
 @media (max-width: 860px) {
   .side { flex-basis: 100%; min-width: 0; min-height: 0; padding: 12px 16px; gap: 10px; }
@@ -452,35 +573,48 @@ body.plain main { max-width: 400px; padding: 24px 16px; }
 """
 
 /** The FAIMA seal for the sign-in card: black on the light card, white on the dark one. */
-internal fun FlowContent.seal() {
+internal fun FlowContent.seal(lang: AdminLang = AdminLang.RO) {
     picture {
         source {
             attributes["srcset"] = "/admin/static/faima-seal-white.png"
             attributes["media"] = "(prefers-color-scheme: dark)"
         }
-        img(src = "/admin/static/faima-seal.png", alt = "Sigiliul FAIMA")
+        img(src = "/admin/static/faima-seal.png", alt = lang.t("Sigiliul FAIMA", "FAIMA seal"))
     }
 }
 
 /** A dashboard error as a page a person can read, never a JSON body or a blank screen. */
 suspend fun io.ktor.server.application.ApplicationCall.respondAdminError(status: io.ktor.http.HttpStatusCode) {
+    val lang = adminLang()
     val (title, text) = when (status.value) {
-        404 -> "Pagina nu există" to "Linkul este greșit sau ce arăta a fost șters între timp."
-        403 -> "Nu ai acces aici" to "Pagina este doar pentru administratori, sau formularul a venit de pe alt site."
-        400 -> "Cererea nu a putut fi citită" to "Reîncarcă pagina și încearcă din nou."
+        404 -> lang.t("Pagina nu există", "Page not found") to
+            lang.t(
+                "Linkul este greșit sau ce arăta a fost șters între timp.",
+                "The link is wrong or the item was deleted.",
+            )
+        403 -> lang.t("Nu ai acces aici", "Access denied") to
+            lang.t(
+                "Pagina este doar pentru administratori, sau formularul a venit de pe alt site.",
+                "This page is for admins only, or the form was submitted from another site.",
+            )
+        400 -> lang.t("Cererea nu a putut fi citită", "Could not read request") to
+            lang.t("Reîncarcă pagina și încearcă din nou.", "Reload the page and try again.")
         else ->
-            "Ceva nu a mers" to
-                "Serverul a întâlnit o eroare. Încearcă din nou; dacă se repetă, spune-le dezvoltatorilor ora la care s-a întâmplat."
+            lang.t("Ceva nu a mers", "Something went wrong") to
+                lang.t(
+                    "Serverul a întâlnit o eroare. Încearcă din nou; dacă se repetă, spune-le dezvoltatorilor ora la care s-a întâmplat.",
+                    "The server ran into an error. Try again; if it keeps happening, tell the developers the time it occurred.",
+                )
     }
     respondHtml(status) {
-        adminPage(title, null, null) {
+        adminPage(title, null, null, pageLang = lang) {
             div("login") {
-                seal()
+                seal(lang)
                 h1 { +title }
                 p("sub") { +text }
                 a(href = "/admin", classes = "btn") {
                     style = "width: 100%; justify-content: center"
-                    +"Înapoi la panou"
+                    +lang.t("Înapoi la panou", "Back to dashboard")
                 }
             }
         }

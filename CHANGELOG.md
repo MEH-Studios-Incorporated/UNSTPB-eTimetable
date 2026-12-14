@@ -6,6 +6,32 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- Announcements and events can carry up to 8 pictures (shown full screen
+  on Android), action buttons, a poll and a form. Students can change their
+  vote while a poll is open; staff see only the totals, and students see
+  them only when staff turn that on. A form is answered once, and the app
+  keeps a draft of the answers on the phone until it is sent. Staff see
+  the answers in a table and can download them as CSV, with each
+  student's name and email unless the form is anonymous; a form that has
+  answers stays anonymous. The support account sees only how many
+  answered. Compose pages have a Markdown toolbar and a preview of the
+  post on a phone.
+- A server can list more addresses for itself in `ETT_FALLBACK_URLS`. When
+  a whole sync fails, the Android app tries them, over HTTPS only and only
+  if the address answers as the same server, and goes back to the main
+  address (`ETT_PUBLIC_URL`, which must be set) at its next address check.
+- Students can reset a forgotten password with a 6-digit code sent by
+  email, when the server has a mail server set (`ETT_SMTP_*` in
+  `deploy/.env.example`). An account gets at most 3 codes and 5 wrong
+  tries an hour. Without a mail server the app sends students to the
+  secretariat, as before.
+- On tablets (600 dp and wider) the Android app has a navigation rail, a
+  wider timetable, and the list next to the open item for subjects,
+  professors, announcements and events.
+- The dashboard, the public page and `/sterge-contul` switch between
+  Romanian and English; the choice is kept in a cookie. Audit entries stay
+  in Romanian. The app's first-run screen has a language switch too.
+- Password fields on the web have a button that shows the password.
 - A page on the server for deleting an account without the app, at
   `/sterge-contul`, linked from the public page's privacy note and footer.
   It asks for the account's email and password; Google Play needs this
@@ -264,6 +290,11 @@ Each section is also the text of the matching GitHub release.
 
 ### Changed
 
+- The timetable import explains each column in plainer Romanian and
+  mentions `.xlsx` files. The calendar refuses a break that ends before it
+  starts. Bulk edits show each class before and after the change before
+  saving, and updating a report keeps the status filter. Staff can put a
+  class on Sunday by hand, as the import already allowed.
 - The dashboard refuses a semester longer than a year, which until now it
   saved without a word when the year of the first or last day was mistyped.
 - The Students page counts an Erasmus student's picks as chosen classes
@@ -364,6 +395,9 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- The dashboard's session and sign-in lists showed the local address as
+  `0:0:0:0:0:0:0:1` and other IPv6 addresses in full; they now show `::1`
+  and the short form.
 - When one part of a sync failed in the Android app (the announcements, for
   example, answering with an error), the parts after it were not fetched
   either: a new event or a profile change waited until everything worked

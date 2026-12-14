@@ -3,6 +3,8 @@
 Roadmap item B2: which features the app can take on without crowding its
 main job, the timetable. Written on 13 December 2026. None of this is
 built. This is a list for the maintainer and FAIMA to choose from.
+Galleries, buttons, polls and forms on posts (B3) came with #58 and are
+not repeated here.
 
 ## How we judged them
 
@@ -47,7 +49,7 @@ the maintainer's review (`AGENTS.md`, section 6).
 | # | Feature | What the student gets | Where it lives | Data needed | Review | Size |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Change alerts | A notification when one of their own classes changes: "Marketing, joi: sala e acum BN 024". | A new notification channel, "Schimbări în orarul tău", that can be muted on its own. | None new. The app already works out the changes after each sync (`schedule/ChangeNotes.kt`). | Sync format, for the push that starts the sync | Small |
-| 2 | Class reminders | Optional, off by default: a notification 5, 10 or 15 minutes before each class, with the room. | Setări, Orar, one row. | None. It reads the offline copy, like the widget. | No | Small |
+| 2 | Class reminders | Optional, off by default: a notification 10, 15 or 30 minutes before each class, with the room. | Setări, Orar, one row. | None. It reads the offline copy, like the widget. | No | Small |
 | 3 | Exam schedule | The exams and colloquia of the session for their group or subjects: date, time, room. | The timetable during an exam session (shown today as an empty break) and the subject page. | New: an exam slot (subject, date, start and end, room, audience, kind). Entered or imported on the dashboard. | Data model and sync | Large |
 | 4 | One-off cancellations and moves | A class cancelled or moved for one date shows on that date: "Nu se ține azi", "Mutat joi, 10:00". | The timetable, with the same yellow as the change notes. | New: an exception on an activity for one date. | Data model and sync | Medium |
 | 5 | The year at a glance | The semester's weeks, breaks and exam sessions on one page, with odd and even weeks. | Opens from the week ticket in the top bar. | None. The semester is already synced. | No | Small |
@@ -76,8 +78,11 @@ Every planner app we looked at has it. It costs a row in the settings and
 code that already exists in another form: the widget already wakes at the
 start and end of each class (`WidgetWorker`). Android 14 and newer no
 longer grant exact alarms to apps like ours by default, so the reminder
-uses an inexact alarm and may come up to a minute or two late. That is
-fine for a reminder and needs no permission prompt.
+uses an inexact alarm (`setAndAllowWhileIdle`). While the phone is in
+Doze, Android holds those until its next maintenance window and fires
+them at most about once every 9 minutes per app, so a reminder can come
+several minutes late. That is why the shortest choice is 10 minutes, not
+5. It still needs no permission prompt.
 
 Off by default, because a student who did not ask for it gets six
 notifications on a long day.
@@ -162,7 +167,7 @@ Worth doing once the list above is done, or when FAIMA asks:
 - Smart Timetable on the App Store,
   https://apps.apple.com/app/id1278473923, and its site as archived in
   August 2022,
-  https://webcf.waybackmachine.org/web/20220822064234/https://smart-timetable.app
+  https://web.archive.org/web/20220822064234/https://smart-timetable.app
 - Studo on the App Store, https://apps.apple.com/app/id1095630119
 - UPB-App, Paderborn University,
   https://uninow.com/partneruniversity/paderborn-university/upb-app

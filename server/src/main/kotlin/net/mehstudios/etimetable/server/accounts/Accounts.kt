@@ -18,9 +18,13 @@ import net.mehstudios.etimetable.server.db.update
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.sql.SQLException
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
 import javax.sql.DataSource
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toKotlinInstant
 
 private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
@@ -31,7 +35,7 @@ private val DUMMY_HASH = Passwords.hash("not a real password")
 /** What the database keeps of a session token: its SHA-256, never the token itself. */
 fun sessionHash(token: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(token.toByteArray())
 
-class Accounts(private val db: DataSource) {
+class Accounts(private val db: DataSource, private val clock: Clock = Clock.System) {
     private val random = SecureRandom()
 
     suspend fun signup(request: SignupRequest): SessionResponse {
@@ -196,6 +200,104 @@ class Accounts(private val db: DataSource) {
         c.query("SELECT email FROM student WHERE id = ?", studentId) { it.getString(1) }.singleOrNull()
     }
 
+    /**
+     * Issues a 6-digit password reset code valid for 15 minutes, or null when no account matches
+     * [email] or the account already had [MAX_RESET_CODES] codes this hour. A new code replaces the
+     * old one but keeps the hour's count of codes and wrong guesses.
+     */
+    suspend fun createPasswordReset(email: String): PasswordResetIssue? {
+        val clean = email.trim()
+        if (!EMAIL.matches(clean) || clean.length > 254) return null
+        val expires = clock.now() + RESET_LIFETIME
+        val expiresAt = OffsetDateTime.ofInstant(
+            java.time.Instant.ofEpochMilli(expires.toEpochMilliseconds()),
+            ZoneOffset.UTC,
+        )
+        return db.transaction { c ->
+            val row = c.query("SELECT id, email FROM student WHERE lower(email) = lower(?)", clean) {
+                it.getObject(1, UUID::class.java) to it.getString(2)
+            }.singleOrNull() ?: return@transaction null
+            val sentThisHour = c.query(
+                """
+                SELECT codes_sent FROM student_password_reset
+                WHERE student_id = ? AND window_started_at > now() - interval '1 hour' FOR UPDATE
+                """.trimIndent(),
+                row.first,
+            ) { it.getInt(1) }.singleOrNull()
+            if (sentThisHour != null && sentThisHour >= MAX_RESET_CODES) return@transaction null
+            val code = "%06d".format(random.nextInt(1_000_000))
+            c.update(
+                """
+                INSERT INTO student_password_reset (student_id, code_hash, expires_at, attempts, created_at)
+                VALUES (?, ?, ?, 0, now())
+                ON CONFLICT (student_id)
+                DO UPDATE SET code_hash = excluded.code_hash,
+                              expires_at = excluded.expires_at,
+                              created_at = now(),
+                              attempts = CASE WHEN student_password_reset.window_started_at > now() - interval '1 hour'
+                                  THEN student_password_reset.attempts ELSE 0 END,
+                              codes_sent = CASE WHEN student_password_reset.window_started_at > now() - interval '1 hour'
+                                  THEN student_password_reset.codes_sent + 1 ELSE 1 END,
+                              window_started_at = CASE
+                                  WHEN student_password_reset.window_started_at > now() - interval '1 hour'
+                                  THEN student_password_reset.window_started_at ELSE now() END
+                """.trimIndent(),
+                row.first,
+                sessionHash(code),
+                expiresAt,
+            )
+            PasswordResetIssue(row.second, code)
+        }
+    }
+
+    /**
+     * Verifies the 6-digit [code] for [email], replaces the password, clears all reset tokens, and
+     * ends active student sessions so old phones must sign in again.
+     */
+    suspend fun confirmPasswordReset(email: String, code: String, newPassword: String) {
+        if (newPassword.length < MIN_PASSWORD_LENGTH) {
+            throw ApiProblem(HttpStatusCode.UnprocessableEntity, ErrorCodes.WEAK_PASSWORD)
+        }
+        val trimmedCode = code.trim()
+        val now = clock.now()
+        val nextHash = Passwords.hash(newPassword)
+        val ok = db.transaction { c ->
+            val studentId = c.query("SELECT id FROM student WHERE lower(email) = lower(?)", email.trim()) {
+                it.getObject(1, UUID::class.java)
+            }.singleOrNull() ?: return@transaction false
+            val resetRow = c.query(
+                "SELECT code_hash, expires_at, attempts FROM student_password_reset WHERE student_id = ? FOR UPDATE",
+                studentId,
+            ) {
+                Triple(
+                    it.getBytes(1),
+                    it.getObject(2, OffsetDateTime::class.java).toInstant().toKotlinInstant(),
+                    it.getInt(3),
+                )
+            }.singleOrNull() ?: return@transaction false
+
+            // the row stays on failure so the hour's counts survive; only success deletes it
+            val (expectedHash, expiresAt, attempts) = resetRow
+            if (expiresAt <= now || attempts >= MAX_RESET_ATTEMPTS) return@transaction false
+            val codeHash = sessionHash(trimmedCode)
+            if (trimmedCode.length != 6 || !MessageDigest.isEqual(expectedHash, codeHash)) {
+                c.update(
+                    "UPDATE student_password_reset SET attempts = attempts + 1 WHERE student_id = ?",
+                    studentId,
+                )
+                return@transaction false
+            }
+
+            c.update("UPDATE student SET password_hash = ? WHERE id = ?", nextHash, studentId)
+            c.update("DELETE FROM student_password_reset WHERE student_id = ?", studentId)
+            c.update("DELETE FROM student_session WHERE student_id = ?", studentId)
+            true
+        }
+        if (!ok) {
+            throw ApiProblem(HttpStatusCode.UnprocessableEntity, ErrorCodes.INVALID_RESET_CODE)
+        }
+    }
+
     /** Deletes the account; its sessions go with it. */
     suspend fun delete(studentId: UUID) {
         db.transaction { c -> c.update("DELETE FROM student WHERE id = ?", studentId) }
@@ -209,8 +311,17 @@ class Accounts(private val db: DataSource) {
 
     private companion object {
         const val UNIQUE_VIOLATION = "23505"
+
+        /** Wrong codes per account per hour, across all the codes sent in that hour. */
+        const val MAX_RESET_ATTEMPTS = 5
+
+        /** Codes sent per account per hour. */
+        const val MAX_RESET_CODES = 3
+        val RESET_LIFETIME = 15.minutes
     }
 }
+
+data class PasswordResetIssue(val email: String, val code: String)
 
 /** Students who never finished choosing are in [total] only. */
 data class StudentCounts(val total: Int, val national: Int, val erasmus: Int)

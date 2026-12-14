@@ -24,9 +24,15 @@ Prima pagină după conectare arată:
   autentificarea în doi pași și câte parole greșite au fost în ultima zi.
 
 Bara de sus arată săptămâna de predare, ca în aplicație, și semestrul
-curent. Butonul **Temă** trece panoul între tema luminoasă și cea
-întunecată; până îl apeși, panoul urmează setarea calculatorului. În meniu,
-lângă **Probleme de orar**, apare câte probleme așteaptă verificarea.
+curent. Butonul **RO / EN** comută panoul între română și engleză pe toate
+paginile, iar preferința se sincronizează cu pagina publică; înregistrările
+din jurnalul de audit, erorile de rând la import și antetele fișierelor CSV
+exportate pentru răspunsuri rămân în română, iar schimbarea limbii este
+dezactivată pe ecranele rezultate direct dintr-o trimitere de formular pentru
+a nu pierde previzualizările sau erorile afișate. Butonul
+**Temă** trece panoul între tema luminoasă și cea întunecată; până îl apeși,
+panoul urmează setarea calculatorului. În meniu, lângă **Probleme de
+orar**, apare câte probleme așteaptă verificarea.
 
 Listele lungi (materii, profesori, studenți, probleme de orar) au pagini:
 jos se vede ce rânduri sunt afișate, de exemplu "11-20 din 243", câte
@@ -92,14 +98,17 @@ aplicație: numele, emailul, telefonul, grupa sau numărul de ore alese de un
 student Erasmus și ziua în care a fost creat contul. Se caută după email sau
 nume. Datele sunt cele scrise de studenți; nimic nu este verificat.
 
-Aplicația nu are încă "Am uitat parola" și nici un buton pentru ștergerea
-contului, așa că studenții vin la secretariat pentru amândouă:
+Când serverul are configurat trimiterea de emailuri, studenții își pot
+reseta singuri parola cu un cod de 6 cifre direct din aplicație. Când
+funcția este oprită sau pentru cazuri speciale, folosește pagina
+**Studenți**:
 
 - Parolă nouă: scrii o parolă de cel puțin 8 caractere în dreptul
   contului și apeși **Schimbă**, apoi i-o spui studentului. Studentul este
   deconectat de pe toate telefoanele și se conectează din nou cu ea.
-- Ștergere: **Șterge**, apoi confirmi. Contul, alegerile lui și problemele
-  de orar trimise de el dispar și nu se pot recupera.
+- Ștergere: **Șterge**, apoi confirmi. Contul, alegerile lui, problemele
+  de orar, voturile din sondaje și răspunsurile la formulare dispar și nu se
+  pot recupera.
 
 Înainte de oricare dintre ele, verifică cine cere: emailul contului ar
 trebui să fie al persoanei din fața ta. Amândouă apar în **Jurnal**.
@@ -412,13 +421,25 @@ dreapta, un telefon care arată anunțul așa cum apare în aplicație. **Card**
 arată anunțul în lista din fila Anunțuri, **Pagină** îl arată deschis;
 **Luminos** și **Întunecat** schimbă tema telefonului.
 
-Formularul are titlu, text și semnătură. Textul acceptă Markdown simplu:
-`**îngroșat**`, `*cursiv*`, `[link](https://...)`, liste cu `- ` urmat de
-text, de exemplu `- Primul element`, fiecare element pe un rând nou. Un rând
-liber începe un paragraf nou. Telefonul se actualizează în timp ce scrii;
-dacă browserul nu rulează JavaScript, **Previzualizează** îl redesenează fără
-să publice nimic. Un anunț fixat apare primul în aplicație. Anunțurile ajung
-la toți studenții, cu o notificare la publicare.
+Formularul are titlu, text și semnătură, plus o bară de formatare pentru
+Markdown simplu (`**îngroșat**`, `*cursiv*`, `[link](https://...)`, liste
+cu `- `). Un rând liber începe un paragraf nou. Telefonul se actualizează în
+timp ce scrii; dacă browserul nu rulează JavaScript, **Previzualizează** îl
+redesenează fără să publice nimic. Din secțiunile opționale poți adăuga:
+
+- galerie de imagini (până la 8 fotografii, JPEG sau PNG de cel mult 8 MB);
+- butoane cu link (până la 5, cu un buton principal evidențiat);
+- sondaj (studenții își pot schimba votul cât timp e deschis; voturile sunt
+  anonime în panou, iar rezultatele parțiale sunt ascunse studenților dacă
+  nu bifezi afișarea lor);
+- formular cu întrebări scurte, lungi sau cu variante (se trimite o singură
+  dată și poate fi marcat anonim; contul **Suport** vede doar numărul total
+  de răspunsuri).
+
+Un anunț sau eveniment cu sondaj ori formular are butonul **Rezultate** în
+tabelul principal, cu graficul voturilor și export CSV al răspunsurilor la
+formular. Un anunț fixat apare primul în aplicație. Anunțurile ajung la
+toți studenții, cu o notificare la publicare.
 
 Un anunț publicat se poate **edita** pe aceeași pagină: textul nou ajunge în
 aplicații la următoarea sincronizare, fără notificare, iar data publicării

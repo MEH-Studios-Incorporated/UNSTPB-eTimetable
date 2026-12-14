@@ -59,26 +59,26 @@ private val TRANSIENT = setOf("msg", "err")
  * The footer of a paged table: "11-20 din 243", the rows-per-page choice and the page links.
  * Links keep every filter in [query].
  */
-internal fun FlowContent.pager(paging: Paging, path: String, query: Parameters) {
+internal fun FlowContent.pager(paging: Paging, path: String, query: Parameters, lang: AdminLang = AdminLang.RO) {
     if (paging.total == 0) return
     div("pager") {
         span("range tnum") {
             val last = minOf(paging.offset + paging.size, paging.total)
-            +"${paging.offset + 1}-$last din ${paging.total}"
+            +"${paging.offset + 1}-$last ${lang.t("din", "of")} ${paging.total}"
         }
-        if (paging.total > PAGE_SIZES.first()) sizeChoice(paging, path, query)
-        if (paging.pages > 1) pageLinks(paging, path, query)
+        if (paging.total > PAGE_SIZES.first()) sizeChoice(paging, path, query, lang)
+        if (paging.pages > 1) pageLinks(paging, path, query, lang)
     }
 }
 
-private fun FlowContent.sizeChoice(paging: Paging, path: String, query: Parameters) {
+private fun FlowContent.sizeChoice(paging: Paging, path: String, query: Parameters, lang: AdminLang) {
     form(action = path, method = FormMethod.get, classes = "size") {
         query.entries().filter { it.key !in setOf("page", "size") && it.key !in TRANSIENT }.forEach { (k, vs) ->
             vs.forEach { v -> hiddenInput(name = k) { value = v } }
         }
         label {
             htmlFor = "page-size"
-            +"Pe pagină"
+            +lang.t("Pe pagină", "Per page")
         }
         select {
             id = "page-size"
@@ -92,14 +92,14 @@ private fun FlowContent.sizeChoice(paging: Paging, path: String, query: Paramete
                 }
             }
         }
-        noScript { button(classes = "secondary small") { +"Aplică" } }
+        noScript { button(classes = "secondary small") { +lang.t("Aplică", "Apply") } }
     }
 }
 
-private fun FlowContent.pageLinks(paging: Paging, path: String, query: Parameters) {
+private fun FlowContent.pageLinks(paging: Paging, path: String, query: Parameters, lang: AdminLang) {
     nav("pages") {
-        attributes["aria-label"] = "Pagini"
-        pageLink(paging, path, query, paging.page - 1, "Pagina precedentă", icon = ICON_PREV)
+        attributes["aria-label"] = lang.t("Pagini", "Pages")
+        pageLink(paging, path, query, paging.page - 1, lang.t("Pagina precedentă", "Previous page"), icon = ICON_PREV)
         pageNumbers(paging).forEach { n ->
             if (n == null) {
                 span("gap") { +"..." }
@@ -112,7 +112,7 @@ private fun FlowContent.pageLinks(paging: Paging, path: String, query: Parameter
                 a(href = linkTo(path, query, mapOf("page" to n.toString())), classes = "tnum") { +n.toString() }
             }
         }
-        pageLink(paging, path, query, paging.page + 1, "Pagina următoare", icon = ICON_NEXT)
+        pageLink(paging, path, query, paging.page + 1, lang.t("Pagina următoare", "Next page"), icon = ICON_NEXT)
     }
 }
 

@@ -18,6 +18,8 @@ data class ServerConfig(
      * it changes (`/api/v1/health`).
      */
     val publicUrl: String? = null,
+    /** Secondary addresses for the same server, sent in `/api/v1/health` for failover. */
+    val fallbackUrls: List<String> = emptyList(),
     /** A reverse proxy forwards the requests: trust its X-Forwarded-* headers for the client's address. */
     val behindProxy: Boolean = false,
     /** First admin account, created only while there is none. */
@@ -26,6 +28,8 @@ data class ServerConfig(
     val downloads: Downloads = Downloads(),
     /** A Firebase service account key file's JSON; without it no push is sent. */
     val fcmServiceAccount: String? = null,
+    /** Optional SMTP settings for student password resets; null disables email sending. */
+    val smtp: SmtpConfig? = null,
 ) {
     companion object {
         /** From the jar manifest, so it is the release tag; "dev" when run from the IDE. */
@@ -54,6 +58,7 @@ data class ServerConfig(
                     password = required("ETT_DB_PASSWORD"),
                 ),
                 publicUrl = env["ETT_PUBLIC_URL"]?.takeIf { it.isNotBlank() }?.let(::publicAddress),
+                fallbackUrls = parseAddressList(env["ETT_FALLBACK_URLS"]),
                 behindProxy = when (val v = env["ETT_BEHIND_PROXY"]?.trim()?.lowercase()) {
                     null, "", "false", "no", "0" -> false
                     "true", "yes", "1" -> true
@@ -66,9 +71,52 @@ data class ServerConfig(
                     ios = env["ETT_IOS_URL"]?.takeIf { it.isNotBlank() },
                 ),
                 fcmServiceAccount = env["ETT_FCM_SERVICE_ACCOUNT"]?.takeIf { it.isNotBlank() },
+                smtp = parseSmtp(env),
             )
         }
     }
+}
+
+enum class SmtpTls { STARTTLS, SSL, NONE }
+
+data class SmtpConfig(
+    val host: String,
+    val port: Int,
+    val username: String?,
+    val password: String?,
+    val from: String,
+    val tls: SmtpTls = SmtpTls.STARTTLS,
+)
+
+internal fun parseSmtp(env: Map<String, String>): SmtpConfig? {
+    val host = env["ETT_SMTP_HOST"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val tls = when (val raw = env["ETT_SMTP_TLS"]?.trim()?.lowercase()) {
+        null, "", "starttls" -> SmtpTls.STARTTLS
+        "ssl", "tls", "smtps" -> SmtpTls.SSL
+        "none", "plain" -> SmtpTls.NONE
+        else -> error("ETT_SMTP_TLS must be starttls, ssl, or none, not \"$raw\"")
+    }
+    val defaultPort = when (tls) {
+        SmtpTls.STARTTLS -> 587
+        SmtpTls.SSL -> 465
+        SmtpTls.NONE -> 25
+    }
+    val rawPort = env["ETT_SMTP_PORT"]?.trim()?.takeIf { it.isNotEmpty() }
+    val port = if (rawPort == null) {
+        defaultPort
+    } else {
+        rawPort.toIntOrNull()?.takeIf { it in 1..65535 }
+            ?: error("ETT_SMTP_PORT must be a port between 1 and 65535, not \"$rawPort\"")
+    }
+    val username = env["ETT_SMTP_USER"]?.trim()?.takeIf { it.isNotEmpty() }
+    val password = env["ETT_SMTP_PASSWORD"]?.takeIf { it.isNotEmpty() }
+    if ((username == null) != (password == null)) {
+        error("ETT_SMTP_USER and ETT_SMTP_PASSWORD must both be set when SMTP authentication is used")
+    }
+    val from = env["ETT_SMTP_FROM"]?.trim()?.takeIf { it.isNotEmpty() }
+        ?: username?.takeIf { '@' in it }
+        ?: error("ETT_SMTP_FROM must be set when ETT_SMTP_HOST is configured")
+    return SmtpConfig(host = host, port = port, username = username, password = password, from = from, tls = tls)
 }
 
 /**
@@ -84,6 +132,15 @@ internal fun publicAddress(value: String): String {
         "ETT_PUBLIC_URL must not have a path (\"$value\"): give the server a name or a port of its own"
     }
     return "${url.scheme}://${url.rawAuthority}"
+}
+
+internal fun parseAddressList(raw: String?): List<String> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return raw.split(',', ' ', '\t', '\r', '\n')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map(::publicAddress)
+        .distinct()
 }
 
 data class DatabaseConfig(val url: String, val user: String, val password: String)

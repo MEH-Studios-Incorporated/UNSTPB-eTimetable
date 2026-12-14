@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,14 +57,18 @@ import net.mehstudios.etimetable.android.data.imageUrl
 import net.mehstudios.etimetable.android.ui.components.BackButton
 import net.mehstudios.etimetable.android.ui.components.BrandBar
 import net.mehstudios.etimetable.android.ui.components.EtIcons
+import net.mehstudios.etimetable.android.ui.components.FullscreenGalleryDialog
 import net.mehstudios.etimetable.android.ui.components.MarkdownText
+import net.mehstudios.etimetable.android.ui.components.PostAttachmentsSection
+import net.mehstudios.etimetable.android.ui.components.PostInteractionCallbacks
+import net.mehstudios.etimetable.android.ui.components.PostMetaBadges
 import net.mehstudios.etimetable.android.ui.components.RefreshBox
 import net.mehstudios.etimetable.android.ui.components.SectionHeading
 import net.mehstudios.etimetable.android.ui.components.longLabel
 import net.mehstudios.etimetable.android.ui.components.reducedMotion
 import net.mehstudios.etimetable.android.ui.components.shortDate
-import net.mehstudios.etimetable.android.ui.theme.ButtonShape
 import net.mehstudios.etimetable.model.Event
+import net.mehstudios.etimetable.model.PostImage
 import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import kotlin.time.Instant
 
@@ -226,6 +228,11 @@ private fun EventCard(event: Event, past: Boolean, modifier: Modifier, onClick: 
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp),
                 )
+                PostMetaBadges(
+                    hasPoll = event.poll != null,
+                    hasForm = event.form != null,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
     }
@@ -253,12 +260,17 @@ private fun Picture(event: Event, modifier: Modifier) {
  * where the title starts; the back button floats over the picture.
  */
 @Composable
-fun EventScreen(event: Event, onBack: () -> Unit) {
-    val uri = LocalUriHandler.current
+fun EventScreen(event: Event, interactions: PostInteractionCallbacks, onBack: () -> Unit) {
     val page = MaterialTheme.colorScheme.background
+    var heroFullscreen by remember(event.id) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(event.imageRatio.coerceIn(HERO_MIN_RATIO, HERO_MAX_RATIO))) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(event.imageRatio.coerceIn(HERO_MIN_RATIO, HERO_MAX_RATIO))
+                    .clickable { heroFullscreen = true },
+            ) {
                 Picture(event, Modifier.fillMaxSize())
                 // clear at the top, the page colour at the bottom, so the title reads on it
                 Box(
@@ -287,15 +299,23 @@ fun EventScreen(event: Event, onBack: () -> Unit) {
                     )
                 }
                 if (event.body.isNotBlank()) MarkdownText(event.body, Modifier.padding(top = 8.dp))
-                event.link?.let { link ->
-                    OutlinedButton(
-                        onClick = { uri.openUri(link) },
-                        shape = ButtonShape,
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) { Text(stringResource(R.string.event_open_link)) }
-                }
+                PostAttachmentsSection(
+                    gallery = event.gallery,
+                    buttons = event.effectiveButtons,
+                    poll = event.poll,
+                    form = event.form,
+                    interactions = interactions,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
         Box(Modifier.padding(12.dp)) { BackButton(onBack) }
+    }
+    if (heroFullscreen) {
+        FullscreenGalleryDialog(
+            images = listOf(PostImage(event.image, event.imageRatio)),
+            initialIndex = 0,
+            onDismiss = { heroFullscreen = false },
+        )
     }
 }

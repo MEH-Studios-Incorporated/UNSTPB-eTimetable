@@ -138,7 +138,7 @@
     <string name="sign_out">Deconectează-te</string>
     <string name="delete_account">Șterge contul</string>
     <string name="delete_account_title">Ștergi contul?</string>
-    <string name="delete_account_text">Contul tău se șterge de pe serverul facultății: numele, emailul, numărul de telefon, grupa sau orele alese și sesizările despre orar. Nu poate fi anulat. Telefonul se deconectează; poți face oricând un cont nou.</string>
+    <string name="delete_account_text">Contul tău se șterge de pe serverul facultății: numele, emailul, numărul de telefon, grupa sau orele alese, sesizările despre orar, voturile din sondaje și răspunsurile la formulare. Nu poate fi anulat. Telefonul se deconectează; poți face oricând un cont nou.</string>
     <string name="delete_account_confirm">Șterge contul</string>
     <string name="delete_account_sign_in">Sesiunea ta a expirat. Conectează-te din nou, apoi șterge contul.</string>
     <string name="cancel">Anulează</string>
@@ -182,7 +182,7 @@
     <string name="about">Despre aplicație</string>
     <string name="version">Versiunea %1$s</string>
     <string name="privacy_title">Confidențialitate</string>
-    <string name="privacy_text">Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele alese, limba și, cât timp ești conectat, tokenul de notificări al telefonului. Anunțurile și evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la Google, care transmite titlul și primele rânduri. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile orei. Nu păstrează locația, contactele sau date despre utilizare. Poți șterge contul oricând, din profil; odată cu el se șterg și sesizările tale.</string>
+    <string name="privacy_text">Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele alese, limba și, cât timp ești conectat, tokenul de notificări al telefonului. Anunțurile și evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la Google, care transmite titlul și primele rânduri. Păstrează și voturile din sondaje și răspunsurile la formulare. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile orei; dacă răspunzi la un formular care nu e anonim, personalul vede numele și emailul tău lângă răspunsuri. Nu păstrează locația, contactele sau date despre utilizare. Poți șterge contul oricând, din profil; odată cu el se șterg sesizările, voturile din sondaje și răspunsurile la formulare.</string>
     <string name="faima_site">Site-ul FAIMA</string>
     <string name="meh_site">mehstudios.net</string>
     <string name="copyright_rights">© 2026. Toate drepturile rezervate.</string>
@@ -311,4 +311,49 @@
     <string name="report_problem_body">Ce s-a întâmplat și ce te așteptai să se întâmple?\n\n\n---\neTimetable %1$s, Android %2$s, %3$s</string>
     <string name="licenses">Licențe open source</string>
     <string name="licenses_intro">eTimetable folosește aceste biblioteci și fonturi open source. Atinge una ca să-i citești licența.</string>
+
+    <string name="post_has_poll">Sondaj</string>
+    <string name="post_has_form">Formular</string>
+    <string name="gallery_photo_desc">Imaginea %1$d din %2$d</string>
+    <string name="poll_title">Sondaj</string>
+    <string name="poll_vote">Votează</string>
+    <string name="poll_change_vote">Schimbă votul</string>
+    <string name="poll_vote_saved">Votul tău a fost înregistrat. Îl poți schimba cât timp sondajul este deschis.</string>
+    <string name="poll_anonymous_hint">Voturile sunt anonime.</string>
+    <string name="poll_results_hidden">Rezultatele nu sunt afișate pentru acest sondaj.</string>
+    <string name="poll_closed">Sondajul s-a închis.</string>
+    <plurals name="poll_votes_count">
+        <item quantity="one">%1$d vot</item>
+        <item quantity="few">%1$d voturi</item>
+        <item quantity="other">%1$d de voturi</item>
+    </plurals>
+    <string name="poll_offline_hint">Ești fără internet. Conectează-te pentru a vota sau a-ți schimba opțiunea.</string>
+    <string name="form_title_default">Formular</string>
+    <string name="form_submit_default">Trimite</string>
+    <string name="form_submitted_title">Răspuns trimis</string>
+    <string name="form_submitted_hint">Formularul poate fi completat o singură dată.</string>
+    <string name="form_anonymous_hint">Formular anonim: personalul vede răspunsurile fără numele și emailul tău.</string>
+    <string name="form_named_hint">Personalul va vedea numele și emailul tău lângă răspunsuri.</string>
+    <string name="form_draft_saved">Răspunsurile se salvează automat pe telefon până le trimiți.</string>
+    <string name="form_required_error">Completează toate întrebările obligatorii.</string>
+    <string name="form_closed">Formularul s-a închis.</string>
+    <string name="form_offline_hint">Ești fără internet. Răspunsurile tale rămân salvate pe telefon; conectează-te pentru a le trimite.</string>
+    <string name="tablet_select_announcement">Alege un anunț din listă pentru a-l citi.</string>
+    <string name="tablet_select_event">Alege un eveniment din listă pentru a-i vedea detaliile.</string>
+    <string name="tablet_select_subject">Alege o materie din listă pentru a-i vedea orele.</string>
+    <string name="tablet_select_professor">Alege un profesor din listă pentru a-i vedea programul.</string>
+    <string name="forgot_password">Ai uitat parola?</string>
+    <string name="reset_password_title">Resetare parolă</string>
+    <string name="reset_send_code">Trimite codul</string>
+    <string name="reset_code_sent">Dacă există un cont cu acest email, am trimis un cod din 6 cifre.</string>
+    <string name="reset_code">Cod din 6 cifre</string>
+    <string name="reset_new_password">Parolă nouă</string>
+    <string name="reset_confirm_button">Schimbă parola</string>
+    <string name="reset_success">Parola a fost schimbată. Conectează-te cu noua parolă.</string>
+    <string name="back_to_sign_in">Înapoi la conectare</string>
+    <string name="error_invalid_reset_code">Codul este greșit sau a expirat. Cere un cod nou.</string>
+    <string name="password_reset_unavailable_title">Resetare parolă</string>
+    <string name="password_reset_unavailable_hint">Resetarea prin email nu este activată pe acest server. Contactează secretariatul FAIMA pentru resetarea parolei.</string>
+    <string name="password_reset_unknown_hint">Nu am putut verifica dacă resetarea prin email este activată pe server. Conectează-te la internet și încearcă din nou, sau contactează secretariatul FAIMA.</string>
+    <string name="ok">OK</string>
 </resources>

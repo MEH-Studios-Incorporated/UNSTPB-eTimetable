@@ -31,25 +31,26 @@ for everyone.
 
 | # | Item | Where it stands |
 | --- | --- | --- |
-| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | In progress: the Android app on an emulator, first round on 12 December 2026. Done: "Delete account" in the Android app's profile and at `/sterge-contul` on the server (Google Play requires both). Fixed so far: the offline bar over the status bar, the weekday capital mid-sentence, no message when the server is down, Back on the group page, the table layout with a large font, the dashboard's week on a weekend. Open findings and what is still to test are listed below. |
+| B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | In progress: the Android app on an emulator, first round on 12 December 2026. Done: "Delete account" in the Android app's profile and at `/sterge-contul` on the server (Google Play requires both). Fixed so far: the offline bar over the status bar, the weekday capital mid-sentence, no message when the server is down, Back on the group page, the table layout with a large font, the dashboard's week on a weekend. Since then (#58): optional password reset by email (`ETT_SMTP_*`) and a tablet layout (600 dp and wider). Open findings and what is still to test are listed below. |
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Researched on 13 December 2026 in `feature-research.md`. Suggested, in order: alerts when a student's own class changes, optional class reminders, the exam schedule, one-off cancellations, and a page with the year's weeks and breaks. Open: the maintainer's and FAIMA's choice, and four questions for FAIMA listed there. |
-| B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Partly there: one picture per event, Markdown text, one link, drafts and a live preview. No galleries, buttons, forms or polls. |
-| B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the import wizard, the week grid editor and the compose pages. Needs a review with a non-technical eye. |
-| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Tested on 13 December 2026 with `tools/fault-proxy.py`; the sync now fetches each part on its own and the bar names the parts that failed. Results and the options for a second address or source are in `sync-failures.md`. Open: the maintainer's choice among them (we suggest a second address for the same server first). |
+| B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Implemented: image galleries (up to 8 photos), custom action buttons, polls (vote changes while open, anonymous totals, partial results hidden by default), one-time forms with auto-saved local drafts and optional anonymity (`support` blocked from individual answers), plus compose Markdown toolbar and live phone preview. |
+| B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Implemented: IPv6 loopback formatting (`::1`), Romanian column mapping descriptions, Excel `.xlsx` import hint, readable audience formatting, before/after bulk-edit diff preview, calendar break validation, and simpler compose hints. |
+| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Done (#56 + multi-address fallback): sync fetches each part independently, and Option 1 (`ETT_FALLBACK_URLS` -> `fallbackAddresses` in `/api/v1/health`) triggers immediate verified failover on full sync failure. The maintainer chose option 1 on 2026-12-13. |
 
 ## B1 findings
 
 From the first round, Android emulator (API 37, 1080 x 2400), Romanian
 and English, light and dark, against the development server's seed data.
 
-Open:
+Closed on this branch:
 
-- The app has no "forgot password"; students go to the secretariat. A
-  reset by email needs the server to send mail (an SMTP server the
-  university provides, set in `deploy/.env.example`), which is a new
-  outside connection and needs the maintainer's decision first.
-- On a tablet the app keeps a phone's width (600 dp, centred); a layout
-  that uses the width (two columns, a wider week table) is not designed.
+- Student self-service password reset via optional SMTP (`ETT_SMTP_*`) with
+  a 6-digit code flow and a secretariat fallback notice when disabled. The
+  maintainer approved the mail server as an outside connection on
+  2026-12-13 (`AGENTS.md`, section 1).
+- Tablet layout for screens >= 600 dp: left `NavigationRail`, timetable up
+  to 1200 dp wide, two-column master-detail on Subjects, Professors,
+  Announcements and Events.
 
 Fixed in the third round: the About page (terms of use, report a problem,
 open source licenses), a web page to delete an account, the English tab
@@ -99,21 +100,20 @@ should), the forms were sent bad dates, times, groups, weeks and links
 (each answers with a message saying what is wrong), and two-step sign-in
 was turned on and off, with a wrong code, a backup code and a reused one.
 
-Fixed in this round:
+Fixed in this round and the B4 pass:
 
 - The dashboard saved a semester of any length; it now refuses one over a
-  year. The development seed keeps its 17 months.
+  year. The development seed keeps its 17 months. Calendar break validation
+  also refuses breaks where `end < start`.
 - Eight search boxes and the timetable file input had no label for screen
-  readers.
+  readers; filter dropdowns and import controls were labelled.
 - The Students page counted an Erasmus student's picks as "ore".
-- An activity's Grupe field shows a series course as the series code
-  (`iedeee-4-e`) with nothing saying what that is; the hint now does.
+- An activity's Grupe field and subject/bulk/schedule views now format
+  renamed groups, half-groups and series clearly and provide audience
+  suggestions.
 - The development server left out the support account and showed push as
   off even when it was on.
-
-Open:
-
-- Sessions and sign-ins show a local IPv6 address in its long form
-  (`0:0:0:0:0:0:0:1`). Only a browser on the server's own machine gets
-  there over IPv6 loopback, so it shows up mostly in development.
-- The review with a non-technical eye that the B4 row asks for.
+- Sessions and sign-ins format IPv6 loopback (`::1`) and compress IPv6
+  addresses per RFC 5952 without DNS lookups.
+- Import step 1/2, bulk edit previews (before -> after diff table) and
+  closed report redirects were clarified for non-technical staff.

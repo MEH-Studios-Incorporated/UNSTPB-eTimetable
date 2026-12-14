@@ -50,6 +50,9 @@ import net.mehstudios.etimetable.android.ui.components.BrandBar
 import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.MarkdownText
 import net.mehstudios.etimetable.android.ui.components.PageBar
+import net.mehstudios.etimetable.android.ui.components.PostAttachmentsSection
+import net.mehstudios.etimetable.android.ui.components.PostInteractionCallbacks
+import net.mehstudios.etimetable.android.ui.components.PostMetaBadges
 import net.mehstudios.etimetable.android.ui.components.RefreshBox
 import net.mehstudios.etimetable.android.ui.components.SectionHeading
 import net.mehstudios.etimetable.android.ui.components.longLabel
@@ -195,6 +198,7 @@ private fun AnnouncementRow(stored: StoredAnnouncement, modifier: Modifier, onCl
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                PostMetaBadges(hasPoll = a.poll != null, hasForm = a.form != null)
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
@@ -203,7 +207,12 @@ private fun AnnouncementRow(stored: StoredAnnouncement, modifier: Modifier, onCl
 
 /** One announcement in full; opening it marks it read. */
 @Composable
-fun AnnouncementScreen(announcement: Announcement, markRead: () -> Unit, onBack: () -> Unit) {
+fun AnnouncementScreen(
+    announcement: Announcement,
+    interactions: PostInteractionCallbacks,
+    markRead: () -> Unit,
+    onBack: () -> Unit,
+) {
     LaunchedEffect(announcement.id) { markRead() }
     Column(Modifier.fillMaxSize()) {
         PageBar(stringResource(R.string.page_announcement), onBack)
@@ -221,6 +230,14 @@ fun AnnouncementScreen(announcement: Announcement, markRead: () -> Unit, onBack:
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 MarkdownText(announcement.body)
+                PostAttachmentsSection(
+                    gallery = announcement.images,
+                    buttons = announcement.buttons,
+                    poll = announcement.poll,
+                    form = announcement.form,
+                    interactions = interactions,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
     }
