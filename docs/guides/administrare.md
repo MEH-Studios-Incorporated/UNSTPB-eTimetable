@@ -430,11 +430,12 @@ redesenează fără să publice nimic. Din secțiunile opționale poți adăuga:
 - galerie de imagini (până la 8 fotografii, JPEG sau PNG de cel mult 8 MB);
 - butoane cu link (până la 5, cu un buton principal evidențiat);
 - sondaj (studenții își pot schimba votul cât timp e deschis; voturile sunt
-  anonime în panou, iar rezultatele parțiale sunt ascunse studenților dacă
-  nu bifezi afișarea lor);
+  anonime în panou, iar studenții văd totalurile doar dacă bifezi afișarea
+  lor);
 - formular cu întrebări scurte, lungi sau cu variante (se trimite o singură
-  dată și poate fi marcat anonim; contul **Suport** vede doar numărul total
-  de răspunsuri).
+  dată și poate fi marcat anonim; după primul răspuns, un formular anonim nu
+  mai poate fi făcut nominal; contul **Suport** vede doar numărul total de
+  răspunsuri).
 
 Un anunț sau eveniment cu sondaj ori formular are butonul **Rezultate** în
 tabelul principal, cu graficul voturilor și export CSV al răspunsurilor la
@@ -453,7 +454,8 @@ imagine și titlul dedesubt. Pagina din panou are un tabel cu două file,
 primele), cu o miniatură a imaginii. **Eveniment nou** deschide pagina de
 scris, cu telefonul alături ca la anunțuri: **Card** arată cardul din listă,
 **Pagină** arată pagina evenimentului, cu imaginea care se pierde în fundal
-sub titlu. Formularul cere:
+sub titlu. Ca la anunțuri, poți adăuga galerie (imaginea principală și încă
+până la 8), butoane, sondaj și formular. Formularul cere:
 
 - titlul, care apare sub imagine;
 - imaginea, JPEG sau PNG de cel mult 8 MB. Serverul o micșorează la cel mult

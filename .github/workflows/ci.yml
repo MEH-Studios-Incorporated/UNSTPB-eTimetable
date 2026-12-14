@@ -28,6 +28,16 @@ jobs:
         run: python3 -m py_compile tools/faima-timetable/*.py
       - name: Check JavaScript syntax
         run: for f in tools/render-mockups/*.mjs tools/render-mockups/*.js; do node --check "$f"; done
+      - name: Every setting in deploy/.env.example reaches the Docker install
+        run: |
+          missing=0
+          for var in $(sed -n 's/^\(ETT_[A-Z_]*\)=.*/\1/p' deploy/.env.example); do
+            if ! grep -q "\${$var[:}]" deploy/docker-compose.yml; then
+              echo "deploy/docker-compose.yml does not use $var"
+              missing=1
+            fi
+          done
+          exit "$missing"
       - name: Release notes dry run
         run: |
           mkdir -p build

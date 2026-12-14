@@ -33,16 +33,16 @@ for everyone.
 | --- | --- | --- |
 | B1 | A full QA pass of every page and function, in depth: bugs, failure points, and UI that is hard to understand and can be made easier. Nothing skipped. | In progress: the Android app on an emulator, first round on 12 December 2026. Done: "Delete account" in the Android app's profile and at `/sterge-contul` on the server (Google Play requires both). Fixed so far: the offline bar over the status bar, the weekday capital mid-sentence, no message when the server is down, Back on the group page, the table layout with a large font, the dashboard's week on a weekend. Since then (#58): optional password reset by email (`ETT_SMTP_*`) and a tablet layout (600 dp and wider). Open findings and what is still to test are listed below. |
 | B2 | Research features that can be added without crowding the app's main job, the timetable. | Researched on 13 December 2026 in `feature-research.md`. Suggested, in order: alerts when a student's own class changes, optional class reminders, the exam schedule, one-off cancellations, and a page with the year's weeks and breaks. Open: the maintainer's and FAIMA's choice, and four questions for FAIMA listed there. |
-| B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Implemented: image galleries (up to 8 photos), custom action buttons, polls (vote changes while open, anonymous totals, partial results hidden by default), one-time forms with auto-saved local drafts and optional anonymity (`support` blocked from individual answers), plus compose Markdown toolbar and live phone preview. |
-| B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Implemented: IPv6 loopback formatting (`::1`), Romanian column mapping descriptions, Excel `.xlsx` import hint, readable audience formatting, before/after bulk-edit diff preview, calendar break validation, and simpler compose hints. |
-| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Done (#56 + multi-address fallback): sync fetches each part independently, and Option 1 (`ETT_FALLBACK_URLS` -> `fallbackAddresses` in `/api/v1/health`) triggers immediate verified failover on full sync failure. The maintainer chose option 1 on 2026-12-13. |
+| B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Done on Android and the dashboard (#58): up to 8 pictures per post, buttons, polls (students see totals only when staff allow it) and one-time forms, optionally anonymous, with a results table and CSV export; the support account sees only counts. iOS waits for the app. |
+| B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the fixes in #55 and #58 (plainer import wording, the bulk-edit preview, break dates checked, renamed groups shown by their current code). Still open: a review by someone without technical knowledge. |
+| B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Done (#56, #58): the sync fetches each part on its own, and when every part fails the app tries the server's other addresses (`ETT_FALLBACK_URLS`, sent as `fallbackAddresses` in `/api/v1/health`), only over HTTPS and only to the same server. The maintainer chose this option on 2026-12-13. |
 
 ## B1 findings
 
 From the first round, Android emulator (API 37, 1080 x 2400), Romanian
 and English, light and dark, against the development server's seed data.
 
-Closed on this branch:
+Closed in #58:
 
 - Student self-service password reset via optional SMTP (`ETT_SMTP_*`) with
   a 6-digit code flow and a secretariat fallback notice when disabled. The
@@ -89,6 +89,9 @@ Still to test: iOS, once the app exists. The dashboard's QA is B4.
 - A5, documentation: #47.
 - A6, the IT role, the Server page and the reset from the machine: #48.
 - A7, the support account we operate: #51.
+- B2, feature research: #57.
+- B3, rich announcements and events: #58.
+- B5, sync failure tests and fallback addresses: #56, #58.
 
 ## B4 findings
 
@@ -108,9 +111,9 @@ Fixed in this round and the B4 pass:
 - Eight search boxes and the timetable file input had no label for screen
   readers; filter dropdowns and import controls were labelled.
 - The Students page counted an Erasmus student's picks as "ore".
-- An activity's Grupe field and subject/bulk/schedule views now format
-  renamed groups, half-groups and series clearly and provide audience
-  suggestions.
+- An activity's Grupe field and the subject, bulk-edit and schedule views
+  showed old codes for renamed groups, half-groups and series; they now
+  show the current code and suggest groups as you type.
 - The development server left out the support account and showed push as
   off even when it was on.
 - Sessions and sign-ins format IPv6 loopback (`::1`) and compress IPv6

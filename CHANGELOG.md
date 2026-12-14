@@ -6,8 +6,8 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
-- Announcements and events can carry up to 8 pictures (shown full screen
-  on Android), action buttons, a poll and a form. Students can change their
+- Announcements can carry up to 8 pictures and events a cover picture and
+  8 more (shown full screen on Android), action buttons, a poll and a form. Students can change their
   vote while a poll is open; staff see only the totals, and students see
   them only when staff turn that on. A form is answered once, and the app
   keeps a draft of the answers on the phone until it is sent. Staff see
@@ -32,6 +32,9 @@ Each section is also the text of the matching GitHub release.
   Romanian and English; the choice is kept in a cookie. Audit entries stay
   in Romanian. The app's first-run screen has a language switch too.
 - Password fields on the web have a button that shows the password.
+- Announcement pictures are downloaded during the sync, so they show
+  offline too. Compose pages take several photos at once and can remove
+  or reorder them before publishing.
 - A page on the server for deleting an account without the app, at
   `/sterge-contul`, linked from the public page's privacy note and footer.
   It asks for the account's email and password; Google Play needs this
@@ -290,6 +293,9 @@ Each section is also the text of the matching GitHub release.
 
 ### Changed
 
+- The CSV exports of timetable reports and form answers give times in
+  faculty time, as the dashboard shows them (`2026-12-14 20:37:54`),
+  instead of UTC.
 - The timetable import explains each column in plainer Romanian and
   mentions `.xlsx` files. The calendar refuses a break that ends before it
   starts. Bulk edits show each class before and after the change before
@@ -315,8 +321,6 @@ Each section is also the text of the matching GitHub release.
   schimbată".
 - The onboarding chips show a choice with a blue outline, like the cards
   above them, instead of a grey fill.
-- On a tablet the app keeps a phone's width, centred, instead of
-  stretching cards and text across the screen.
 - In Romanian the offline bar says "Fără internet" instead of "Offline".
 - A group's page in the dashboard holds its settings; its week opens in
   Gestionare orar, the one week view with the editing panel.
@@ -338,8 +342,9 @@ Each section is also the text of the matching GitHub release.
   with the faculty, the university and support. The page is always light,
   uses FAIMA's colours and a laurel wreath after its seal, and fits a 390 px
   phone screen.
-- The public page always opens in Romanian; English is one tap away on
-  the EN switch. It used to follow the browser's language.
+- The public page opens in Romanian unless the visitor chose English
+  before; English is one tap away on the EN switch. It used to follow the
+  browser's language.
 - The browser tab of the public page and of the dashboard shows the FAIMA
   seal in white on dark, as on the app's icon, instead of the small black
   seal.
@@ -377,7 +382,8 @@ Each section is also the text of the matching GitHub release.
   other open reports about the same class, and the actions. The list can
   be searched, filtered by semester and exported as CSV.
 - A dashboard error, a missing page or a page for administrators only now
-  shows a short page in Romanian instead of JSON or a blank screen.
+  shows a short page in the dashboard's language instead of JSON or a
+  blank screen.
 - The app stays in portrait when the phone is turned.
 - Password fields on Android have a show or hide control. The password and
   confirmation fields are controlled separately when creating an account.
@@ -395,6 +401,9 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- An update on Windows could stop halfway and put the old version back
+  when the server process ended on its own while the installer was
+  stopping it ("Cannot find a process with the process identifier").
 - The dashboard's session and sign-in lists showed the local address as
   `0:0:0:0:0:0:0:1` and other IPv6 addresses in full; they now show `::1`
   and the short form.

@@ -84,7 +84,8 @@ the allowance. A rate-limited response includes `Retry-After` in seconds.
 We ship the server; we do not host it. UNSTPB decides where it runs and
 starts it with `deploy/docker-compose.yml`. Everything it needs comes from
 environment variables listed in `deploy/.env.example`: database, public URL,
-admin bootstrap account, push credentials. During development each of us
+fallback addresses, admin bootstrap account, push credentials and an
+optional mail server for password reset codes. During development each of us
 runs it locally with the same compose file. Nothing runs on MS:NET
 infrastructure.
 
@@ -141,8 +142,10 @@ The app syncs when opened, after a push, when the student pulls down on
 the timetable, the announcements or the events, and periodically in the
 background (WorkManager on Android, background refresh on iOS). The
 timetable, the announcements, the events and the profile are each fetched
-on their own, so one that fails does not hold back the others; what was
-tested and the options for a second address are in `sync-failures.md`.
+on their own, so one that fails does not hold back the others. When every
+part fails, the app tries the server's fallback addresses
+(`ETT_FALLBACK_URLS`, at most once every 5 minutes) and syncs once more.
+What was tested is in `sync-failures.md`.
 
 ## Accounts
 

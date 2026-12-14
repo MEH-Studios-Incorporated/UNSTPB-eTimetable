@@ -219,8 +219,10 @@ built with another address forgets the one it learned.
 
 ## Student password reset email (SMTP)
 
-Student self-service password resets are optional and off until `ETT_SMTP_HOST`
-and `ETT_SMTP_FROM` are set. When set, the server connects directly over SMTP
+Student self-service password resets are optional and on once `ETT_SMTP_HOST`
+is set. `ETT_SMTP_FROM` may stay empty when `ETT_SMTP_USER` is an email
+address, and `ETT_SMTP_USER` and `ETT_SMTP_PASSWORD` are set together or not
+at all; otherwise the server refuses to start. When set, the server connects directly over SMTP
 (`starttls` on 587 by default, `ssl` on 465 or `none` on 25) to send 6-digit
 reset codes valid for 15 minutes, revoking existing student sessions once a
 password is changed. An account gets at most 3 codes and 5 wrong codes an
@@ -430,6 +432,7 @@ the proxy's 443 needs to be open). Out:
 | To | For | Without it |
 | --- | --- | --- |
 | `oauth2.googleapis.com`, `fcm.googleapis.com` | Push notifications, when `ETT_FCM_SERVICE_ACCOUNT` is set | No notifications; everything else works |
+| The mail server in `ETT_SMTP_HOST` | Password reset codes, when `ETT_SMTP_HOST` is set | Students reset their password at the secretariat |
 | `api.github.com`, `github.com`, `codeload.github.com` | Finding and downloading a new release | No automatic updates |
 | `services.gradle.org`, `plugins.gradle.org`, `repo.maven.apache.org`, `dl.google.com` | Building an update without Docker | The update fails and the old version keeps running |
 | `ghcr.io`, Docker Hub | Pulling the image, and the base images for building one | No install or update with Docker |

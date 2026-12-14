@@ -132,7 +132,17 @@ Poll vote and form response
   submission per student (`UNIQUE(form_id, student_id)`). Forms marked
   anonymous clear student details when shown or exported in the dashboard,
   and the built-in support account sees only the total response count. Both
-  tables cascade on student deletion.
+  tables cascade on student deletion. Poll and form ids live in the post's
+  `attachments` (JSONB, indexed by V16); the server gives a post a new id
+  when another post already uses the one it was sent, and a form that has
+  answers stays anonymous.
+
+Password reset
+: `student_password_reset`, one row per student: the SHA-256 of the
+  6-digit code, its expiry (15 minutes), and for the current hour the
+  start of the window, the codes sent (at most 3) and the wrong guesses
+  (at most 5). A new code does not reset the hour's counts. Deleted with
+  the student, and on a successful reset.
 
 Compose draft
 : id, kind (announcement or event), the compose form's fields as JSON (an
@@ -213,9 +223,11 @@ schema, and run `./gradlew :shared:generateCommonMainEtimetableDatabaseSchema`
 before the change to keep `databases/N.db`, the old schema.
 `:shared:verifySqlDelightMigration`, which CI runs, checks that every `.db`
 plus its migrations gives the current schema. Version 1 is the first
-release; version 2 added the events, version 3 the change notes. Neither
-2 nor 3 has been released, so there is no `databases/2.db`; `1.db` with
-`1.sqm` and `2.sqm` is what `verifySqlDelightMigration` checks.
+release; version 2 added the events, version 3 the change notes, version
+4 the poll, form and form draft caches (and forgets the events ETag, so
+events saved by an older app are downloaded whole). None of 2 to 4 has
+been released, so there is only `databases/1.db`; it with `1.sqm`,
+`2.sqm` and `3.sqm` is what `verifySqlDelightMigration` checks.
 
 The sample semester used by the tests is in
 `shared/src/commonTest/.../SampleData.kt`: invented names on FAIMA's code
@@ -231,11 +243,11 @@ formats, with Wednesday 28 October 2026 in week 5, as on the mockups.
 | `GET /api/v1/events` | Events that end less than 60 days ago, earliest first. `ETag` for caching. |
 | `GET /api/v1/images/<hash>.jpg` | A post picture, `Cache-Control: public, max-age=31536000, immutable`. |
 | `POST /api/v1/auth/signup`, `/login`, `/logout` | Session token. |
-| `POST /api/v1/auth/password-reset/request`, `/confirm` | Optional SMTP 6-digit password reset (`503` when SMTP is off, otherwise `204`). |
+| `POST /api/v1/auth/password-reset/request`, `/confirm` | Optional SMTP 6-digit password reset. `/request` answers `204` whether or not the email has an account, `503` when SMTP is off, and shares the sign-in limit of 10 a minute. `/confirm` answers `422` with `invalid_reset_code` or `weak_password`. |
 | `GET`, `PUT /api/v1/me` | The student's profile. Erasmus picks are checked for overlaps. `PUT` answers with the profile as stored: classes an import removed since the last save are dropped from it, and an old group that an import removed is kept until the student picks another. |
 | `DELETE /api/v1/me` | Deletes the account and everything stored for it, including reports, poll votes and form responses. |
 | `GET /api/v1/polls/{pollId}`, `PUT /vote` | Current poll state (counts empty unless `showResults` is true) and vote save/change while open (`410` once closed). |
-| `GET /api/v1/forms/{formId}/me`, `POST /responses` | Current student's form submission state and one-time submit (`409` on duplicate, `410` once closed, `422` on validation failure). |
+| `GET /api/v1/forms/{formId}/me`, `POST /responses` | Current student's form submission state and one-time submit (`201`; `409` on duplicate, `410` once closed, `422` on validation failure). An unknown poll or form is `404`. |
 | `POST /api/v1/timetable-reports` | Signed-in student submits `semesterId`, `activityId`, `description`; returns `201` with the report `id`. |
 | `PUT`, `DELETE /api/v1/me/push-tokens/<token>` | Register or remove a device. |
 

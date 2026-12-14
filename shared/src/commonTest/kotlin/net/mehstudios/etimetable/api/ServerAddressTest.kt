@@ -130,4 +130,15 @@ class ServerAddressTest {
         val clearedFailover = at(backup to health("A")).failover(learned)
         assertEquals(emptyList(), clearedFailover.fallbacks)
     }
+
+    @Test
+    fun aFallbackWithoutItsOwnListKeepsTheOthers() = runTest {
+        val b = "https://b.faima.test"
+        val c = "https://c.faima.test"
+        val learned = KnownAddress(serverId = "A", fallbacks = listOf(b, c))
+        // b names the built address as the server's own and lists nothing: an older image, or no ETT_FALLBACK_URLS there
+        val onB = at(b to health("A", address = built)).failover(learned)
+        assertEquals(b, at().current(onB))
+        assertEquals(listOf(c), onB.fallbacks)
+    }
 }
