@@ -462,12 +462,17 @@ class ImportWizardTest {
         val admin = Admin(account.id, account.email, AdminRole.ADMIN)
         val (_, expired) = services.apiTokens.create(
             "Vechi",
-            SCOPE_TIMETABLE_WRITE,
+            setOf(SCOPE_TIMETABLE_WRITE),
             Clock.System.now() - 1.hours,
             admin,
         )
         assertNull(services.apiTokens.authenticate(expired))
-        val (_, valid) = services.apiTokens.create("Nou", SCOPE_TIMETABLE_WRITE, Clock.System.now() + 1.hours, admin)
+        val (_, valid) = services.apiTokens.create(
+            "Nou",
+            setOf(SCOPE_TIMETABLE_WRITE),
+            Clock.System.now() + 1.hours,
+            admin,
+        )
         assertNotNull(services.apiTokens.authenticate(valid))
         val past = browser.submitForm(
             "/admin/api-tokens",

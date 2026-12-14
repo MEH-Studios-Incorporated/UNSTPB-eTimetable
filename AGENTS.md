@@ -55,6 +55,10 @@ Product rules that are easy to get wrong:
   Argon2id verifier of that password is in the source, so the public repo
   leaks no usable secret. This is the only built-in account, and the only
   exception to "no hard-coded accounts" above.
+- API tokens, which AI agents use (`docs/agent-api.md`), follow the same
+  line: no tool returns a student's name, email or phone number, because
+  what an agent reads goes to the company that runs its model. A new tool
+  keeps it so, and `AgentApiTest` checks it.
 - Design: the Multimedia Entertainment Hub palette (mehstudios.net), adapted
   to FAIMA's colors. The web prototype FAIMA showed us tells which screens
   exist, not how they look; do not copy its layout. The timetable view takes

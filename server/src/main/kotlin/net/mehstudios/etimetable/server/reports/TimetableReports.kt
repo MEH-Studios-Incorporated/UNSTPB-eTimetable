@@ -240,7 +240,8 @@ class TimetableReports(private val db: DataSource) {
     }
 
     /** An already reviewed report cannot be silently overwritten by another editor. */
-    suspend fun review(id: UUID, status: ReportStatus, adminId: UUID): Boolean {
+    /** [adminId] is null when an API token closes it; the audit log names the token. */
+    suspend fun review(id: UUID, status: ReportStatus, adminId: UUID?): Boolean {
         require(status != ReportStatus.OPEN)
         return db.transaction { c ->
             c.update(

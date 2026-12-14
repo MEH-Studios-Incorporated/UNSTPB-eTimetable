@@ -103,10 +103,10 @@ Import draft
   deleted when a new one is made and cannot be opened.
 
 API token
-: id, name, scope (`timetable:write` is the only one), SHA-256 of the
-  token, creation time, creator (the email is copied), optional expiry,
-  last use and revocation time. The token itself (`ett_` and 43 characters)
-  is shown once and never stored.
+: id, name, permissions (a list, `docs/agent-api.md`; before V18 a single
+  `scope`), SHA-256 of the token, creation time, creator (the email is
+  copied), optional expiry, last use and revocation time. The token itself
+  (`ett_` and 43 characters) is shown once and never stored.
 
 Announcement
 : id, title, body (Markdown), published at, author (an admin), optional
@@ -256,17 +256,25 @@ Registering a device sends its platform: `{"platform": "android"}` or
 otherwise). More than 10 registrations by one student in an hour get `429`
 with a `Retry-After` header.
 
-The dashboard lives under `/admin` and is not part of the API.
+The dashboard lives under `/admin` and is not part of the API. `/llms.txt`
+and `/robots.txt` tell visiting agents to use the admin API below.
 
 ## Admin API (version 1)
 
-For programs that send the timetable without the browser. Every call needs
-`Authorization: Bearer <token>` with a token from the dashboard's Tokenuri
-API page (`docs/guides/administrare.md`); a missing, unknown, revoked or expired token
-gets `401` with `unauthorized`.
+For AI agents and programs that work without the browser
+(`docs/agent-api.md`). Every call needs `Authorization: Bearer <token>`
+with a token from the dashboard's Tokenuri API page
+(`docs/guides/administrare.md`); a missing, unknown, revoked or expired
+token gets `401` with `unauthorized`, a token without the permission
+`403` with `forbidden`. A token makes at most 60 calls a minute, then
+gets `429`.
 
 | Method and path | What it does |
 | --- | --- |
+| `POST /mcp` | The MCP server (Streamable HTTP): one JSON-RPC message in, one JSON answer out. Handles `initialize`, `ping`, `tools/list` (only the tools the token may call) and `tools/call`; notifications get `202`. `GET /mcp` gets `405`. |
+| `GET /api/admin/v1/tools` | The tools this token may call, with their argument schemas. |
+| `POST /api/admin/v1/tools/<name>` | Runs a tool. Body: its arguments as a JSON object (empty for none). Answer: the tool's result, or an `ApiError` with `400`, `403`, `404` or `409` and a message that says what to change. |
+| `GET /api/admin/v1/openapi.json` | The tools as OpenAPI 3.1. No token needed. |
 | `POST /api/admin/v1/semesters/<id>/timetable` | Body: the timetable as CSV (`text/csv`) or an Excel workbook (`.xlsx`, first sheet), at most 5 MB, the format in `docs/guides/administrare.md`. Needs `timetable:write`. With `?dry_run=true` returns the difference and saves nothing; without it replaces the semester's timetable. |
 
 Columns are matched by name as in the dashboard's import (case and

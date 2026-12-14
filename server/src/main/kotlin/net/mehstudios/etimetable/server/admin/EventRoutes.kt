@@ -372,7 +372,7 @@ private fun FlowContent.eventTable(
  * An event being written. The picture is kept on the server as soon as it is uploaded and
  * travels in the form as [imageHash], since a browser empties a file field on every new page.
  */
-private class EventDraft(
+internal class EventDraft(
     val form: Map<String, String>,
     val imageHash: String?,
     val imageRatio: Float?,

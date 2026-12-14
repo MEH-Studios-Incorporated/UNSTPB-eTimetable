@@ -83,7 +83,9 @@ and looks like something the faculty would put its name on.
   and their holidays, the timetable imported from one spreadsheet (and
   exported back to it), announcements and events with their pictures, polls
   and forms, timetable problem reports, and dashboard accounts with
-  two-step sign-in and a log of every change.
+  two-step sign-in and a log of every change. An AI agent can work with it
+  through MCP at `/mcp`, with a token that cannot see student data
+  (`docs/agent-api.md`).
 - The shared Kotlin code computes timetables, week numbers and clashes, and
   keeps an offline copy on the phone.
 - The iOS app builds on CI and shows the app name from the shared Kotlin

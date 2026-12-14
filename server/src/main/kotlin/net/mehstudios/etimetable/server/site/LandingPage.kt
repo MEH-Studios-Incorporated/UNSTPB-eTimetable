@@ -84,6 +84,7 @@ private fun HTML.landing(t: Texts, ticket: WeekTicket?, semesterName: String?, d
         link(rel = "icon", href = "/static/faima-icon.png") { attributes["type"] = "image/png" }
         link(rel = "apple-touch-icon", href = "/static/faima-icon.png")
         link(rel = "alternate", href = "/?lang=${t.other}") { attributes["hreflang"] = t.other }
+        link(rel = "help", href = "/llms.txt") { attributes["type"] = "text/markdown" }
         style { unsafe { +(BASE_STYLES + SITE_STYLES) } }
     }
     body {

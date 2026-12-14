@@ -144,24 +144,49 @@ Dacă niciun administrator nu se mai poate conecta, IT-ul poate da înapoi
 accesul unui cont de pe calculatorul serverului (vezi `docs/deploy.md`,
 "Lost access to the dashboard"). Fapta apare în jurnal.
 
-### Tokenuri API
+### Tokenuri API și agenți AI
 
-Un program (de exemplu un agent care pregătește orarul) poate trimite
-fișierul cu orarul fără browser. Se identifică cu un token, pe care îl
+Un agent AI (Claude, ChatGPT, Gemini, Copilot și altele) sau un program
+poate lucra cu panoul fără browser: citește orarul, scrie ciorne de
+anunțuri și evenimente, verifică un fișier cu orarul nou, vede problemele
+raportate și rezultatele sondajelor. Se identifică cu un token, pe care îl
 creează un administrator pe pagina **Tokenuri API**:
 
-1. **Token nou**: un nume după care îl recunoști ("Agentul de orar"),
-   drepturile (deocamdată doar `timetable:write`, adică înlocuirea orarului
-   unui semestru) și, opțional, ziua în care expiră.
-2. Tokenul (începe cu `ett_`) apare o singură dată. Copiază-l atunci în
-   programul care îl folosește; serverul păstrează doar amprenta lui
-   SHA-256, așa că nu ți-l mai poate arăta.
-3. Lista arată când a fost creat, de cine, când expiră și când a fost
-   folosit ultima dată. **Revocă** îl oprește pe loc.
+1. **Token nou**: un nume după care îl recunoști ("Asistentul
+   secretariatului"), ziua în care expiră (pagina propune peste 90 de
+   zile) și ce are voie să facă. Sunt bifate din start citirea orarului,
+   ciornele, citirea problemelor raportate și a rezultatelor.
+2. Tokenul (începe cu `ett_`) apare o singură dată, cu instrucțiunile de
+   conectare pentru agenți. Copiază-l atunci; serverul păstrează doar
+   amprenta lui SHA-256, așa că nu ți-l mai poate arăta.
+3. Lista arată ce poate face fiecare token, când a fost creat, de cine,
+   când expiră și când a fost folosit ultima dată. **Revocă** îl oprește
+   pe loc.
 
-Crearea, revocarea și fiecare import făcut cu un token apar în **Jurnal**;
-importul apare sub numele tokenului. Programul trimite același fișier ca la
-import, cu aceeași verificare (vezi `docs/data-model.md`, "Admin API"):
+Ce să bifezi:
+
+- Fără `posts:publish`, agentul scrie doar ciorne. Le găsești în tabul
+  **Ciorne** de la Anunțuri sau Evenimente, cu numele tokenului ca autor,
+  și le publici tu după ce le citești. Cu `posts:publish`, agentul poate
+  publica singur, iar publicarea anunță telefoanele tuturor studenților.
+- `timetable:write` lasă agentul să înlocuiască orarul unui semestru.
+  Agentul vede întâi diferențele, ca la import, dar bifează-l doar dacă
+  ai nevoie.
+- Niciun token nu vede numele, emailurile sau telefoanele studenților,
+  oricum l-ai bifa: ce citește un agent ajunge la firma care îi rulează
+  modelul. Răspunsurile la formulare ajung la agent fără nume.
+
+Agentul se conectează la adresa `https://<server>/mcp`, cu tokenul în
+antetul `Authorization`; pagina tokenului arată comanda pentru Claude Code
+și setările pentru celelalte. Aplicațiile de chat din browser
+(claude.ai, ChatGPT) nu se pot conecta încă direct; merg agenții care
+rulează pe calculator. Detaliile tehnice sunt în `docs/agent-api.md`.
+
+Crearea, revocarea și tot ce schimbă un token apar în **Jurnal**, sub
+numele tokenului.
+
+Un program poate trimite și doar fișierul cu orarul, cu aceeași
+verificare ca la import (vezi `docs/data-model.md`, "Admin API"):
 
 ```
 curl -X POST \
