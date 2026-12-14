@@ -636,6 +636,15 @@ private fun HTML.loginPage(
                 button { +lang.t("Conectează-te", "Sign in") }
             }
             a(href = "/", classes = "back") { +lang.t("Înapoi la pagina aplicației", "Back to app page") }
+            p("hint") {
+                style = "text-align: center"
+                +lang.t(
+                    "Agenții AI nu se conectează aici: folosesc un token API, ",
+                    "AI agents do not sign in here: they use an API token, ",
+                )
+                a(href = "/llms.txt") { +lang.t("vezi /llms.txt", "see /llms.txt") }
+                +"."
+            }
         }
     }
 }

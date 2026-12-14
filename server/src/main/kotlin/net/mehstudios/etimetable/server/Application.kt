@@ -45,9 +45,13 @@ import net.mehstudios.etimetable.server.admin.ComposeDrafts
 import net.mehstudios.etimetable.server.admin.ImportDrafts
 import net.mehstudios.etimetable.server.admin.MachineReset
 import net.mehstudios.etimetable.server.admin.SupportAccount
-import net.mehstudios.etimetable.server.admin.adminApiRoutes
 import net.mehstudios.etimetable.server.admin.adminRoutes
 import net.mehstudios.etimetable.server.admin.respondAdminError
+import net.mehstudios.etimetable.server.agent.AGENT_AUTH
+import net.mehstudios.etimetable.server.agent.AGENT_RATE_LIMIT
+import net.mehstudios.etimetable.server.agent.TokenPrincipal
+import net.mehstudios.etimetable.server.agent.agentRoutes
+import net.mehstudios.etimetable.server.agent.respondTokenMissing
 import net.mehstudios.etimetable.server.announcements.AnnouncementRepository
 import net.mehstudios.etimetable.server.dataset.DatasetRepository
 import net.mehstudios.etimetable.server.db.createDataSource
@@ -280,6 +284,11 @@ fun Application.module(
         status(HttpStatusCode.NotFound, HttpStatusCode.Forbidden) { call, status ->
             if (call.request.path().startsWith("/admin")) call.respondAdminError(status)
         }
+        // the bearer provider's 401 has no body; an agent gets told where a token comes from
+        status(HttpStatusCode.Unauthorized) { call, _ ->
+            val path = call.request.path()
+            if (path == "/mcp" || path.startsWith("/api/admin/v1/")) call.respondTokenMissing()
+        }
     }
     install(RateLimit) {
         // Per client address; behind a reverse proxy that needs ETT_BEHIND_PROXY (docs/deploy.md),
@@ -294,6 +303,11 @@ fun Application.module(
             rateLimiter(limit = 10, refillPeriod = 1.hours)
             requestKey { call -> call.principal<StudentPrincipal>()?.studentId ?: "" }
         }
+        // per API token; inside authenticate(AGENT_AUTH), so only real tokens get a bucket
+        register(AGENT_RATE_LIMIT) {
+            rateLimiter(limit = 60, refillPeriod = 1.minutes)
+            requestKey { call -> call.principal<TokenPrincipal>()?.token?.id ?: "" }
+        }
         register(INTERACTION_RATE_LIMIT) {
             rateLimiter(limit = 60, refillPeriod = 1.minutes)
             requestKey { call -> call.principal<StudentPrincipal>()?.studentId ?: "" }
@@ -302,6 +316,9 @@ fun Application.module(
     install(Authentication) {
         bearer(STUDENT_AUTH) {
             authenticate { credential -> services.accounts.studentFor(credential.token)?.let(::StudentPrincipal) }
+        }
+        bearer(AGENT_AUTH) {
+            authenticate { credential -> services.apiTokens.authenticate(credential.token)?.let(::TokenPrincipal) }
         }
     }
     install(Sessions) {
@@ -318,7 +335,7 @@ fun Application.module(
         siteRoutes(services, downloads)
         deleteAccountRoutes(services)
         apiRoutes(services, publicUrl, fallbackUrls)
-        adminApiRoutes(services)
+        agentRoutes(services, publicUrl)
         adminRoutes(services)
     }
 }

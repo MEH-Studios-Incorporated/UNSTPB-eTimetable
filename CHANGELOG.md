@@ -6,6 +6,16 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- The faculty can connect an AI agent to the dashboard. An administrator
+  makes a token on the API tokens page and ticks what it may do: read the
+  timetable, check and upload a new one, write drafts of announcements
+  and events, publish, read and close timetable problem reports, read
+  poll and form results. Agents connect over MCP at `/mcp` (Claude Code,
+  Cursor, VS Code, Gemini CLI and others) or over plain HTTP, described
+  in `/api/admin/v1/openapi.json`. No token can see students' names,
+  emails or phone numbers, and everything a token changes is in the
+  audit log under its name. `/llms.txt` tells visiting agents how to
+  connect instead of scraping the dashboard.
 - Announcements can carry up to 8 pictures and events a cover picture and
   8 more (shown full screen on Android), action buttons, a poll and a form. Students can change their
   vote while a poll is open; staff see only the totals, and students see

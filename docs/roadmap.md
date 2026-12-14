@@ -36,6 +36,7 @@ for everyone.
 | B3 | Much better Events and Announcements, with more for the faculty to add: pictures, text, links, buttons, forms, polls. | Done on Android and the dashboard (#58): up to 8 pictures per post, buttons, polls (students see totals only when staff allow it) and one-time forms, optionally anonymous, with a results table and CSV export; the support account sees only counts. iOS waits for the app. |
 | B4 | A dashboard that staff without technical knowledge can use for the timetable and events, after the same kind of QA as B1. | Partly there: the fixes in #55 and #58 (plainer import wording, the bulk-edit preview, break dates checked, renamed groups shown by their current code). Still open: a review by someone without technical knowledge. |
 | B5 | Failure-test how the app fetches data from the server, and plan ahead: backups, more than one source or address. | Done (#56, #58): the sync fetches each part on its own, and when every part fails the app tries the server's other addresses (`ETT_FALLBACK_URLS`, sent as `fallbackAddresses` in `/api/v1/health`), only over HTTPS and only to the same server. The maintainer chose this option on 2026-12-13. |
+| B6 | Let an AI agent of FAIMA's choice work with the dashboard. | Done (this branch): tokens with permissions, an MCP server at `/mcp` and the same tools over HTTP, `/llms.txt` for visiting agents (`agent-api.md`). Open: OAuth, so web chat apps (claude.ai, ChatGPT) can connect directly; pictures in agent drafts. |
 
 ## B1 findings
 
@@ -92,6 +93,7 @@ Still to test: iOS, once the app exists. The dashboard's QA is B4.
 - B2, feature research: #57.
 - B3, rich announcements and events: #58.
 - B5, sync failure tests and fallback addresses: #56, #58.
+- B6, agent access to the dashboard: this branch.
 
 ## B4 findings
 

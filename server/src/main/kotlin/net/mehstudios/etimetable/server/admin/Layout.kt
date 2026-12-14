@@ -156,6 +156,8 @@ fun HTML.adminPage(
         meta(charset = "utf-8")
         meta(name = "viewport", content = "width=device-width, initial-scale=1")
         meta(name = "robots", content = "noindex")
+        // for agents that land here: they work through /mcp, described in /llms.txt
+        link(rel = "help", href = "/llms.txt") { attributes["type"] = "text/markdown" }
         title("$pageTitle · eTimetable")
         link(rel = "icon", href = "/static/faima-icon.png") { attributes["type"] = "image/png" }
         style { unsafe { +(BASE_STYLES + ADMIN_STYLES + FEATURE_STYLES.joinToString("\n")) } }
