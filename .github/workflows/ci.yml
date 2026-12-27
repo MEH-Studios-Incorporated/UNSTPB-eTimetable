@@ -356,6 +356,22 @@ jobs:
           xcodegen generate
           xcodebuild -project iosApp.xcodeproj -target iosApp -configuration Debug \
             -sdk iphonesimulator ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - name: Build the Kotlin framework for iPhone
+        run: |
+          ./gradlew :shared:linkDebugFrameworkIosArm64
+          xcodebuild -create-xcframework \
+            -framework shared/build/bin/iosArm64/debugFramework/Shared.framework \
+            -output iosApp/Frameworks/Shared.xcframework
+      - name: Compile the Swift package xtool uses
+        run: |
+          swift build --package-path iosApp --triple arm64-apple-ios17.0 \
+            --sdk "$(xcrun --sdk iphoneos --show-sdk-path)"
+      # Kotlin links it only on a Mac; CONTRIBUTING.md says how to use it on Linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Shared.xcframework
+          path: iosApp/Frameworks/Shared.xcframework
+          if-no-files-found: error
 
   # The required check. A skipped job counts as passed for GitHub, so this
   # job runs always and fails unless every job above succeeded.

@@ -38,3 +38,9 @@ iosApp/iosApp.xcodeproj/
 # FAIMA timetable converter (tools/faima-timetable)
 tools/faima-timetable/.venv/
 __pycache__/
+
+# iOS builds with xtool; the framework comes from CI
+iosApp/.build/
+iosApp/.bsp/
+iosApp/xtool/
+iosApp/Frameworks/
