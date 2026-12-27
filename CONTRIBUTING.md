@@ -22,8 +22,8 @@ You need:
   ignored `local.properties`). Android Studio installs it on first start.
 - For the server image: Docker with the compose plugin.
 - For iOS: a Mac with the current Xcode and XcodeGen
-  (`brew install xcodegen`). Without a Mac you can still work on everything
-  else; CI builds the iOS app on a macOS runner.
+  (`brew install xcodegen`). On Linux, xtool builds the app for an iPhone
+  (see "iOS without a Mac" below). CI builds it on a macOS runner.
 
 The checks CI runs on Linux:
 
@@ -75,6 +75,34 @@ docker compose -f deploy/docker-compose.yml up --build
 # iOS (macOS)
 cd iosApp && xcodegen generate && open iosApp.xcodeproj
 ```
+
+### iOS without a Mac
+
+[xtool](https://github.com/xtool-org/xtool) builds the Swift code on Linux.
+Follow its Linux installation guide, or skip its Apple login and install
+only the SDK: `xtool sdk install Xcode_27.3.xip`. We use xtool 1.27.0 with
+Swift 6.4.4 and Xcode 27.3.
+
+Kotlin links the framework in `shared/` only on a Mac, so CI's `ios` job
+builds it and keeps it as an artifact. Download the one from the last green
+run on `main`, then build:
+
+```sh
+rm -rf iosApp/Frameworks/Shared.xcframework
+gh run download "$(gh run list --workflow ci.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')" \
+  --name Shared.xcframework --dir iosApp/Frameworks/Shared.xcframework
+cd iosApp && xtool dev build
+```
+
+The app is written to `iosApp/xtool/eTimetable.app`. After a change in
+`shared/`, push the branch and download the framework from its own run
+(`--branch your-branch`). `xtool dev` also signs the app and installs it on
+a connected iPhone, which needs an Apple account. There is no iPhone
+simulator on Linux.
+
+`iosApp/Package.swift`, `xtool.yml` and `xtool-Info.plist` are only for
+xtool. Releases use `project.yml`, so a setting changed there may have to
+change in them too.
 
 Push notifications need a Firebase project. Without one everything builds
 and runs, with no push. To try them, register an Android app with the

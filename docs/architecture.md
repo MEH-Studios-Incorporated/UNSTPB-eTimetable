@@ -15,7 +15,9 @@ deploy/       docker-compose.yml and .env.example for running the server
 ```
 
 One Gradle build covers everything except the Xcode project, which links the
-framework `shared/` produces.
+framework `shared/` produces. On Linux, `iosApp/Package.swift` builds the
+same Swift files with xtool, against the framework from CI
+(`CONTRIBUTING.md`, "iOS without a Mac").
 
 ## Stack
 
