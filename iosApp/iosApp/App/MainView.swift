@@ -28,6 +28,12 @@ final class Navigation: ObservableObject {
 
     func open(_ page: Page) { pages[tab, default: []].append(page) }
 
+    /// Over its own list, so Back goes there.
+    func openFromNotification(_ page: Page) {
+        if case .event = page { tab = .events } else { tab = .announcements }
+        pages[tab] = [page]
+    }
+
     func reset() {
         tab = .timetable
         pages = [:]
@@ -77,6 +83,11 @@ struct MainView: View {
                         .tabItem { Label(text("tab_events"), systemImage: "ticket") }
                         .tag(Tab.events)
                 }
+            }
+            .onChange(of: model.tapped, initial: true) { _, page in
+                guard let page else { return }
+                navigation.openFromNotification(page)
+                model.tapped = nil
             }
             .environment(
                 \.changeNotes,

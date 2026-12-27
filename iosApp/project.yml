@@ -25,7 +25,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.mehstudios.etimetable
         PRODUCT_NAME: eTimetable
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        CODE_SIGN_ENTITLEMENTS: AppGroup.entitlements
+        CODE_SIGN_ENTITLEMENTS: App.entitlements
         GENERATE_INFOPLIST_FILE: YES
         # what the INFOPLIST_KEY_ settings cannot say; Xcode merges the two
         INFOPLIST_FILE: Info.plist
@@ -66,7 +66,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.mehstudios.etimetable.widget
-        CODE_SIGN_ENTITLEMENTS: AppGroup.entitlements
+        CODE_SIGN_ENTITLEMENTS: Widget/Widget.entitlements
         CODE_SIGN_IDENTITY[sdk=iphonesimulator*]: "-"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Widget/Info.plist

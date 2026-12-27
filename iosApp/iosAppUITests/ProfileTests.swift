@@ -69,7 +69,7 @@ final class ProfileTests: AppTestCase {
         openAsNewStudent("dana.ios@etimetable.test")
         // without -language, which would win over what is picked; the simulator is in English
         app.terminate()
-        app.launchArguments = []
+        app.launchArguments = ["-askedForPush", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["account"].firstMatch.waitForExistence(timeout: 20))
         app.buttons["account"].firstMatch.tap()

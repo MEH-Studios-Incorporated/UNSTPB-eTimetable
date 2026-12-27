@@ -40,10 +40,22 @@ signup ioana.ios@etimetable.test Ioana
 signup vlad.ios@etimetable.test Vlad
 signup dana.ios@etimetable.test Dana
 signup radu.ios@etimetable.test Radu
+signup elena.ios@etimetable.test Elena
+
+# a test cannot send a notification: it writes one here and this passes it to the simulator
+push_dir=$(mktemp -d)
+while sleep 1; do
+    if [ -s "$push_dir/push.apns" ]; then
+        mv "$push_dir/push.apns" "$push_dir/sent.apns"
+        xcrun simctl push booted net.mehstudios.etimetable "$push_dir/sent.apns" || true
+    fi
+done &
+pusher=$!
+trap 'kill "$gradle" "$pusher" 2>/dev/null || true; rm -rf "$push_dir"' EXIT INT TERM
 
 (cd iosApp && xcodegen generate)
 status=0
-xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+TEST_RUNNER_PUSH_DIR="$push_dir" xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
     -destination "platform=iOS Simulator,name=$device" -derivedDataPath build/ios-derived \
     -resultBundlePath build/ios-ui.xcresult -quiet ARCHS=arm64 || status=$?
 if [ -d build/ios-ui.xcresult ]; then

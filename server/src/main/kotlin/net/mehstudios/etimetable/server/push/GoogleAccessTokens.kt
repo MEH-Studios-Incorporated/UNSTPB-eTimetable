@@ -201,6 +201,6 @@ fun readPkcs8(pem: String): PrivateKey {
 
 private val base64UrlEncoder = Base64.getUrlEncoder().withoutPadding()
 
-private fun base64Url(bytes: ByteArray) = base64UrlEncoder.encodeToString(bytes)
+internal fun base64Url(bytes: ByteArray) = base64UrlEncoder.encodeToString(bytes)
 
 private fun encode(value: String) = URLEncoder.encode(value, Charsets.UTF_8)

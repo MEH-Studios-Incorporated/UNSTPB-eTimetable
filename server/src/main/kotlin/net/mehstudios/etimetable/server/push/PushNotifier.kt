@@ -65,9 +65,21 @@ class PushNotifier(
     /** As [announce], for an event the admin chose to send. */
     fun announce(event: Event, text: String): Job = broadcast("Event", event.id, messageOf(event, text))
 
+    /** A run per platform, so a gateway that refuses its key or stalls does not hold back the other. */
     private fun broadcast(what: String, id: String, data: Map<String, String>): Job = scope.launch {
         if (!enabled) return@launch
-        val devices = tokens.all().filter { it.platform in senders }
+        tokens.all().filter { it.platform in senders }.groupBy { it.platform }.forEach { (platform, devices) ->
+            launch { send(what, id, data, platform, devices) }
+        }
+    }
+
+    private suspend fun send(
+        what: String,
+        id: String,
+        data: Map<String, String>,
+        platform: PushPlatform,
+        devices: List<PushDevice>,
+    ) {
         val permits = Semaphore(PARALLEL_SENDS)
         val results = ConcurrentHashMap<String, PushResult>()
         val finished = try {
@@ -79,9 +91,9 @@ class PushNotifier(
                 }
             }
         } catch (e: NoAccessToken) {
-            // every other phone would get the same answer, so the run stops here
-            log.error("{} {} was not sent: {}", what, id, e.message)
-            return@launch
+            // every other phone of this platform would get the same answer, so the run stops here
+            log.error("{} {} was not sent to {}: {}", what, id, platform, e.message)
+            return
         }
         if (finished == null) {
             log.warn(
@@ -96,10 +108,11 @@ class PushNotifier(
         tokens.forget(gone)
         val failed = results.count { it.value == PushResult.FAILED }
         log.info(
-            "{} {} sent to {} phones, {} gone, {} failed",
+            "{} {} sent to {} {} phones, {} gone, {} failed",
             what,
             id,
             results.size - gone.size - failed,
+            platform,
             gone.size,
             failed,
         )

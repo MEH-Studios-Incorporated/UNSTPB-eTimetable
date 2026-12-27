@@ -272,6 +272,10 @@ private fun FlowContent.settingsCard(setup: ServerSetup, lang: AdminLang = Admin
             } else {
                 setStr
             },
+            "ETT_APNS_KEY" to (
+                c.apns?.let { "${it.keyId}, ${it.teamId}" + if (it.sandbox) " (sandbox)" else "" }
+                    ?: lang.t("goală: fără notificări pe iPhone", "empty: no push notifications on iPhones")
+                ),
             "ETT_SMTP_HOST" to (
                 c.smtp?.let { "${it.host}:${it.port} (${it.tls.name.lowercase()})" }
                     ?: lang.t("goală: fără email resetare parolă", "empty: no password reset email")
@@ -343,6 +347,19 @@ private fun FlowContent.pushCard(setup: ServerSetup, lang: AdminLang = AdminLang
                 } ?: lang.t(
                     "Oprite: lipsește cheia Firebase (ETT_FCM_SERVICE_ACCOUNT). Restul aplicației merge.",
                     "Off: Firebase key is missing (ETT_FCM_SERVICE_ACCOUNT). The rest of the app works normally.",
+                )
+                )
+        }
+        p {
+            +(
+                setup.pushTeam?.let {
+                    lang.t(
+                        "Pe iPhone: pornite, prin echipa Apple $it.",
+                        "On iPhones: enabled, via Apple team $it.",
+                    )
+                } ?: lang.t(
+                    "Pe iPhone: oprite, lipsește cheia Apple (ETT_APNS_KEY).",
+                    "On iPhones: off, the Apple key is missing (ETT_APNS_KEY).",
                 )
                 )
         }
@@ -493,6 +510,7 @@ private fun diagnosticsText(s: ServerState, setup: ServerSetup, lang: AdminLang 
             "ETT_ANDROID_URL = ${shown(c.downloads.android, emptyWord)}",
             "ETT_IOS_URL = ${shown(c.downloads.ios, emptyWord)}",
             "ETT_FCM_SERVICE_ACCOUNT = ${if (c.fcmServiceAccount.isNullOrBlank()) emptyWord else setWord}",
+            "ETT_APNS_KEY = ${if (c.apns == null) emptyWord else setWord}",
             "ETT_ADMIN_EMAIL = ${shown(c.firstAdminEmail, emptyWord)}",
             "ETT_ADMIN_PASSWORD = ${if (c.firstAdminPassword.isNullOrBlank()) emptyWord else setWord}",
         )
@@ -518,6 +536,11 @@ private fun diagnosticsText(s: ServerState, setup: ServerSetup, lang: AdminLang 
             "${lang.t("Notificări", "Notifications")}: " +
                 (
                     setup.pushProject?.let { lang.t("pornite ($it)", "enabled ($it)") }
+                        ?: lang.t("oprite", "off")
+                    ) +
+                "; iPhone: " +
+                (
+                    setup.pushTeam?.let { lang.t("pornite ($it)", "enabled ($it)") }
                         ?: lang.t("oprite", "off")
                     ),
         )

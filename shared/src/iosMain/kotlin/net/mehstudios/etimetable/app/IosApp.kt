@@ -16,8 +16,18 @@ import platform.Foundation.NSLog
 import platform.Foundation.NSNumber
 import platform.Foundation.NSUserDefaults
 
-/** The objects the whole iOS app shares, created once by the Swift app. */
-class IosApp(builtAddress: String, appVersion: String, session: SessionStore, isOnline: () -> Boolean) {
+/**
+ * The objects the whole iOS app shares, created once by the Swift app. [pushToken] is null
+ * until Apple has given the phone one.
+ */
+class IosApp(
+    builtAddress: String,
+    appVersion: String,
+    session: SessionStore,
+    isOnline: () -> Boolean,
+    pushToken: () -> String?,
+    notifications: PostedNotifications,
+) {
     private val scope: CoroutineScope = MainScope()
     private val store = createLocalStore()
     val address: ServerAddressStore = ServerAddressStore(
@@ -33,9 +43,11 @@ class IosApp(builtAddress: String, appVersion: String, session: SessionStore, is
         api,
         Sync(api, store),
         session,
+        pushToken = { pushToken() },
         pushPlatform = PushPlatform.IOS,
         checkAddress = address::checkIfDue,
         tryFailover = address::tryFailover,
+        notifications = notifications,
         log = ::logWarning,
     )
 
