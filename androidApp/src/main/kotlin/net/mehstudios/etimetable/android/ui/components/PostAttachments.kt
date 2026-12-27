@@ -62,13 +62,13 @@ import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
-import net.mehstudios.etimetable.android.data.CachedFetch
-import net.mehstudios.etimetable.android.data.imageUrl
 import net.mehstudios.etimetable.android.ui.theme.ButtonShape
 import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.api.FormSubmissionState
 import net.mehstudios.etimetable.api.PollState
+import net.mehstudios.etimetable.app.ActionResult
+import net.mehstudios.etimetable.app.CachedFetch
+import net.mehstudios.etimetable.app.imageUrl
 import net.mehstudios.etimetable.model.ActionButton
 import net.mehstudios.etimetable.model.FormField
 import net.mehstudios.etimetable.model.FormFieldKinds
@@ -493,7 +493,7 @@ private fun FormCard(
         val loaded = loadForm(form.id)
         submission = loaded.value
         online = loaded.online
-        answers = if (loaded.value?.submitted == true) loaded.value.answers else draft
+        answers = loaded.value?.takeIf { it.submitted }?.answers ?: draft
         draftDirty = false
     }
 

@@ -76,7 +76,6 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.android.data.StartView
 import net.mehstudios.etimetable.android.data.TimetableLayout
 import net.mehstudios.etimetable.android.ui.components.BrandBar
@@ -95,6 +94,7 @@ import net.mehstudios.etimetable.android.ui.theme.ButtonShape
 import net.mehstudios.etimetable.android.ui.theme.LocalTimetableChoice
 import net.mehstudios.etimetable.android.ui.theme.TimeStyle
 import net.mehstudios.etimetable.api.TimetableReportRequest
+import net.mehstudios.etimetable.app.ActionResult
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.Parity
 import net.mehstudios.etimetable.model.WeekRule

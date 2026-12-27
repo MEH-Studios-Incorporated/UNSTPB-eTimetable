@@ -53,7 +53,6 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.imageUrl
 import net.mehstudios.etimetable.android.ui.components.BackButton
 import net.mehstudios.etimetable.android.ui.components.BrandBar
 import net.mehstudios.etimetable.android.ui.components.EtIcons
@@ -67,6 +66,7 @@ import net.mehstudios.etimetable.android.ui.components.SectionHeading
 import net.mehstudios.etimetable.android.ui.components.longLabel
 import net.mehstudios.etimetable.android.ui.components.reducedMotion
 import net.mehstudios.etimetable.android.ui.components.shortDate
+import net.mehstudios.etimetable.app.imageUrl
 import net.mehstudios.etimetable.model.Event
 import net.mehstudios.etimetable.model.PostImage
 import net.mehstudios.etimetable.schedule.FacultyTimeZone

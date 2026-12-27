@@ -16,20 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import net.mehstudios.etimetable.android.MainActivity
 import net.mehstudios.etimetable.android.R
-
-/** Removes announcement notifications once the app has shown what they said. */
-interface PostedNotifications {
-    fun cancel(id: String)
-
-    fun cancelAll()
-
-    /** For a repository without a phone around it, as in tests. */
-    object None : PostedNotifications {
-        override fun cancel(id: String) = Unit
-
-        override fun cancelAll() = Unit
-    }
-}
+import net.mehstudios.etimetable.app.PostedNotifications
 
 /**
  * The notifications for a new announcement or event; tapping one opens it. Events have their

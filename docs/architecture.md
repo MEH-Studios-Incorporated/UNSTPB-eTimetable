@@ -9,7 +9,8 @@ decision changes.
 androidApp/   Android app and widget (Kotlin, Jetpack Compose, Glance)
 iosApp/       iOS app and widget (Swift, SwiftUI, WidgetKit)
 shared/       Kotlin Multiplatform: data model, schedule logic, sync, local
-              database; built for Android, iOS and the JVM
+              database, the state both apps show (`app/AppRepository.kt`);
+              built for Android, iOS and the JVM
 server/       Ktor server: public API, accounts, push, admin dashboard
 deploy/       docker-compose.yml and .env.example for running the server
 ```

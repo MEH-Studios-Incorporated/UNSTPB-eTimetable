@@ -7,9 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.api.MIN_PASSWORD_LENGTH
+import net.mehstudios.etimetable.app.ActionResult
 
 /** The sentence to show for a failed action, or null when it worked. */
 @Composable

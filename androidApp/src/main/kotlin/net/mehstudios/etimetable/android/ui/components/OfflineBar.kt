@@ -15,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.toLocalDateTime
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.SyncPart
+import net.mehstudios.etimetable.app.SyncPart
 import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import kotlin.time.Instant
 
