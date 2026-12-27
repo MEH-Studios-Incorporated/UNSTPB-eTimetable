@@ -36,7 +36,7 @@ never `ApiClient` itself. The session is in the keychain, on this phone only.
 | Android UI | Jetpack Compose with Material 3, themed with our own tokens |
 | Android widget | Jetpack Glance |
 | iOS UI | SwiftUI |
-| iOS widget | WidgetKit, reading the app's database through an App Group |
+| iOS widget | WidgetKit, drawing a file the app writes to an App Group |
 | Server | Ktor on the JVM (Java 21) |
 | Server database | PostgreSQL through JDBC and HikariCP, Flyway for migrations |
 | Admin dashboard | HTML rendered by the server (kotlinx.html), plain forms; one small optional script (`admin.js`) |
@@ -56,8 +56,13 @@ Why:
 - The dashboard is part of the server, so the university deploys one image
   and nothing else. Rendering it on the server keeps it fast on any machine
   and avoids a second build chain.
-- Widgets are native on both platforms and read the same database as the
-  app, so they work offline too.
+- Widgets are native on both platforms and work offline. The Android one
+  reads the app's database. The iOS one is a process of its own with about
+  30 MB of memory, so it does without the shared Kotlin code: each time the
+  timetable changes, the app writes the next 120 days of classes to
+  `timetable.json` in the App Group `group.net.mehstudios.etimetable`
+  (`TimetableSnapshot.swift`). Whoever signs the app has to register that
+  group for both bundle ids. xtool builds leave the widget out.
 
 ## Server storage
 

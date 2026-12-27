@@ -26,6 +26,7 @@ struct EtimetableApp: App {
                 .tint(.etPrimary)
                 .task { await model.start() }
         }
+        .onChange(of: settings.language) { model.updateWidget() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.refreshSoon() }
             if phase == .background { scheduleSync() }
