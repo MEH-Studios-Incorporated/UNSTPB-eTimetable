@@ -39,6 +39,7 @@ signup mihai.ios@etimetable.test Mihai
 signup ioana.ios@etimetable.test Ioana
 signup vlad.ios@etimetable.test Vlad
 signup dana.ios@etimetable.test Dana
+signup radu.ios@etimetable.test Radu
 
 (cd iosApp && xcodegen generate)
 status=0

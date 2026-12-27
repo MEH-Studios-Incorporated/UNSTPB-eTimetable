@@ -28,7 +28,7 @@ func facultyTime(at date: Date) -> LocalDateTime {
 func facultyNow(_ date: Date) -> LocalDateTime { facultyTime(at: date + debugShift) }
 
 /// A debug build launched with `-now 2026-10-28T11:36:00+02:00` starts at that time (UI tests).
-private let debugShift: TimeInterval = {
+let debugShift: TimeInterval = {
     #if DEBUG
         if let given = UserDefaults.standard.string(forKey: "now"),
             let date = ISO8601DateFormatter().date(from: given)

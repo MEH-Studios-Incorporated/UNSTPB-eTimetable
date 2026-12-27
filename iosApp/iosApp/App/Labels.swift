@@ -141,7 +141,11 @@ extension Subject {
 extension Dataset {
     /// The subject's colour from docs/design.md, fixed by its place in the dataset.
     func color(ofSubject id: String) -> Color {
-        Color.etSubjects[(subjects.firstIndex { $0.id == id } ?? 0) % Color.etSubjects.count]
+        Color.etSubjects[colorIndex(ofSubject: id)]
+    }
+
+    func colorIndex(ofSubject id: String) -> Int {
+        (subjects.firstIndex { $0.id == id } ?? 0) % Color.etSubjects.count
     }
 
     /// "IEDEEE · Anul 4"

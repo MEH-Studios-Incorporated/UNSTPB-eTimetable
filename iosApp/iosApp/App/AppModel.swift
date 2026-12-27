@@ -8,7 +8,7 @@ import Shared
 /// The shared Kotlin app as SwiftUI sees it. The logic is in shared/ (AppRepository).
 @MainActor
 final class AppModel: ObservableObject {
-    @Published private(set) var state: AppState
+    @Published private(set) var state: AppState { didSet { updateWidget() } }
     @Published private(set) var online = true
     @Published private(set) var tooOld = false
     @Published private(set) var passwordResetEnabled: Bool?
@@ -17,6 +17,7 @@ final class AppModel: ObservableObject {
     private let connectivity = Connectivity()
     private var started = false
     private var keptPictures: Set<String> = []
+    private var widget = WidgetWriter()
 
     var repository: AppRepository { app.repository }
     var serverAddress: String { app.address.current }
@@ -52,6 +53,7 @@ final class AppModel: ObservableObject {
         guard !started else { return }
         try? await repository.load()
         started = true
+        updateWidget()
         await refresh()
     }
 
@@ -85,6 +87,12 @@ final class AppModel: ObservableObject {
     func refreshSoon() {
         guard started, !state.syncing else { return }
         Task { await refresh() }
+    }
+
+    func updateWidget() {
+        // before it is loaded, no timetable does not mean there is none
+        guard started else { return }
+        widget.update(state)
     }
 
     /// Whether the server can send reset emails; nil when it did not answer.

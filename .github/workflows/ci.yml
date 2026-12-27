@@ -352,7 +352,7 @@ jobs:
       - name: Lint Swift
         run: |
           xcrun swift-format lint --strict --recursive --configuration iosApp/.swift-format \
-            iosApp/iosApp iosApp/iosAppUITests iosApp/Package.swift
+            iosApp/iosApp iosApp/iosAppUITests iosApp/Widget iosApp/Package.swift
       - name: Shared tests on the simulator
         run: ./gradlew :shared:iosSimulatorArm64Test
       # builds the app, signs in to a development server and takes screenshots
