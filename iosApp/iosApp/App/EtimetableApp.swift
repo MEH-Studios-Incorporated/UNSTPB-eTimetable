@@ -11,6 +11,7 @@ struct EtimetableApp: App {
 
     init() {
         registerFonts()
+        RemoteImage.makeRoomInCache()
     }
 
     var body: some Scene {

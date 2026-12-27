@@ -213,19 +213,6 @@ private struct Pager<Page: View>: View {
     }
 }
 
-/// Scrolls up and down, and syncs when pulled.
-private struct Refreshable<Content: View>: View {
-    @ViewBuilder let content: Content
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) { content }.padding(.top, 4)
-        }
-        .refreshable { await model.refresh() }
-    }
-}
-
 /// The week's days to pick from, a dot for each class.
 private struct DayStrip: View {
     let days: [LocalDate]

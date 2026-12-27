@@ -8,11 +8,13 @@ import SwiftUI
 enum Page: Hashable {
     case subject(String)
     case professor(String)
+    case announcement(String)
+    case event(String)
 }
 
 /// The signed-in app: the notices and the tabs.
 struct MainView: View {
-    private enum Tab { case timetable, subjects, professors }
+    private enum Tab { case timetable, subjects, professors, announcements, events }
 
     let dataset: Dataset
     let profile: Profile
@@ -22,6 +24,8 @@ struct MainView: View {
     @State private var timetablePages: [Page] = []
     @State private var subjectPages: [Page] = []
     @State private var professorPages: [Page] = []
+    @State private var announcementPages: [Page] = []
+    @State private var eventPages: [Page] = []
 
     var body: some View {
         let state = model.state
@@ -51,6 +55,13 @@ struct MainView: View {
                     }
                     .tabItem { Label(text("tab_professors"), systemImage: "person") }
                     .tag(Tab.professors)
+                    stack($announcementPages, timetable, now) { AnnouncementsView(now: now) }
+                        .tabItem { Label(text("tab_announcements_short"), systemImage: "bell") }
+                        .badge(state.announcements.filter { !$0.read }.count)
+                        .tag(Tab.announcements)
+                    stack($eventPages, timetable, now) { EventsView(now: now) }
+                        .tabItem { Label(text("tab_events"), systemImage: "ticket") }
+                        .tag(Tab.events)
                 }
             }
             .environment(
@@ -84,6 +95,8 @@ struct MainView: View {
                     case .subject(let id): SubjectView(dataset: dataset, timetable: timetable, subjectId: id, now: now)
                     case .professor(let id):
                         ProfessorView(dataset: dataset, calendar: timetable.calendar, professorId: id, now: now)
+                    case .announcement(let id): AnnouncementView(id: id)
+                    case .event(let id): EventView(id: id)
                     }
                 }
                 .background(Color.etBackground)
@@ -122,10 +135,10 @@ private struct NoticeBars: View {
             return text("sync_partly", parts.joined(separator: ", "))
         }
         guard let checked = state.checkedAt else { return text(serverDown ? "server_down" : "offline_never") }
-        let at = facultyTime(at: Date(timeIntervalSince1970: TimeInterval(checked.epochSeconds)))
+        let at = facultyTime(at: checked.date)
         return text(
             serverDown ? "server_down_since" : "offline_since",
-            "\(at.date.longLabel(capitalized: false)), " + String(format: "%02d:%02d", at.hour, at.minute)
+            "\(at.date.longLabel(capitalized: false)), " + at.hourAndMinute
         )
     }
 }

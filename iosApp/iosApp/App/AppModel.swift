@@ -16,9 +16,12 @@ final class AppModel: ObservableObject {
     private let app: IosApp
     private let connectivity = Connectivity()
     private var started = false
+    private var keptPictures: Set<String> = []
 
     var repository: AppRepository { app.repository }
     var serverAddress: String { app.address.current }
+
+    func imageAddress(_ path: String) -> String { ServerAddressStoreKt.imageUrl(path: path) }
 
     init() {
         let connectivity = connectivity
@@ -54,6 +57,23 @@ final class AppModel: ObservableObject {
 
     func refresh() async {
         _ = try? await repository.refresh()
+        // pull to refresh does not wait for them
+        Task { await keepPictures() }
+    }
+
+    /// Downloads the posts' pictures into the phone's cache, so they show without a connection.
+    private func keepPictures() async {
+        let state = app.repository.state.value as! AppState
+        let paths = Set(
+            state.announcements.flatMap(\.announcement.images).map(\.path)
+                + state.events.flatMap(\.allImages).map(\.path)
+        )
+        for path in paths.subtracting(keptPictures) {
+            guard let url = URL(string: imageAddress(path)),
+                (try? await URLSession.shared.data(from: url)) != nil
+            else { continue }
+            keptPictures.insert(path)
+        }
     }
 
     func refreshSoon() {

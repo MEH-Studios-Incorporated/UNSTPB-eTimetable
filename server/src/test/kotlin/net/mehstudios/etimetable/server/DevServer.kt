@@ -8,15 +8,33 @@ import io.ktor.server.netty.Netty
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
 import net.mehstudios.etimetable.api.PushPlatform
+import net.mehstudios.etimetable.model.ActionButton
+import net.mehstudios.etimetable.model.FormField
+import net.mehstudios.etimetable.model.FormFieldKinds
+import net.mehstudios.etimetable.model.PollOption
+import net.mehstudios.etimetable.model.PostAttachments
+import net.mehstudios.etimetable.model.PostForm
+import net.mehstudios.etimetable.model.PostImage
+import net.mehstudios.etimetable.model.PostPoll
 import net.mehstudios.etimetable.server.db.migrate
+import net.mehstudios.etimetable.server.events.EventFields
+import net.mehstudios.etimetable.server.events.EventImages
 import net.mehstudios.etimetable.server.push.FcmSender
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
+import java.awt.Color
+import java.awt.GradientPaint
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import javax.imageio.ImageIO
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 
 /**
  * The development server (`./gradlew :server:runDev`): PostgreSQL runs
  * embedded with its data in server/build/dev-postgres, and an empty
- * database gets the sample semester, two announcements and a dashboard
+ * database gets the sample semester, announcements, events and a dashboard
  * account (DEV_ADMIN_EMAIL, DEV_ADMIN_PASSWORD). When build/faima-timetable.csv
  * exists (tools/faima-timetable/update.sh), FAIMA's real timetable replaces
  * the sample one on every start.
@@ -75,9 +93,70 @@ fun main() {
                 "Începând cu 4 noiembrie, laboratoarele se țin în BN 212 a.",
                 "Prodecanat",
             )
+            publishSamplePosts(services)
             println("Development database filled with the sample semester")
         }
     }
     val port = System.getenv("ETT_PORT")?.toIntOrNull() ?: 8080
     embeddedServer(Netty, port = port, host = "0.0.0.0") { module(services) }.start(wait = true)
+}
+
+/** A post with everything the dashboard can attach, an event to come and a past one. */
+private suspend fun publishSamplePosts(services: Services) {
+    val now = Clock.System.now()
+
+    suspend fun picture(width: Int, height: Int, color: Color): String {
+        val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+        image.createGraphics().apply {
+            paint = GradientPaint(0f, 0f, color, width.toFloat(), height.toFloat(), Color(0x292929))
+            fillRect(0, 0, width, height)
+            dispose()
+        }
+        val bytes = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        return services.events.stage(EventImages.process(bytes))
+    }
+
+    fun path(hash: String) = "/api/v1/images/$hash.jpg"
+    services.announcements.publish(
+        "Alege data vizitei la fabrică",
+        "Mergem în **noiembrie**. Aveți nevoie de:\n- carnetul de student\n- *încălțăminte închisă*\n\n" +
+            "Detalii pe [pagina facultății](https://www.faima.upb.ro).",
+        "Secretariat",
+        attachments = PostAttachments(
+            images = listOf(
+                PostImage(path(picture(1200, 800, Color(0x1D6FA5))), 1.5f, "Hala de producție"),
+                PostImage(path(picture(800, 1000, Color(0x3F7A4F))), 0.8f),
+            ),
+            buttons = listOf(ActionButton("Programul vizitei", "https://www.faima.upb.ro", primary = true)),
+            poll = PostPoll(
+                "sample-poll",
+                "Când preferați?",
+                listOf(PollOption("tue", "Marți"), PollOption("thu", "Joi")),
+                showResults = true,
+            ),
+            form = PostForm(
+                "sample-form",
+                "Înscriere",
+                fields = listOf(
+                    FormField("name", "Numele pe legitimație", FormFieldKinds.SHORT_TEXT, required = true),
+                    FormField("bus", "Autocarul", FormFieldKinds.SINGLE_CHOICE, options = listOf("Dimineața", "Prânz")),
+                ),
+            ),
+        ),
+    )
+    services.events.publish(
+        EventFields(
+            "Ziua carierei",
+            "Companiile vin **la facultate**.",
+            "Aula BN",
+            "https://www.faima.upb.ro",
+            now + 10.days,
+            now + 10.days + 3.hours,
+        ),
+        picture(1200, 900, Color(0x7A4C7F)),
+    )
+    services.events.publish(
+        EventFields("Balul bobocilor", "", "Sala Polivalentă", null, now - 10.days, null),
+        picture(900, 1200, Color(0xA84B3A)),
+    )
 }
