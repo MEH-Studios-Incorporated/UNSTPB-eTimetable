@@ -71,6 +71,16 @@ extension ActivityType {
         default: return text("type_project")
         }
     }
+
+    /// Who runs it: "Titular curs", "Asistent laborator".
+    var roleLabel: String {
+        switch self {
+        case .course: return text("role_course")
+        case .seminar: return text("role_seminar")
+        case .lab: return text("role_lab")
+        default: return text("role_project")
+        }
+    }
 }
 
 extension WeekRule {

@@ -30,7 +30,7 @@ struct RootView: View {
                 case .signIn: SignInView(form: signInForm)
                 case .waiting: WaitingView()
                 case .onboarding: OnboardingView(dataset: model.state.dataset!, profile: model.state.profile)
-                case .main: SignedInView()
+                case .main: MainView(dataset: model.state.dataset!, profile: model.state.profile!)
                 }
             }
             .frame(maxWidth: 600)
@@ -75,33 +75,5 @@ private struct WaitingView: View {
     private var message: String {
         if model.state.noSemester { return text("no_semester") }
         return text(!model.online || model.state.lastSyncFailed ? "error_no_connection" : "offline_never")
-    }
-}
-
-/// Stands in for the timetable until that screen exists.
-private struct SignedInView: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            BrandBar { LanguageToggle() }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(model.state.profile?.fullName ?? "").font(.etTitle)
-                Text(model.state.email ?? "").foregroundStyle(Color.etTextMuted)
-                Text(enrollment)
-            }
-            Button(text("sign_out")) { Task { try? await model.repository.signOut() } }
-                .buttonStyle(EtButtonStyle(kind: .secondary))
-        }
-        .padding(.horizontal, 16)
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-
-    private var enrollment: String {
-        switch model.state.profile?.enrollment {
-        case let national as EnrollmentNational: return national.groupId
-        case let erasmus as EnrollmentErasmus: return text("enrolled_erasmus", erasmus.activityIds.count)
-        default: return ""
-        }
     }
 }
