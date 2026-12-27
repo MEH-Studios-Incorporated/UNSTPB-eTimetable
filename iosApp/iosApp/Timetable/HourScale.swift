@@ -245,6 +245,6 @@ private struct TimelineBlock: View {
     }
 
     private func line(_ value: String, _ look: ClassLook) -> some View {
-        Text(value).font(.etCaption).monospacedDigit().foregroundStyle(look.muted)
+        Text(value).font(.etCaption).foregroundStyle(look.muted)
     }
 }

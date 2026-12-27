@@ -48,8 +48,8 @@ struct DayList: View {
         return ClassButton(occurrence: occurrence, dataset: dataset, open: open) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(occurrence.activity.slot.start)").font(.etTime).foregroundStyle(look.text)
-                    Text("\(occurrence.activity.slot.end)").font(.etTime).fontWeight(.regular)
+                    TimeText("\(occurrence.activity.slot.start)").font(.etTime).foregroundStyle(look.text)
+                    TimeText("\(occurrence.activity.slot.end)").font(.etTime).fontWeight(.regular)
                         .foregroundStyle(look.muted)
                 }
                 VStack(alignment: .leading, spacing: 2) {
@@ -119,7 +119,7 @@ struct WeekAgenda: View {
         let texts = ClassTexts(occurrence: occurrence, dataset: dataset)
         return ClassButton(occurrence: occurrence, dataset: dataset, open: open) {
             HStack(spacing: 10) {
-                Text("\(occurrence.activity.slot.start)").font(.etTime).foregroundStyle(look.text)
+                TimeText("\(occurrence.activity.slot.start)").font(.etTime).foregroundStyle(look.text)
                 Circle().fill(look.bar).frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(texts.name).fontWeight(.medium).foregroundStyle(look.text).lineLimit(1)

@@ -85,7 +85,7 @@ private struct SmallWidget: View {
                 Text(label(focus)).font(.etLabel)
                     .foregroundStyle(moment.isNow || moment.minutesToNext != nil ? Color.etNow : Color.etTextMuted)
                 Spacer(minLength: 0)
-                Text(focus.startTime).font(.etName).monospacedDigit()
+                Text(focus.startTime).font(.etName)
                 Text(focus.subject).font(.etButton).lineLimit(2)
                 Text(focus.details).font(.etCaption).foregroundStyle(Color.etTextMuted).lineLimit(1)
             }
@@ -126,7 +126,7 @@ private struct MediumWidget: View {
         ForEach(Array(classes.enumerated()), id: \.offset) { _, lesson in
             HStack(spacing: 10) {
                 Bar(lesson: lesson).frame(height: 18)
-                Text(lesson.startTime).font(.etTime).fixedSize()
+                TimeText(lesson.startTime).font(.etTime).fixedSize()
                 Text(lesson.subject).font(.etButton)
                 Spacer(minLength: 0)
                 Text(lesson.room ?? "").font(.etCaption).foregroundStyle(Color.etTextMuted).fixedSize()

@@ -7,8 +7,11 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalTime
 import net.mehstudios.etimetable.api.PushPlatform
 import net.mehstudios.etimetable.model.ActionButton
+import net.mehstudios.etimetable.model.ActivityType
+import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.FormField
 import net.mehstudios.etimetable.model.FormFieldKinds
 import net.mehstudios.etimetable.model.PollOption
@@ -41,6 +44,20 @@ import kotlin.time.Duration.Companion.hours
  */
 const val DEV_ADMIN_EMAIL = "admin@etimetable.test"
 const val DEV_ADMIN_PASSWORD = "parola-dev"
+
+/** The sample with a seminar over the Microeconomie course, so an Erasmus student can pick a clash. */
+private fun withOverlap(sample: Dataset): Dataset {
+    val course = sample.activitiesById.getValue("micro-c")
+    val seminar = course.copy(
+        id = "micro-s-1542",
+        type = ActivityType.SEMINAR,
+        slot = course.slot.copy(start = LocalTime(9, 0), end = LocalTime(11, 0)),
+        professorId = null,
+        roomId = null,
+        audience = sample.activitiesById.getValue("mkt-p-1542").audience,
+    )
+    return sample.copy(activities = sample.activities + seminar)
+}
 
 fun main() {
     // A second instance (for example a test run next to your own) needs its own folder and port.
@@ -81,7 +98,7 @@ fun main() {
             }
         }
         if (services.datasets.current() == null) {
-            services.datasets.replace(sampleDataset(), makeCurrent = true)
+            services.datasets.replace(withOverlap(sampleDataset()), makeCurrent = true)
             services.announcements.publish(
                 "Orarul semestrului 1 este publicat",
                 "Verificați grupa și subgrupa din profil.",

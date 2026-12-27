@@ -186,7 +186,7 @@ private struct WeekTicket: View {
         let day = today.shownWeekDay()
         if let week = calendar.weekOf(date: day) {
             ticket {
-                Text("\(week.number)").font(.etTitle).monospacedDigit()
+                Text("\(week.number)").font(.etTitle)
                     .frame(minWidth: 40, maxHeight: .infinity)
                     .background(Color.etSurfaceAlt)
                 VStack(alignment: .leading, spacing: 0) {

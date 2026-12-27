@@ -113,7 +113,7 @@ struct PollCard: View {
         let share = state.totalVotes == 0 ? 0 : min(Double(count) / Double(state.totalVotes), 1)
         return HStack(spacing: 8) {
             ProgressView(value: share).tint(.etPrimary)
-            Text("\(count) (\(Int(share * 100))%)").font(.etCaption).monospacedDigit()
+            Text("\(count) (\(Int(share * 100))%)").font(.etCaption)
                 .foregroundStyle(Color.etTextMuted)
         }
         .padding(.leading, 34)

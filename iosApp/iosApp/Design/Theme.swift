@@ -78,10 +78,25 @@ extension Font {
     static let etBody = libreFranklin("Regular", 15, .body)
     static let etLabel = libreFranklin("Medium", 13, .subheadline)
     static let etCaption = libreFranklin("Regular", 12, .caption)
-    /// Times in the timetable: tabular figures, so hours line up.
-    static let etTime = libreFranklin("SemiBold", 13, .subheadline).monospacedDigit()
+    /// Times in the timetable; `TimeText` lines them up.
+    static let etTime = libreFranklin("SemiBold", 13, .subheadline)
     static let etButton = libreFranklin("SemiBold", 15, .body)
     static let etName = libreFranklin("Bold", 26, .title)
+}
+
+/// "08:00", as wide as any other time. Libre Franklin has no tabular figures (its 0 is half as wide
+/// again as its 1), so `monospacedDigit()` does nothing; 0 is its widest digit.
+struct TimeText: View {
+    let time: String
+
+    init(_ time: String) { self.time = time }
+
+    var body: some View {
+        Text(String(time.map { $0.isNumber ? "0" : $0 })).hidden()
+            .overlay(alignment: .leading) { Text(time).fixedSize() }
+            .accessibilityElement()
+            .accessibilityLabel(time)
+    }
 }
 
 /// Registered from code, because the file is in another bundle when xtool builds the app.

@@ -94,7 +94,8 @@ final class SignInTests: AppTestCase {
         XCUIDevice.shared.appearance = .dark
         launch("ro")
         XCTAssertTrue(app.buttons["class-micro-c"].firstMatch.waitForExistence(timeout: 20))
+        addTeardownBlock { XCUIDevice.shared.appearance = .light }
+        expectDark()
         shoot("day-timeline-dark")
-        XCUIDevice.shared.appearance = .light
     }
 }

@@ -24,6 +24,32 @@ class AppTestCase: XCTestCase {
         add(shot)
     }
 
+    /// Waits until the screen is mostly dark: the phone changes the appearance a moment later.
+    func expectDark(line: UInt = #line) {
+        for _ in 0..<10 {
+            if brightness(app.screenshot()) < 90 { return }
+            sleep(1)
+        }
+        XCTFail("still light", line: line)
+    }
+
+    /// The average of the screen, from 0 (black) to 255.
+    private func brightness(_ shot: XCUIScreenshot) -> UInt8 {
+        var pixel: UInt8 = 255
+        let context = CGContext(
+            data: &pixel,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 1,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        )
+        context?.interpolationQuality = .medium
+        context?.draw(shot.image.cgImage!, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return pixel
+    }
+
     func type(_ value: String, into field: XCUIElement) {
         field.tap()
         field.typeText(value)
