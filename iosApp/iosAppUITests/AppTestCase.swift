@@ -17,6 +17,13 @@ class AppTestCase: XCTestCase {
         app.launch()
     }
 
+    /// "dark" or "light", for the whole phone; tools/ios-ui-tests.sh sets it, a test cannot.
+    func phone(appearance: String) throws {
+        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["PHONE_DIR"], "run tools/ios-ui-tests.sh")
+        let file = URL(fileURLWithPath: folder).appendingPathComponent("appearance")
+        try Data(appearance.utf8).write(to: file, options: .atomic)
+    }
+
     func shoot(_ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name

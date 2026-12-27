@@ -57,8 +57,8 @@ class IosApp(builtAddress: String, appVersion: String, session: SessionStore, is
 }
 
 private fun logWarning(message: String, cause: Throwable?) {
-    // the text goes in as an argument, so a % in it is not read as a format
-    NSLog("%@", if (cause == null) message else "$message: $cause")
+    // as the format itself: Kotlin hands a C function its other strings as char*, and %@ crashes on one
+    NSLog((if (cause == null) message else "$message: $cause").replace("%", "%%"))
 }
 
 private class DefaultsAddressPrefs : AddressPrefs {

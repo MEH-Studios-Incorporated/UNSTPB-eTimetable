@@ -41,12 +41,26 @@ signup vlad.ios@etimetable.test Vlad
 signup dana.ios@etimetable.test Dana
 signup radu.ios@etimetable.test Radu
 
+# what a test cannot do itself: it writes a file here and this tells the simulator
+phone_dir=$(mktemp -d)
+while sleep 1; do
+    if [ -s "$phone_dir/appearance" ]; then
+        xcrun simctl ui booted appearance "$(cat "$phone_dir/appearance")" || true
+        rm -f "$phone_dir/appearance"
+    fi
+done &
+helper=$!
+trap 'kill "$gradle" "$helper" 2>/dev/null || true; rm -rf "$phone_dir"' EXIT INT TERM
+
 (cd iosApp && xcodegen generate)
 status=0
-xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+TEST_RUNNER_PHONE_DIR="$phone_dir" xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
     -destination "platform=iOS Simulator,name=$device" -derivedDataPath build/ios-derived \
     -resultBundlePath build/ios-ui.xcresult -quiet ARCHS=arm64 || status=$?
 if [ -d build/ios-ui.xcresult ]; then
     xcrun xcresulttool export attachments --path build/ios-ui.xcresult --output-path build/ios-screenshots || true
 fi
+# to explain a failure: what the server did, and whether the app crashed
+mkdir -p build/ios-screenshots
+cp build/ios-dev-server.log "$HOME"/Library/Logs/DiagnosticReports/*.ips build/ios-screenshots/ 2>/dev/null || true
 exit "$status"
