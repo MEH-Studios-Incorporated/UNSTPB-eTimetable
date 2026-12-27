@@ -36,6 +36,7 @@ signup() {
 }
 signup ana.ios@etimetable.test Ana
 signup mihai.ios@etimetable.test Mihai
+signup ioana.ios@etimetable.test Ioana
 
 (cd iosApp && xcodegen generate)
 status=0

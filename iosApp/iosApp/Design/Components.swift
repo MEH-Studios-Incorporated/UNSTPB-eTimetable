@@ -126,3 +126,16 @@ struct Chevron: View {
             .accessibilityHidden(true)
     }
 }
+
+/// Scrolls up and down, and syncs when pulled.
+struct Refreshable<Content: View>: View {
+    @ViewBuilder let content: Content
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) { content }.padding(.top, 4)
+        }
+        .refreshable { await model.refresh() }
+    }
+}

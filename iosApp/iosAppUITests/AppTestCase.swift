@@ -50,6 +50,13 @@ class AppTestCase: XCTestCase {
         XCTAssertTrue(app.buttons["submit"].waitForExistence(timeout: 20))
     }
 
+    /// Scrolls until the element can be tapped, then taps it.
+    func scrollAndTap(_ element: XCUIElement, line: UInt = #line) {
+        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(element.exists && element.isHittable, "\(element)", line: line)
+        element.tap()
+    }
+
     /// iOS may offer to save the password, over the app.
     func dismissPasswordOffer() {
         let notNow = app.buttons["Not Now"]
