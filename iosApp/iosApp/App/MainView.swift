@@ -124,6 +124,8 @@ struct MainView: View {
                 }
                 .background(Color.etBackground)
                 .navigationBarTitleDisplayMode(.inline)
+                // only the arrow: iOS would write "Back" in the phone's language, not the app's
+                .toolbarRole(.editor)
             }
         }
     }
