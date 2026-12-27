@@ -151,7 +151,7 @@
 "post_has_form" = "Formular";
 "post_has_poll" = "Sondaj";
 "previous_week" = "Săptămâna precedentă";
-"privacy_text" = "Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele alese și limba. Păstrează și voturile din sondaje și răspunsurile la formulare. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile orei; dacă răspunzi la un formular care nu e anonim, personalul vede numele și emailul tău lângă răspunsuri. Nu păstrează locația, contactele sau date despre utilizare. Poți șterge contul oricând, din profil; odată cu el se șterg sesizările, voturile din sondaje și răspunsurile la formulare.";
+"privacy_text" = "Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele alese, limba și, cât timp ești conectat, tokenul de notificări al telefonului. Anunțurile și evenimentele noi ajung pe telefon prin serviciul de notificări Apple, care transmite titlul și primele rânduri. Păstrează și voturile din sondaje și răspunsurile la formulare. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile orei; dacă răspunzi la un formular care nu e anonim, personalul vede numele și emailul tău lângă răspunsuri. Nu păstrează locația, contactele sau date despre utilizare. Poți șterge contul oricând, din profil; odată cu el se șterg sesizările, voturile din sondaje și răspunsurile la formulare.";
 "privacy_title" = "Confidențialitate";
 "prof_active_only" = "La curs sau consultații acum";
 "prof_done_today" = "Azi nu mai are nimic.";

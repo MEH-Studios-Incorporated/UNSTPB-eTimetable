@@ -23,13 +23,8 @@ LICENSES = ROOT / "androidApp/src/main/assets/licenses"
 IOS = [
     ("ro", "report_problem_body", "Android %2$@", "iOS %2$@"),
     ("en", "report_problem_body", "Android %2$@", "iOS %2$@"),
-    # the iOS app has no push notifications yet, so it sends no token; change these with them
-    ("ro", "privacy_text", ", limba și, cât timp ești conectat, tokenul de notificări al telefonului. Anunțurile și "
-     "evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la Google, care transmite titlul și primele "
-     "rânduri.", " și limba."),
-    ("en", "privacy_text", ", your language and, while you are signed in, this phone's notification token. New "
-     "announcements and events reach your phone through Google's Firebase Cloud Messaging, which carries their title "
-     "and first lines.", " and your language."),
+    ("ro", "privacy_text", "prin Firebase Cloud Messaging de la Google, care", "prin serviciul de notificări Apple, care"),
+    ("en", "privacy_text", "Google's Firebase Cloud Messaging, which", "Apple's push notification service, which"),
 ]
 
 

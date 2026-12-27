@@ -14,14 +14,15 @@ struct RootView: View {
     // kept here too, so changing the language in the settings stays on the settings
     @StateObject private var navigation = Navigation()
 
-    private enum Phase { case loading, signIn, waiting, onboarding, main }
+    private enum Phase { case loading, signIn, waiting, onboarding, notifications, main }
 
     private var phase: Phase {
         let state = model.state
         if !state.loaded { return .loading }
         if !state.signedIn { return .signIn }
         if state.dataset == nil { return .waiting }
-        return state.profile?.enrollment == nil ? .onboarding : .main
+        if state.profile?.enrollment == nil { return .onboarding }
+        return model.askForPush ? .notifications : .main
     }
 
     var body: some View {
@@ -34,6 +35,7 @@ struct RootView: View {
                 case .waiting: WaitingView()
                 case .onboarding:
                     OnboardingView(dataset: model.state.dataset!, profile: model.state.profile, saved: nil)
+                case .notifications: NotificationsStep { model.askedForPush() }
                 case .main: MainView(dataset: model.state.dataset!, profile: model.state.profile!)
                 }
             }
@@ -43,7 +45,12 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.25), value: phase)
         .environmentObject(navigation)
         // the next student starts at the timetable
-        .onChange(of: phase) { _, now in if now == .signIn { navigation.reset() } }
+        .onChange(of: phase) { _, now in
+            if now == .signIn {
+                navigation.reset()
+                model.tapped = nil
+            }
+        }
         .onAppear { settings.applyTheme() }
         // text() is not observed, so a new language draws everything again
         .id(settings.language)

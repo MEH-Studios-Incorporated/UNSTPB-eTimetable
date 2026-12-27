@@ -22,6 +22,7 @@ import net.mehstudios.etimetable.model.PostPoll
 import net.mehstudios.etimetable.server.db.migrate
 import net.mehstudios.etimetable.server.events.EventFields
 import net.mehstudios.etimetable.server.events.EventImages
+import net.mehstudios.etimetable.server.push.ApnsKey
 import net.mehstudios.etimetable.server.push.FcmSender
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
 import java.awt.Color
@@ -74,7 +75,7 @@ fun main() {
     val db = postgres.postgresDatabase
     migrate(db)
     // push is on when ETT_FCM_SERVICE_ACCOUNT is set, as on a real deployment
-    val senders = pushSenders(env["ETT_FCM_SERVICE_ACCOUNT"])
+    val senders = pushSenders(env["ETT_FCM_SERVICE_ACCOUNT"], ApnsKey.fromSettings(env))
     // as main() sets them up, so the Server page and Administratori show what a real install does
     val setup = ServerSetup(pushProject = (senders[PushPlatform.ANDROID] as? FcmSender)?.projectId)
     val services = Services(db, senders, googleClockCheck(), setup)

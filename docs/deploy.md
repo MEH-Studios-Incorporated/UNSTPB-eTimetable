@@ -159,7 +159,9 @@ and `ETT_PORT` is the port the server listens on.
 | `ETT_HOST` | 0.0.0.0 | The address to listen on (with Docker: to publish the port on); 127.0.0.1 behind a proxy on the same machine |
 | `ETT_ADMIN_EMAIL`, `ETT_ADMIN_PASSWORD` | empty | First dashboard account, created only while there is none |
 | `ETT_ANDROID_URL`, `ETT_IOS_URL` | empty | Download links on the public page at `/` (a store page or a hosted file); empty shows "în curând" |
-| `ETT_FCM_SERVICE_ACCOUNT` | empty | Firebase service account key (JSON); empty turns push off |
+| `ETT_FCM_SERVICE_ACCOUNT` | empty | Firebase service account key (JSON); empty turns push to Android off |
+| `ETT_APNS_KEY`, `ETT_APNS_KEY_ID`, `ETT_APNS_TEAM_ID` | empty | An APNs key for iPhones, its id and the Apple team id; all three or none |
+| `ETT_APNS_SANDBOX` | `false` | `true` only for apps installed from Xcode |
 | `ETT_SMTP_HOST`, `ETT_SMTP_PORT`, `ETT_SMTP_USER`, `ETT_SMTP_PASSWORD`, `ETT_SMTP_FROM`, `ETT_SMTP_TLS` | empty (`starttls`, 587) | Optional outgoing SMTP server for student 6-digit password reset codes; empty disables email resets |
 | `ETT_VERSION` | the latest release | With Docker: the version to pull, or to label a build from source with |
 | `ETT_IMAGE` | the published image | With Docker: a different image to run |
@@ -176,6 +178,16 @@ downloaded file on one line into `deploy/.env`:
 
 ```sh
 echo "ETT_FCM_SERVICE_ACCOUNT='$(jq -c . service-account.json)'" >> deploy/.env
+```
+
+For iPhones it needs an APNs key from the Apple developer account the app is
+published with: Certificates, Identifiers & Profiles, Keys, a new key with
+"Apple Push Notifications service". Apple lets you download the file once.
+
+```sh
+echo "ETT_APNS_KEY='$(tr -d '\r\n' <AuthKey_ABC1234567.p8)'" >> deploy/.env
+echo "ETT_APNS_KEY_ID=ABC1234567" >> deploy/.env
+echo "ETT_APNS_TEAM_ID=TEAM123456" >> deploy/.env
 ```
 
 The log says at start whether push is on and for which project. The key
@@ -432,6 +444,7 @@ the proxy's 443 needs to be open). Out:
 | To | For | Without it |
 | --- | --- | --- |
 | `oauth2.googleapis.com`, `fcm.googleapis.com` | Push notifications, when `ETT_FCM_SERVICE_ACCOUNT` is set | No notifications; everything else works |
+| `api.push.apple.com` (443) | Push notifications to iPhones, when `ETT_APNS_KEY` is set | No notifications on iPhones; everything else works |
 | The mail server in `ETT_SMTP_HOST` | Password reset codes, when `ETT_SMTP_HOST` is set | Students reset their password at the secretariat |
 | `api.github.com`, `github.com`, `codeload.github.com` | Finding and downloading a new release | No automatic updates |
 | `services.gradle.org`, `plugins.gradle.org`, `repo.maven.apache.org`, `dl.google.com` | Building an update without Docker | The update fails and the old version keeps running |

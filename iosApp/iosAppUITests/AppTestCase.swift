@@ -12,8 +12,10 @@ class AppTestCase: XCTestCase {
     }
 
     /// At the time of the mockups: Wednesday 28 October 2026, 11:36 at the faculty.
-    func launch(_ language: String, _ more: String...) {
-        app.launchArguments = ["-language", language, "-now", "2026-10-28T09:36:00Z"] + more
+    /// The step about notifications is left out unless the test is about it.
+    func launch(_ language: String, _ more: String..., askForPush: Bool = false) {
+        app.launchArguments =
+            ["-language", language, "-now", "2026-10-28T09:36:00Z", "-askedForPush", askForPush ? "NO" : "YES"] + more
         app.launch()
     }
 

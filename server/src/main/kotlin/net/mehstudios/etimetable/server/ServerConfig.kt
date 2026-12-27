@@ -3,6 +3,8 @@
 
 package net.mehstudios.etimetable.server
 
+import net.mehstudios.etimetable.server.push.ApnsKey
+
 /**
  * Settings read from the environment and, without Docker, from the settings file
  * (`SettingsFile`); `deploy/.env.example` lists them all.
@@ -28,6 +30,8 @@ data class ServerConfig(
     val downloads: Downloads = Downloads(),
     /** A Firebase service account key file's JSON; without it no push is sent. */
     val fcmServiceAccount: String? = null,
+    /** An APNs key for iPhones; without it they get no push. */
+    val apns: ApnsKey? = null,
     /** Optional SMTP settings for student password resets; null disables email sending. */
     val smtp: SmtpConfig? = null,
 ) {
@@ -71,6 +75,7 @@ data class ServerConfig(
                     ios = env["ETT_IOS_URL"]?.takeIf { it.isNotBlank() },
                 ),
                 fcmServiceAccount = env["ETT_FCM_SERVICE_ACCOUNT"]?.takeIf { it.isNotBlank() },
+                apns = ApnsKey.fromSettings(env),
                 smtp = parseSmtp(env),
             )
         }

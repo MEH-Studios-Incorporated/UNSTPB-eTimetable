@@ -8,13 +8,30 @@ import Shared
 /// The shared Kotlin app as SwiftUI sees it. The logic is in shared/ (AppRepository).
 @MainActor
 final class AppModel: ObservableObject {
-    @Published private(set) var state: AppState { didSet { updateWidget() } }
+    /// One for the app; its delegate needs it too.
+    static let shared = AppModel()
+
+    @Published private(set) var state: AppState {
+        didSet {
+            updateWidget()
+            if state.loaded, state.signedIn != followed {
+                followed = state.signedIn
+                push.follow(signedIn: state.signedIn)
+            }
+        }
+    }
+    /// The step before iOS's own question about notifications.
+    @Published private(set) var askForPush = false
+    /// The post whose notification was tapped, until the main screen opens it.
+    @Published var tapped: Page?
     @Published private(set) var online = true
     @Published private(set) var tooOld = false
     @Published private(set) var passwordResetEnabled: Bool?
 
     private let app: IosApp
     private let connectivity = Connectivity()
+    private let push = Push()
+    private var followed: Bool?
     private var started = false
     private var keptPictures: Set<String> = []
     private var widget = WidgetWriter()
@@ -24,13 +41,16 @@ final class AppModel: ObservableObject {
 
     func imageAddress(_ path: String) -> String { ServerAddressStoreKt.imageUrl(path: path) }
 
-    init() {
+    private init() {
         let connectivity = connectivity
+        let push = push
         app = IosApp(
             builtAddress: Self.builtAddress,
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0",
             session: KeychainSession(),
-            isOnline: { KotlinBoolean(bool: connectivity.online) }
+            isOnline: { KotlinBoolean(bool: connectivity.online) },
+            pushToken: { push.token },
+            notifications: push
         )
         state = app.repository.state.value as! AppState
         app.watchState { [weak self] in self?.state = $0 }
@@ -87,6 +107,19 @@ final class AppModel: ObservableObject {
     func refreshSoon() {
         guard started, !state.syncing else { return }
         Task { await refresh() }
+    }
+
+    func tokenArrived(_ token: String) {
+        push.token = token
+        Task {
+            try? await repository.registerPush()
+            askForPush = await push.shouldAsk()
+        }
+    }
+
+    func askedForPush() {
+        UserDefaults.standard.set(true, forKey: Push.asked)
+        askForPush = false
     }
 
     func updateWidget() {

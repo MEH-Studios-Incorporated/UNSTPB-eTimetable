@@ -6,7 +6,8 @@ import SwiftUI
 
 @main
 struct EtimetableApp: App {
-    @StateObject private var model = AppModel()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @StateObject private var model = AppModel.shared
     @StateObject private var settings = AppSettings()
     @Environment(\.scenePhase) private var scenePhase
 

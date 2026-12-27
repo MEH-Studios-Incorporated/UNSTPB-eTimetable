@@ -90,6 +90,24 @@ class PushNotifierTest {
     }
 
     @Test
+    fun aRefusedKeyForOnePlatformDoesNotStopTheOther() = runBlocking {
+        val refusing = PushSender { _, _ -> throw ServiceAccountRefused(400, "invalid_grant") }
+        val apple = FakeGateway()
+        val senders = mapOf(PushPlatform.ANDROID to refusing, PushPlatform.IOS to apple)
+        val services = Services(TestPostgres.freshDatabase(), senders)
+        val session = services.accounts.signup(
+            SignupRequest("ana@stud.upb.ro", "parola-buna", "Ana", "Pop", "0712345678"),
+        ).token
+        val student = services.accounts.studentFor(session)!!
+        services.pushTokens.register(student, session, "phone", PushPlatform.ANDROID)
+        services.pushTokens.register(student, session, "iphone", PushPlatform.IOS)
+
+        services.push.announce(services.announcements.publish("Sesiune", "Text", "Decanat")).join()
+
+        assertEquals(listOf("iphone"), apple.sent.map { it.first })
+    }
+
+    @Test
     fun aRunThatPassesItsDeadlineStopsAndKeepsTheTokens() = runBlocking {
         val stuck = PushSender { _, _ -> awaitCancellation() }
         val db = TestPostgres.freshDatabase()

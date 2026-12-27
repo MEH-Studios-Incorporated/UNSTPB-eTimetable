@@ -195,13 +195,18 @@ apps in the stores; the server reads them from the environment.
 
 What is built so far:
 
-- The server sends to Android only. `ETT_FCM_SERVICE_ACCOUNT` holds the
-  service account key file's JSON on one line; without it push is off and
-  the log says so at start. The server signs its own OAuth token with the
+- For Android, `ETT_FCM_SERVICE_ACCOUNT` holds the service account key
+  file's JSON on one line. The server signs its own OAuth token with the
   key (`server/.../push/GoogleAccessTokens.kt`), so it needs no Google
-  library. Tokens registered by iPhones are kept and skipped until APNs is
-  added together with the iOS app.
-- Messages carry only data (`kind`, `id`, `title` and the first 180
+  library.
+- For iPhones, `ETT_APNS_KEY`, `ETT_APNS_KEY_ID` and `ETT_APNS_TEAM_ID` hold
+  an APNs key. `server/.../push/ApnsSender.kt` signs in with a token it
+  makes from the key every 40 minutes and sends over HTTP/2 with the JDK's
+  client.
+- Without its key a platform gets no push, and the log says so at start.
+  Each platform has a run of its own, so a refused key for one does not
+  stop the other.
+- To Android, messages carry only data (`kind`, `id`, `title` and the first 180
   characters of the text without Markdown, `PushFields` in `shared/`). The
   `kind` is `announcement` or `event`; an event's text is its date and
   place. The app builds the notification itself, so tapping it opens the
@@ -238,6 +243,17 @@ What is built so far:
   the app sends its token only when Firebase changes it. The request log
   shows these paths as `/me/push-tokens/<token>` (`loggedPath` in
   `Application.kt`), so no token is written to the logs.
+- An iPhone's message has the title and text for iOS to show by itself, and
+  `content-available`, which wakes the app to sync. The app asks iOS for a
+  token only while a student is signed in and gives it back when signed
+  out: iOS would otherwise show what arrives on a phone that signed out
+  offline. The notification is named after the announcement's id
+  (`apns-collapse-id`), so reading the announcement in the app removes it.
+  iOS shows it over the open app too, so there is no bar of our own.
+- Apple's 410 (the app was removed) deletes a token. `BadDeviceToken` does
+  not: it is also what every phone gets when `ETT_APNS_SANDBOX` is wrong.
+  A 403 means the key is refused and stops the run. `429`, `5xx` and lost
+  connections are retried twice, after 1 s and 2 s.
 - FCM answers that mean the token will never work (`UNREGISTERED` or
   `SENDER_ID_MISMATCH` in `error.details`, or `INVALID_ARGUMENT` naming
   the registration token) delete it. `429` and `5xx` are retried twice,

@@ -40,6 +40,7 @@ signup ioana.ios@etimetable.test Ioana
 signup vlad.ios@etimetable.test Vlad
 signup dana.ios@etimetable.test Dana
 signup radu.ios@etimetable.test Radu
+signup elena.ios@etimetable.test Elena
 
 # what a test cannot do itself: it writes a file here and this tells the simulator
 phone_dir=$(mktemp -d)
@@ -47,6 +48,10 @@ while sleep 1; do
     if [ -s "$phone_dir/appearance" ]; then
         xcrun simctl ui booted appearance "$(cat "$phone_dir/appearance")" || true
         rm -f "$phone_dir/appearance"
+    fi
+    if [ -s "$phone_dir/push.apns" ]; then
+        mv "$phone_dir/push.apns" "$phone_dir/sent.apns"
+        xcrun simctl push booted net.mehstudios.etimetable "$phone_dir/sent.apns" || true
     fi
 done &
 helper=$!

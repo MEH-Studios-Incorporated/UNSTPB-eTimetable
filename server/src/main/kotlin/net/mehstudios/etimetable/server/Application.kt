@@ -60,6 +60,8 @@ import net.mehstudios.etimetable.server.events.EventRepository
 import net.mehstudios.etimetable.server.interactions.InteractionRepository
 import net.mehstudios.etimetable.server.mail.MailSender
 import net.mehstudios.etimetable.server.mail.SmtpMailSender
+import net.mehstudios.etimetable.server.push.ApnsKey
+import net.mehstudios.etimetable.server.push.ApnsSender
 import net.mehstudios.etimetable.server.push.ClockCheck
 import net.mehstudios.etimetable.server.push.FcmSender
 import net.mehstudios.etimetable.server.push.GOOGLE_TOKEN_URL
@@ -120,11 +122,12 @@ fun main(args: Array<String>) {
     LoggerFactory.getLogger("eTimetable").info("eTimetable {}, settings from {}", ServerConfig.version, source)
     val db = createDataSource(config.database)
     migrate(db)
-    val senders = pushSenders(config.fcmServiceAccount)
+    val senders = pushSenders(config.fcmServiceAccount, config.apns)
     val setup = ServerSetup(
         config = config,
         settingsFile = SettingsFile.locate(System.getenv()),
         pushProject = (senders[PushPlatform.ANDROID] as? FcmSender)?.projectId,
+        pushTeam = config.apns?.teamId,
     )
     val mail = config.smtp?.let(::SmtpMailSender)
     if (mail == null) {
@@ -179,12 +182,23 @@ internal fun recordVersion(services: Services, version: String) {
  * The push gateways this deployment has credentials for; none turns push off.
  * [fcmServiceAccount] is the value of ETT_FCM_SERVICE_ACCOUNT.
  */
-internal fun pushSenders(fcmServiceAccount: String?): Map<PushPlatform, PushSender> {
+internal fun pushSenders(fcmServiceAccount: String?, apns: ApnsKey? = null): Map<PushPlatform, PushSender> = buildMap {
+    fcmSender(fcmServiceAccount)?.let { put(PushPlatform.ANDROID, it) }
+    val log = LoggerFactory.getLogger("eTimetable")
+    if (apns == null) {
+        log.info("Push notifications to iPhones are off: ETT_APNS_KEY is not set")
+    } else {
+        put(PushPlatform.IOS, ApnsSender(apns))
+        log.info("Push notifications go to iPhones through Apple team {}", apns.teamId)
+    }
+}
+
+private fun fcmSender(fcmServiceAccount: String?): FcmSender? {
     val log = LoggerFactory.getLogger("eTimetable")
     val fcm = fcmServiceAccount?.takeIf { it.isNotBlank() }
     if (fcm == null) {
-        log.info("Push notifications are off: ETT_FCM_SERVICE_ACCOUNT is not set")
-        return emptyMap()
+        log.info("Push notifications to Android phones are off: ETT_FCM_SERVICE_ACCOUNT is not set")
+        return null
     }
     // a key that is not JSON, or whose private key is not an RSA key, fails here and not at
     // the first announcement; the message names the problem and quotes nothing of the key
@@ -194,7 +208,7 @@ internal fun pushSenders(fcmServiceAccount: String?): Map<PushPlatform, PushSend
         error("ETT_FCM_SERVICE_ACCOUNT is not a Firebase service account key: ${e.message}")
     }
     log.info("Push notifications go to Android phones through Firebase project {}", sender.projectId)
-    return mapOf(PushPlatform.ANDROID to sender)
+    return sender
 }
 
 private val PUSH_TOKEN_PATH = Regex("(/me/push-tokens/)[^/?]+")
@@ -210,8 +224,10 @@ internal fun googleClockCheck() = ClockCheck(HttpDateClock(GOOGLE_TOKEN_URL))
 data class ServerSetup(
     val config: ServerConfig? = null,
     val settingsFile: File? = null,
-    /** The Firebase project push goes through, or null when push is off. */
+    /** The Firebase project push goes through, or null when push to Android is off. */
     val pushProject: String? = null,
+    /** The Apple developer team push goes through, or null when push to iPhones is off. */
+    val pushTeam: String? = null,
     /** The install folder; null when run from Gradle or an IDE. */
     val home: File? = SettingsFile.installHome(),
     val inDocker: Boolean = File("/.dockerenv").exists(),
