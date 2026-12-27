@@ -17,11 +17,44 @@ class AppTestCase: XCTestCase {
         app.launch()
     }
 
+    /// "dark" or "light", for the whole phone; tools/ios-ui-tests.sh sets it, a test cannot.
+    func phone(appearance: String) throws {
+        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["PHONE_DIR"], "run tools/ios-ui-tests.sh")
+        let file = URL(fileURLWithPath: folder).appendingPathComponent("appearance")
+        try Data(appearance.utf8).write(to: file, options: .atomic)
+    }
+
     func shoot(_ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    /// Waits until the screen is mostly dark: the phone changes the appearance a moment later.
+    func expectDark(line: UInt = #line) {
+        for _ in 0..<10 {
+            if brightness(app.screenshot()) < 90 { return }
+            sleep(1)
+        }
+        XCTFail("still light", line: line)
+    }
+
+    /// The average of the screen, from 0 (black) to 255.
+    private func brightness(_ shot: XCUIScreenshot) -> UInt8 {
+        var pixel: UInt8 = 255
+        let context = CGContext(
+            data: &pixel,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 1,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        )
+        context?.interpolationQuality = .medium
+        context?.draw(shot.image.cgImage!, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return pixel
     }
 
     func type(_ value: String, into field: XCUIElement) {
@@ -43,7 +76,14 @@ class AppTestCase: XCTestCase {
     /// The app at the sign-in page, whatever account an earlier test left in the keychain.
     func launchSignedOut() {
         launch("ro")
-        if app.buttons["account"].firstMatch.waitForExistence(timeout: 5) {
+        var signedIn = app.buttons["account"].firstMatch.waitForExistence(timeout: 5)
+        // a test that stopped before choosing a group: that page has no way to sign out
+        if !signedIn, app.staticTexts["Cum studiezi la FAIMA?"].exists {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Într-o grupă'")).firstMatch.tap()
+            for choice in ["Anul 4", "1541E", "Salvează"] { app.buttons[choice].tap() }
+            signedIn = app.buttons["account"].firstMatch.waitForExistence(timeout: 15)
+        }
+        if signedIn {
             app.buttons["account"].firstMatch.tap()
             scrollAndTap(app.buttons["Deconectează-te"].firstMatch)
         }

@@ -31,7 +31,7 @@ struct DayRows: View {
         let texts = ClassTexts(occurrence: occurrence, dataset: dataset)
         return ClassButton(occurrence: occurrence, dataset: dataset, open: open) {
             HStack(spacing: 10) {
-                Text("\(occurrence.activity.slot.start)-\(occurrence.activity.slot.end)")
+                TimeText("\(occurrence.activity.slot.start)-\(occurrence.activity.slot.end)")
                     .font(.etTime).fontWeight(.medium).foregroundStyle(look.muted)
                     // the subject gives way to a large font, not the time
                     .fixedSize()
@@ -42,7 +42,7 @@ struct DayRows: View {
                 Spacer(minLength: 0)
                 ChangeDot(activity: occurrence.activity)
                 if let room = texts.room {
-                    Text(room).font(.etCaption).monospacedDigit().foregroundStyle(look.muted).fixedSize()
+                    Text(room).font(.etCaption).foregroundStyle(look.muted).fixedSize()
                 }
             }
             .padding(.horizontal, 12)

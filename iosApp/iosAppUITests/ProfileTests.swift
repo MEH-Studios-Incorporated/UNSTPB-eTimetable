@@ -39,7 +39,7 @@ final class ProfileTests: AppTestCase {
         XCTAssertTrue(app.navigationBars["Setări"].waitForExistence(timeout: 5))
         shoot("settings")
         pick("Întunecată", in: "theme")
-        sleep(1)
+        expectDark()
         shoot("settings-dark")
         pick("Ca telefonul", in: "theme")
         back()

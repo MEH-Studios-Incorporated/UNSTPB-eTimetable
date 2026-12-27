@@ -66,7 +66,7 @@ struct NowNextCard: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
-                Text(timeLeft(until: occurrence.activity.slot.end)).font(.etHeading).monospacedDigit()
+                Text(timeLeft(until: occurrence.activity.slot.end)).font(.etHeading)
                 Text(text("time_left")).font(.etCaption).foregroundStyle(Color.etTextMuted)
             }
             .fixedSize()
@@ -114,7 +114,7 @@ struct NowNextCard: View {
                 ChangeTagFor(activity: occurrence.activity)
             }
             Spacer(minLength: 0)
-            Text("\(start)").font(.etHeading).monospacedDigit()
+            Text("\(start)").font(.etHeading)
         }
         .padding(.leading, 16)
         .overlay(alignment: .leading) { bar(occurrence) }

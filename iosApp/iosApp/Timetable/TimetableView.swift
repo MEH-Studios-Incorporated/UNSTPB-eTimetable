@@ -229,7 +229,7 @@ private struct DayStrip: View {
                 } label: {
                     VStack(spacing: 2) {
                         Text(dayInitials(day.isoDay)).font(.etCaption)
-                        Text("\(day.day)").font(.etHeading).monospacedDigit()
+                        Text("\(day.day)").font(.etHeading)
                         HStack(spacing: 3) {
                             ForEach(0..<min(timetable.on(date: day).count, 5), id: \.self) { _ in
                                 Circle().frame(width: 4, height: 4).opacity(0.7)
