@@ -43,6 +43,8 @@ dependencies {
     testImplementation(libs.ktor.client.content.negotiation)
     testImplementation(libs.embedded.postgres)
     testImplementation(platform(libs.embedded.postgres.binaries.bom))
+    // Macs with Apple chips; the other systems come with embedded-postgres
+    testRuntimeOnly(libs.embedded.postgres.binaries.mac)
 }
 
 // The release zip: bin/ (with the installers), lib/, and conf/ and service/ from src/dist,

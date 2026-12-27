@@ -7,6 +7,7 @@ import PackageDescription
 
 let package = Package(
     name: "eTimetable",
+    defaultLocalization: "ro",
     platforms: [.iOS(.v17)],
     products: [.library(name: "eTimetable", targets: ["eTimetable"])],
     targets: [
@@ -16,6 +17,7 @@ let package = Package(
             name: "eTimetable",
             dependencies: ["Shared"],
             path: "iosApp",
+            resources: [.process("Resources")],
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
     ],

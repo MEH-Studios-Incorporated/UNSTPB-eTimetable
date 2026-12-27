@@ -20,6 +20,12 @@ framework `shared/` produces. On Linux, `iosApp/Package.swift` builds the
 same Swift files with xtool, against the framework from CI
 (`CONTRIBUTING.md`, "iOS without a Mac").
 
+The iOS app draws `AppRepository`'s state: `IosApp` (Kotlin) creates the
+shared objects and `AppModel` (Swift) publishes what they say to SwiftUI.
+Kotlin errors that a function does not declare end the app when they reach
+Swift, so Swift calls the repository, which turns failures into results, and
+never `ApiClient` itself. The session is in the keychain, on this phone only.
+
 ## Stack
 
 | Part | Choice |

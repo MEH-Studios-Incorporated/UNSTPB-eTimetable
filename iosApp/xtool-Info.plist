@@ -1,10 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright (c) 2026 Multimedia Entertainment Hub LLC -->
 <!-- SPDX-License-Identifier: LicenseRef-Proprietary -->
-<!-- The INFOPLIST_KEY_ settings of project.yml that xtool's defaults do not match -->
+<!-- Info.plist and the INFOPLIST_KEY_ settings of project.yml, where xtool's defaults differ -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>APIBaseURL</key>
+	<string>http://127.0.0.1:8080</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ro</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ro</string>
+		<string>en</string>
+	</array>
 	<key>CFBundleShortVersionString</key>
 	<string>0.0.0</string>
 	<key>UIRequiresFullScreen</key>
