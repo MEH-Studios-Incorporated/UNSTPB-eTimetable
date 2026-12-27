@@ -78,7 +78,14 @@ class AppTestCase: XCTestCase {
     /// The app at the sign-in page, whatever account an earlier test left in the keychain.
     func launchSignedOut() {
         launch("ro")
-        if app.buttons["account"].firstMatch.waitForExistence(timeout: 5) {
+        var signedIn = app.buttons["account"].firstMatch.waitForExistence(timeout: 5)
+        // a test that stopped before choosing a group: that page has no way to sign out
+        if !signedIn, app.staticTexts["Cum studiezi la FAIMA?"].exists {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Într-o grupă'")).firstMatch.tap()
+            for choice in ["Anul 4", "1541E", "Salvează"] { app.buttons[choice].tap() }
+            signedIn = app.buttons["account"].firstMatch.waitForExistence(timeout: 15)
+        }
+        if signedIn {
             app.buttons["account"].firstMatch.tap()
             scrollAndTap(app.buttons["Deconectează-te"].firstMatch)
         }
