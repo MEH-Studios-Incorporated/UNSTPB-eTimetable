@@ -14,8 +14,8 @@ struct TimetableWidget: Widget {
                 .foregroundStyle(Color.etText)
                 .containerBackground(Color.etSurface, for: .widget)
         }
-        .configurationDisplayName(LocalizedStringResource("widget_label"))
-        .description(LocalizedStringResource("widget_description"))
+        .configurationDisplayName("widget_label")
+        .description("widget_description")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
