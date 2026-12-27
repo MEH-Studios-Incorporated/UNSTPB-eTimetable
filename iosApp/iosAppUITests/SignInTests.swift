@@ -11,8 +11,9 @@ final class SignInTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ language: String, keepSession: Bool = false) {
-        app.launchArguments = ["-language", language]
+    /// At the time of the mockups: Wednesday 28 October 2026, 11:36 at the faculty.
+    private func launch(_ language: String, _ more: String...) {
+        app.launchArguments = ["-language", language, "-now", "2026-10-28T09:36:00Z"] + more
         app.launch()
     }
 
@@ -67,18 +68,66 @@ final class SignInTests: XCTestCase {
         app.buttons["1541E"].tap()
         shoot("onboarding-group")
         app.buttons["Salvează"].tap()
-        XCTAssertTrue(app.staticTexts["1541E"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Ana Pop"].exists)
-        shoot("signed-in")
+        XCTAssertTrue(app.staticTexts["Miercuri, 28 octombrie"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Săptămâna 5 · impară"].exists)
+        checkTimetable()
 
         // the session is in the keychain, so the app opens signed in
         app.terminate()
         launch("en")
-        XCTAssertTrue(app.staticTexts["1541E"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Wednesday, 28 October"].waitForExistence(timeout: 20))
+        shoot("day-english")
+        app.buttons["account"].tap()
         app.buttons["Sign out"].tap()
         XCTAssertTrue(app.buttons["submit"].waitForExistence(timeout: 15))
         app.buttons["Create an account"].tap()
         XCTAssertTrue(app.textFields["Phone"].waitForExistence(timeout: 5))
         shoot("create-account")
+    }
+
+    private func checkTimetable() {
+        // between classes: the seminar ended at 11:30, the lab or the project is next
+        XCTAssertTrue(app.buttons["class-micro-c"].firstMatch.waitForExistence(timeout: 5))
+        shoot("day-timeline")
+
+        // a swipe goes to Thursday, "Azi" comes back
+        app.buttons["class-micro-c"].firstMatch.swipeLeft()
+        XCTAssertTrue(app.staticTexts["Joi, 29 octombrie"].waitForExistence(timeout: 5))
+        app.buttons["Azi"].tap()
+        XCTAssertTrue(app.staticTexts["Miercuri, 28 octombrie"].waitForExistence(timeout: 5))
+
+        app.buttons["class-micro-c"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Miercuri, 28 octombrie, 08:00 - 10:00"].waitForExistence(timeout: 5))
+        shoot("class-sheet")
+        app.swipeUp()
+        app.buttons["Semnalează o problemă cu orarul"].tap()
+        XCTAssertFalse(app.buttons["Trimite sesizarea"].isEnabled)
+        type("Cursul se tine de fapt in sala AN 010.", into: app.descendants(matching: .any)["report-description"])
+        shoot("report")
+        app.buttons["Trimite sesizarea"].tap()
+        XCTAssertTrue(app.buttons["Gata"].waitForExistence(timeout: 15))
+        app.buttons["Gata"].tap()
+
+        app.buttons["Săptămână"].tap()
+        XCTAssertTrue(app.staticTexts["26 - 30 octombrie"].waitForExistence(timeout: 5))
+        shoot("week-timeline")
+        app.buttons["Săptămâna următoare"].tap()
+        XCTAssertTrue(app.staticTexts["2 - 6 noiembrie"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Săptămâna 6 · pară"].exists)
+
+        for layout in ["list", "table"] {
+            for span in ["day", "week"] {
+                app.terminate()
+                launch("ro", "-timetableLayout", layout, "-timetableOpensOn", span)
+                XCTAssertTrue(app.buttons["class-micro-c"].firstMatch.waitForExistence(timeout: 20))
+                shoot("\(span)-\(layout)")
+            }
+        }
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        launch("ro")
+        XCTAssertTrue(app.buttons["class-micro-c"].firstMatch.waitForExistence(timeout: 20))
+        shoot("day-timeline-dark")
+        XCUIDevice.shared.appearance = .light
     }
 }

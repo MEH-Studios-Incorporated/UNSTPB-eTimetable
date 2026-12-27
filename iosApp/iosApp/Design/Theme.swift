@@ -20,9 +20,25 @@ extension Color {
     static let etError = etNow
     static let etChange = Color(light: 0xF5C753, dark: 0xF5C753)
 
+    /// Text on `etChange`, in either theme.
+    static let etOnChange = Color(light: 0x292929, dark: 0x292929)
+
     static let etSubjects: [Color] = [
         0x4C6A92, 0x2F7F7A, 0x6F7F2F, 0xB07A1F, 0xA84B3A, 0x7A4C7F, 0x4B4F9E, 0x3F7A4F,
     ].map { Color(light: $0, dark: $0) }
+
+    /// `first` with that share of `second` in it, a share for each theme.
+    static func mixed(_ first: Color, _ second: Color, light: CGFloat, dark: CGFloat) -> Color {
+        let (first, second) = (UIColor(first), UIColor(second))
+        return Color(
+            uiColor: UIColor { traits in
+                let share = traits.userInterfaceStyle == .dark ? dark : light
+                let (a, b) = (first.resolvedColor(with: traits).rgb, second.resolvedColor(with: traits).rgb)
+                let mix = { (x: CGFloat, y: CGFloat) in x + (y - x) * share }
+                return UIColor(red: mix(a.r, b.r), green: mix(a.g, b.g), blue: mix(a.b, b.b), alpha: 1)
+            }
+        )
+    }
 
     private init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { UIColor(rgb: $0.userInterfaceStyle == .dark ? dark : light) })
@@ -37,6 +53,12 @@ private extension UIColor {
             blue: CGFloat(rgb & 0xFF) / 255,
             alpha: 1
         )
+    }
+
+    var rgb: (r: CGFloat, g: CGFloat, b: CGFloat) {
+        var (r, g, b): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        getRed(&r, green: &g, blue: &b, alpha: nil)
+        return (r, g, b)
     }
 }
 
