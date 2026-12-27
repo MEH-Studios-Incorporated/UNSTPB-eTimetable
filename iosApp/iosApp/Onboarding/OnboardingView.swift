@@ -4,20 +4,36 @@
 import Shared
 import SwiftUI
 
-/// The first start: how the student studies, then their group or their Erasmus classes.
+/// How the student studies, then their group or their Erasmus classes: the first start, or a page
+/// of the profile that starts from what they have.
 struct OnboardingView: View {
     private enum Mode { case national, erasmus }
 
     let dataset: Dataset
     let profile: Profile?
+    /// Set when it is a page: called once the change is saved.
+    let saved: (() -> Void)?
     @EnvironmentObject private var model: AppModel
     @State private var mode: Mode?
     @State private var busy = false
     @State private var error: String?
 
+    init(dataset: Dataset, profile: Profile?, saved: (() -> Void)?) {
+        self.dataset = dataset
+        self.profile = profile
+        self.saved = saved
+        let mode: Mode?
+        switch profile?.enrollment {
+        case is EnrollmentNational: mode = .national
+        case is EnrollmentErasmus: mode = .erasmus
+        default: mode = nil
+        }
+        _mode = State(initialValue: mode)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BrandBar { LanguageToggle() }.padding(.horizontal, 16)
+            if saved == nil { BrandBar { LanguageToggle() }.padding(.horizontal, 16) }
             Text(text("onb_title")).font(.etTitle).padding(.horizontal, 16).padding(.vertical, 8)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
@@ -30,8 +46,20 @@ struct OnboardingView: View {
                 Text(error).foregroundStyle(Color.etError).padding(16)
             }
             switch mode {
-            case .national: NationalPicker(dataset: dataset, busy: busy, submit: submit)
-            case .erasmus: ErasmusPicker(dataset: dataset, busy: busy, submit: submit)
+            case .national:
+                NationalPicker(
+                    dataset: dataset,
+                    current: profile?.enrollment as? EnrollmentNational,
+                    busy: busy,
+                    submit: submit
+                )
+            case .erasmus:
+                ErasmusPicker(
+                    dataset: dataset,
+                    current: profile?.enrollment as? EnrollmentErasmus,
+                    busy: busy,
+                    submit: submit
+                )
             case nil:
                 Text(text("onb_change_hint")).foregroundStyle(Color.etTextMuted).padding(16)
                 Spacer()
@@ -70,6 +98,7 @@ struct OnboardingView: View {
             )
             error = result?.message
             busy = false
+            if result != nil, error == nil { saved?() }
         }
     }
 }
@@ -83,12 +112,18 @@ private struct NationalPicker: View {
     @State private var groupId: String?
     @State private var halfId: String?
 
-    init(dataset: Dataset, busy: Bool, submit: @escaping (Enrollment) -> Void) {
+    init(dataset: Dataset, current: EnrollmentNational?, busy: Bool, submit: @escaping (Enrollment) -> Void) {
         self.dataset = dataset
         self.busy = busy
         self.submit = submit
+        let group = current.flatMap { dataset.groupsById[$0.groupId] }
+        let series = dataset.series.first { $0.id == group?.seriesId }
         // a faculty with one programme needs no tap for it
-        _programmeId = State(initialValue: dataset.programmes.count == 1 ? dataset.programmes[0].id : nil)
+        let only = dataset.programmes.count == 1 ? dataset.programmes[0].id : nil
+        _programmeId = State(initialValue: series?.programmeId ?? only)
+        _year = State(initialValue: series?.year)
+        _groupId = State(initialValue: group?.id)
+        _halfId = State(initialValue: group == nil ? nil : current?.halfGroupId)
     }
 
     private var years: [Int32] {
@@ -188,9 +223,17 @@ private struct ErasmusPicker: View {
     let busy: Bool
     let submit: (Enrollment) -> Void
     @State private var query = ""
-    @State private var picked: Set<String> = []
+    @State private var picked: Set<String>
     @State private var clashes: [String: String] = [:]
     @State private var open: Set<String> = []
+
+    init(dataset: Dataset, current: EnrollmentErasmus?, busy: Bool, submit: @escaping (Enrollment) -> Void) {
+        self.dataset = dataset
+        self.busy = busy
+        self.submit = submit
+        // a class that left the timetable cannot be shown, so it cannot be unpicked either
+        _picked = State(initialValue: (current?.activityIds ?? []).filter { dataset.activitiesById[$0] != nil })
+    }
 
     private var subjects: [Subject] {
         dataset.subjects.filter { $0.matches(query) }

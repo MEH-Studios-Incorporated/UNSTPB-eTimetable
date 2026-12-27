@@ -10,22 +10,36 @@ enum Page: Hashable {
     case professor(String)
     case announcement(String)
     case event(String)
+    case profile
+    case enrollment
+    case settings
+    case about
+    case licenses
+    case license(String)
+}
+
+enum Tab: Hashable { case timetable, subjects, professors, announcements, events }
+
+/// The tab shown and the pages opened over each.
+@MainActor
+final class Navigation: ObservableObject {
+    @Published var tab = Tab.timetable
+    @Published var pages: [Tab: [Page]] = [:]
+
+    func open(_ page: Page) { pages[tab, default: []].append(page) }
+
+    func reset() {
+        tab = .timetable
+        pages = [:]
+    }
 }
 
 /// The signed-in app: the notices and the tabs.
 struct MainView: View {
-    private enum Tab { case timetable, subjects, professors, announcements, events }
-
     let dataset: Dataset
     let profile: Profile
     @EnvironmentObject private var model: AppModel
-    @State private var tab = Tab.timetable
-    // each tab keeps the pages opened over it
-    @State private var timetablePages: [Page] = []
-    @State private var subjectPages: [Page] = []
-    @State private var professorPages: [Page] = []
-    @State private var announcementPages: [Page] = []
-    @State private var eventPages: [Page] = []
+    @EnvironmentObject private var navigation: Navigation
 
     var body: some View {
         let state = model.state
@@ -39,27 +53,27 @@ struct MainView: View {
             let now = facultyNow(context.date)
             VStack(spacing: 0) {
                 NoticeBars()
-                TabView(selection: $tab) {
-                    stack($timetablePages, timetable, now) {
-                        TimetableView(dataset: dataset, timetable: timetable, now: now) { timetablePages.append($0) }
+                TabView(selection: $navigation.tab) {
+                    stack(.timetable, timetable, now) {
+                        TimetableView(dataset: dataset, timetable: timetable, now: now) { navigation.open($0) }
                             // the day shown belongs to one semester
                             .id(dataset.semester.id)
                     }
                     .tabItem { Label(text("tab_timetable"), systemImage: "calendar") }
                     .tag(Tab.timetable)
-                    stack($subjectPages, timetable, now) { SubjectsView(dataset: dataset, timetable: timetable) }
+                    stack(.subjects, timetable, now) { SubjectsView(dataset: dataset, timetable: timetable) }
                         .tabItem { Label(text("tab_subjects"), systemImage: "book.closed") }
                         .tag(Tab.subjects)
-                    stack($professorPages, timetable, now) {
+                    stack(.professors, timetable, now) {
                         ProfessorsView(dataset: dataset, calendar: timetable.calendar, now: now)
                     }
                     .tabItem { Label(text("tab_professors"), systemImage: "person") }
                     .tag(Tab.professors)
-                    stack($announcementPages, timetable, now) { AnnouncementsView(now: now) }
+                    stack(.announcements, timetable, now) { AnnouncementsView(now: now) }
                         .tabItem { Label(text("tab_announcements_short"), systemImage: "bell") }
                         .badge(state.announcements.filter { !$0.read }.count)
                         .tag(Tab.announcements)
-                    stack($eventPages, timetable, now) { EventsView(now: now) }
+                    stack(.events, timetable, now) { EventsView(now: now) }
                         .tabItem { Label(text("tab_events"), systemImage: "ticket") }
                         .tag(Tab.events)
                 }
@@ -73,16 +87,18 @@ struct MainView: View {
 
     /// A tab: the top bar over its screen, and the pages that open over both.
     private func stack(
-        _ pages: Binding<[Page]>,
+        _ tab: Tab,
         _ timetable: StudentTimetable,
         _ now: LocalDateTime,
         @ViewBuilder root: () -> some View
     ) -> some View {
-        NavigationStack(path: pages) {
+        NavigationStack(
+            path: Binding(get: { navigation.pages[tab] ?? [] }, set: { navigation.pages[tab] = $0 })
+        ) {
             VStack(spacing: 0) {
                 BrandBar {
                     WeekTicket(calendar: timetable.calendar, today: now.date)
-                    AccountMenu(profile: profile)
+                    AccountButton(profile: profile)
                 }
                 .padding(.horizontal, 16)
                 root()
@@ -95,6 +111,13 @@ struct MainView: View {
                     case .subject(let id): SubjectView(dataset: dataset, timetable: timetable, subjectId: id, now: now)
                     case .professor(let id):
                         ProfessorView(dataset: dataset, calendar: timetable.calendar, professorId: id, now: now)
+                    case .profile: ProfileView(dataset: dataset, profile: profile)
+                    case .enrollment:
+                        OnboardingView(dataset: dataset, profile: profile) { _ = navigation.pages[tab]?.popLast() }
+                    case .settings: SettingsView()
+                    case .about: AboutView()
+                    case .licenses: LicensesView()
+                    case .license(let file): LicenseView(file: file)
                     case .announcement(let id): AnnouncementView(id: id)
                     case .event(let id): EventView(id: id)
                     }
@@ -189,44 +212,19 @@ private struct WeekTicket: View {
     }
 }
 
-/// The student's initials, with the few settings there are until the profile page exists.
-private struct AccountMenu: View {
+/// The student's initials; opens the profile.
+private struct AccountButton: View {
     let profile: Profile
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var settings: AppSettings
-    @AppStorage(TimetableLayout.key) private var layout = TimetableLayout.timeline
-    @AppStorage(TimetableSpan.key) private var opensOn = TimetableSpan.day
 
     var body: some View {
-        Menu {
-            Section(profile.fullName) {
-                Picker(text("timetable_layout"), selection: $layout) {
-                    ForEach(TimetableLayout.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                Picker(text("timetable_opens_on"), selection: $opensOn) {
-                    ForEach(TimetableSpan.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                Picker(
-                    text("language"),
-                    selection: Binding(get: { settings.language }, set: { settings.pickLanguage($0) })
-                ) {
-                    ForEach(AppLanguage.supported, id: \.self) { Text($0.uppercased()).tag($0) }
-                }
-            }
-            .pickerStyle(.menu)
-            Button(text("sign_out"), role: .destructive) { Task { try? await model.repository.signOut() } }
-        } label: {
-            Text(initials).font(.etButton).foregroundStyle(Color.etText)
+        NavigationLink(value: Page.profile) {
+            Text(profile.initials(orFrom: model.state.email)).font(.etButton).foregroundStyle(Color.etText)
                 .frame(width: 44, height: 44)
                 .background(Color.etSurface, in: Circle())
                 .overlay { Circle().strokeBorder(Color.etBorder) }
         }
         .accessibilityLabel(text("profile"))
         .accessibilityIdentifier("account")
-    }
-
-    private var initials: String {
-        let letters = String(profile.firstName.prefix(1) + profile.lastName.prefix(1))
-        return (letters.isEmpty ? String((model.state.email ?? "").prefix(1)) : letters).uppercased()
     }
 }

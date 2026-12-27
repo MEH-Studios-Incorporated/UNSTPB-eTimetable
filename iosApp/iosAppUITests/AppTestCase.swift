@@ -45,7 +45,7 @@ class AppTestCase: XCTestCase {
         launch("ro")
         if app.buttons["account"].firstMatch.waitForExistence(timeout: 5) {
             app.buttons["account"].firstMatch.tap()
-            app.buttons["Deconectează-te"].tap()
+            scrollAndTap(app.buttons["Deconectează-te"].firstMatch)
         }
         XCTAssertTrue(app.buttons["submit"].waitForExistence(timeout: 20))
     }
