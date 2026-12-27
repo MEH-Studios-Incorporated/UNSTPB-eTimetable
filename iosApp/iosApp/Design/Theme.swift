@@ -64,15 +64,24 @@ private extension UIColor {
 
 // The sizes grow with the phone's text size setting.
 extension Font {
-    static let etTitle = Font.custom("LibreFranklin-SemiBold", size: 22, relativeTo: .title2)
-    static let etHeading = Font.custom("LibreFranklin-SemiBold", size: 17, relativeTo: .headline)
-    static let etBody = Font.custom("LibreFranklin-Regular", size: 15, relativeTo: .body)
-    static let etLabel = Font.custom("LibreFranklin-Medium", size: 13, relativeTo: .subheadline)
-    static let etCaption = Font.custom("LibreFranklin-Regular", size: 12, relativeTo: .caption)
+    /// The file names only its thinnest weight; iOS makes up the other names
+    /// ("LibreFranklin-Thin_SemiBold"), so they are looked up by their ending.
+    private static func libreFranklin(_ weight: String, _ size: CGFloat, _ style: TextStyle) -> Font {
+        let names = UIFont.fontNames(forFamilyName: "Libre Franklin")
+        let name = names.first { $0.hasSuffix("-\(weight)") || $0.hasSuffix("_\(weight)") }
+        assert(name != nil, "no Libre Franklin \(weight) among \(names)")
+        return .custom(name ?? "", size: size, relativeTo: style)
+    }
+
+    static let etTitle = libreFranklin("SemiBold", 22, .title2)
+    static let etHeading = libreFranklin("SemiBold", 17, .headline)
+    static let etBody = libreFranklin("Regular", 15, .body)
+    static let etLabel = libreFranklin("Medium", 13, .subheadline)
+    static let etCaption = libreFranklin("Regular", 12, .caption)
     /// Times in the timetable: tabular figures, so hours line up.
-    static let etTime = Font.custom("LibreFranklin-SemiBold", size: 13, relativeTo: .subheadline).monospacedDigit()
-    static let etButton = Font.custom("LibreFranklin-SemiBold", size: 15, relativeTo: .body)
-    static let etName = Font.custom("LibreFranklin-Bold", size: 26, relativeTo: .title)
+    static let etTime = libreFranklin("SemiBold", 13, .subheadline).monospacedDigit()
+    static let etButton = libreFranklin("SemiBold", 15, .body)
+    static let etName = libreFranklin("Bold", 26, .title)
 }
 
 /// Registered from code, because the file is in another bundle when xtool builds the app.
