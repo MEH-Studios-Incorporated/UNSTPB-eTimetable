@@ -4,7 +4,7 @@
 import XCTest
 
 final class SignInTests: AppTestCase {
-    func testSignInAndGroup() {
+    func testSignInAndGroup() throws {
         launchSignedOut()
         shoot("sign-in")
 
@@ -37,7 +37,7 @@ final class SignInTests: AppTestCase {
         app.buttons["Salvează"].tap()
         XCTAssertTrue(app.staticTexts["Miercuri, 28 octombrie"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Săptămâna 5 · impară"].exists)
-        checkTimetable()
+        try checkTimetable()
 
         // the session is in the keychain, so the app opens signed in
         app.terminate()
@@ -52,7 +52,7 @@ final class SignInTests: AppTestCase {
         shoot("create-account")
     }
 
-    private func checkTimetable() {
+    private func checkTimetable() throws {
         // between classes: the seminar ended at 11:30, the lab or the project is next
         XCTAssertTrue(app.buttons["class-micro-c"].firstMatch.waitForExistence(timeout: 5))
         shoot("day-timeline")
@@ -91,10 +91,10 @@ final class SignInTests: AppTestCase {
             }
         }
         app.terminate()
-        XCUIDevice.shared.appearance = .dark
+        try phone(appearance: "dark")
         launch("ro")
         XCTAssertTrue(app.buttons["class-micro-c"].firstMatch.waitForExistence(timeout: 20))
-        addTeardownBlock { XCUIDevice.shared.appearance = .light }
+        addTeardownBlock { try? self.phone(appearance: "light") }
         expectDark()
         shoot("day-timeline-dark")
     }

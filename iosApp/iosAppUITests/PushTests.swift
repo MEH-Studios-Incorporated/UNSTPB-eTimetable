@@ -6,7 +6,7 @@ import XCTest
 /// The permission, and a notification tapped from outside the app. tools/ios-ui-tests.sh delivers it.
 final class PushTests: AppTestCase {
     func testNotification() throws {
-        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["PUSH_DIR"], "run tools/ios-ui-tests.sh")
+        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["PHONE_DIR"], "run tools/ios-ui-tests.sh")
         openAsNewStudent("elena.ios@etimetable.test")
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
