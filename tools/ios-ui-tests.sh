@@ -30,8 +30,12 @@ until curl -sf "$server/api/v1/health" >/dev/null; do
     fi
     sleep 2
 done
-curl -sf -o /dev/null -H 'Content-Type: application/json' "$server/api/v1/auth/signup" -d \
-    '{"email":"ana.ios@etimetable.test","password":"parola-ios-1","firstName":"Ana","lastName":"Pop","phone":"0712345678"}'
+signup() {
+    curl -sf -o /dev/null -H 'Content-Type: application/json' "$server/api/v1/auth/signup" -d \
+        "{\"email\":\"$1\",\"password\":\"parola-ios-1\",\"firstName\":\"$2\",\"lastName\":\"Pop\",\"phone\":\"0712345678\"}"
+}
+signup ana.ios@etimetable.test Ana
+signup mihai.ios@etimetable.test Mihai
 
 (cd iosApp && xcodegen generate)
 status=0

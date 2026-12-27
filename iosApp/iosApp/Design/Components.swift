@@ -89,3 +89,40 @@ struct MehFooter: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// A white box with a border, blue when it is the one picked.
+struct Outlined: ViewModifier {
+    let selected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background(Color.etSurface, in: RoundedRectangle(cornerRadius: 8))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(selected ? Color.etPrimary : Color.etBorder, lineWidth: selected ? 2 : 1)
+            }
+    }
+}
+
+struct SearchField: View {
+    let prompt: String
+    @Binding var query: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.etTextMuted).accessibilityHidden(true)
+            TextField(prompt, text: $query).autocorrectionDisabled().submitLabel(.search)
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 48)
+        .modifier(Outlined(selected: false))
+    }
+}
+
+/// Says that a row opens a page.
+struct Chevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.etTextMuted)
+            .accessibilityHidden(true)
+    }
+}

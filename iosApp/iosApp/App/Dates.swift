@@ -55,6 +55,9 @@ extension LocalDate {
         return capitalized ? label.capitalizedFirst : label
     }
 
+    /// "30 oct."
+    var shortLabel: String { formatted("d MMM") }
+
     /// "Mi 28"
     var columnLabel: String { "\(dayInitials(isoDay)) \(day)" }
 

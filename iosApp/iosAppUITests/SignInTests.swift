@@ -3,40 +3,9 @@
 
 import XCTest
 
-/// Runs against the development server and the account CI makes on it (tools/ios-ui-tests.sh).
-final class SignInTests: XCTestCase {
-    private let app = XCUIApplication()
-
-    override func setUp() {
-        continueAfterFailure = false
-    }
-
-    /// At the time of the mockups: Wednesday 28 October 2026, 11:36 at the faculty.
-    private func launch(_ language: String, _ more: String...) {
-        app.launchArguments = ["-language", language, "-now", "2026-10-28T09:36:00Z"] + more
-        app.launch()
-    }
-
-    private func shoot(_ name: String) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
-    }
-
-    private func type(_ value: String, into field: XCUIElement) {
-        field.tap()
-        field.typeText(value)
-    }
-
-    private func signIn(password: String) {
-        type(password, into: app.secureTextFields["Parolă"])
-        app.buttons["submit"].tap()
-    }
-
+final class SignInTests: AppTestCase {
     func testSignInAndGroup() {
-        launch("ro")
-        XCTAssertTrue(app.buttons["submit"].waitForExistence(timeout: 20))
+        launchSignedOut()
         shoot("sign-in")
 
         // empty fields are named, not refused silently
@@ -54,9 +23,7 @@ final class SignInTests: XCTestCase {
 
         let national = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Într-o grupă'")).firstMatch
         XCTAssertTrue(national.waitForExistence(timeout: 20))
-        // iOS may offer to save the password, over the app
-        let notNow = app.buttons["Not Now"]
-        if notNow.waitForExistence(timeout: 3) { notNow.tap() }
+        dismissPasswordOffer()
         shoot("onboarding")
 
         let erasmus = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Erasmus'")).firstMatch
@@ -77,7 +44,7 @@ final class SignInTests: XCTestCase {
         launch("en")
         XCTAssertTrue(app.staticTexts["Wednesday, 28 October"].waitForExistence(timeout: 20))
         shoot("day-english")
-        app.buttons["account"].tap()
+        app.buttons["account"].firstMatch.tap()
         app.buttons["Sign out"].tap()
         XCTAssertTrue(app.buttons["submit"].waitForExistence(timeout: 15))
         app.buttons["Create an account"].tap()
