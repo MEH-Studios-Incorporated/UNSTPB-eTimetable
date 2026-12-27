@@ -116,6 +116,8 @@ struct MainView: View {
             }
             .background(Color.etBackground)
             .toolbar(.hidden, for: .navigationBar)
+            // the days scroll sideways, and by that scroll iOS would leave the bar clear over the classes
+            .toolbarBackground(.visible, for: .tabBar)
             .navigationDestination(for: Page.self) { page in
                 ZStack {
                     switch page {

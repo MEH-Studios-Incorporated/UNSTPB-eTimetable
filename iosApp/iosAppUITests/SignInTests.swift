@@ -97,5 +97,13 @@ final class SignInTests: AppTestCase {
         addTeardownBlock { try? self.phone(appearance: "light") }
         expectDark()
         shoot("day-timeline-dark")
+
+        // the last class, until 18:00, scrolls clear of the tab bar
+        app.swipeUp()
+        let last = app.buttons["class-mkt-p-1541"].firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("day-timeline-end")
+        XCTAssertLessThanOrEqual(last.frame.maxY, app.tabBars.firstMatch.frame.minY)
     }
 }
