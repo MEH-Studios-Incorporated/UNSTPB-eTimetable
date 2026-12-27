@@ -33,7 +33,7 @@ final class PostsTests: AppTestCase {
         // the pictures come from the server
         sleep(2)
         shoot("announcement")
-        app.images["Hala de producție"].firstMatch.tap()
+        app.buttons["Hala de producție"].firstMatch.tap()
         XCTAssertTrue(app.buttons["close-gallery"].waitForExistence(timeout: 5))
         shoot("gallery")
         app.buttons["close-gallery"].tap()
