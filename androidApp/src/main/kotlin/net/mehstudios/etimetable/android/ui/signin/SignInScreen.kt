@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.mehstudios.etimetable.AppInfo
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.LanguageToggle
 import net.mehstudios.etimetable.android.ui.components.MehCredit
@@ -68,6 +67,7 @@ import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.api.MIN_PASSWORD_LENGTH
 import net.mehstudios.etimetable.api.SignupRequest
 import net.mehstudios.etimetable.api.isValidPhone
+import net.mehstudios.etimetable.app.ActionResult
 
 /** Inverts black logos to white in the dark theme. */
 val invertInDark = ColorFilter.colorMatrix(

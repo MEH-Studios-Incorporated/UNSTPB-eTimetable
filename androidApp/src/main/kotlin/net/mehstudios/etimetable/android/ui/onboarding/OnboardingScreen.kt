@@ -55,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.android.ui.components.BrandBar
 import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.LanguageToggle
@@ -66,6 +65,7 @@ import net.mehstudios.etimetable.android.ui.components.message
 import net.mehstudios.etimetable.android.ui.components.subjectColor
 import net.mehstudios.etimetable.android.ui.components.subjectName
 import net.mehstudios.etimetable.android.ui.theme.ButtonShape
+import net.mehstudios.etimetable.app.ActionResult
 import net.mehstudios.etimetable.model.Activity
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.Enrollment

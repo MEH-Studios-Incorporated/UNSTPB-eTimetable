@@ -39,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.label
 import net.mehstudios.etimetable.android.ui.components.longLabel
@@ -52,6 +51,7 @@ import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.api.MAX_REPORT_DESCRIPTION_LENGTH
 import net.mehstudios.etimetable.api.MIN_REPORT_DESCRIPTION_LENGTH
 import net.mehstudios.etimetable.api.TimetableReportRequest
+import net.mehstudios.etimetable.app.ActionResult
 import net.mehstudios.etimetable.model.ActivityType
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.Professor

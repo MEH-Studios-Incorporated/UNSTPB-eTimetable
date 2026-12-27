@@ -1,20 +1,18 @@
 // Copyright (c) 2026 Multimedia Entertainment Hub LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-package net.mehstudios.etimetable.android.data
+package net.mehstudios.etimetable.app
 
-import android.content.Context
-import android.util.Log
-import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import net.mehstudios.etimetable.android.BuildConfig
+import kotlinx.coroutines.flow.update
 import net.mehstudios.etimetable.api.Health
 import net.mehstudios.etimetable.api.KnownAddress
 import net.mehstudios.etimetable.api.ServerAddress
 import net.mehstudios.etimetable.api.appTooOld
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 
 /**
  * The server's address: the one this build was made with, or the one the server moved to
@@ -22,25 +20,23 @@ import java.util.concurrent.ConcurrentHashMap
  * Also keeps the oldest app version the server still works with, from the same answers.
  */
 class ServerAddressStore(
-    context: Context,
+    private val prefs: AddressPrefs,
     built: String,
-    private val appVersion: String = BuildConfig.VERSION_NAME,
+    private val appVersion: String,
     private val isOnline: () -> Boolean = { true },
+    private val log: (message: String, cause: Throwable?) -> Unit = { _, _ -> },
     healthAt: suspend (String) -> Health,
 ) {
-    private val prefs = context.getSharedPreferences("server_address", Context.MODE_PRIVATE)
-    private val healthByAddress = ConcurrentHashMap<String, Health>()
+    private val healthByAddress = MutableStateFlow(emptyMap<String, Health>())
     private val address = ServerAddress(built) { at ->
         healthAt(at).also {
             val key = ServerAddress.normalise(at) ?: at
-            healthByAddress[key] = it
+            healthByAddress.update { seen -> seen + (key to it) }
             if (at == current) applyCapabilities(it)
         }
     }
-    private val tooOldNow = MutableStateFlow(appTooOld(appVersion, prefs.getString(MIN_APP_VERSION, null)))
-    private val passwordReset = MutableStateFlow(
-        if (prefs.contains(PASSWORD_RESET_ENABLED)) prefs.getBoolean(PASSWORD_RESET_ENABLED, false) else null,
-    )
+    private val tooOldNow = MutableStateFlow(appTooOld(appVersion, prefs.string(MIN_APP_VERSION)))
+    private val passwordReset = MutableStateFlow(prefs.boolean(PASSWORD_RESET_ENABLED))
 
     /** The server needs a newer app: the student is asked to update. */
     val tooOld: StateFlow<Boolean> = tooOldNow.asStateFlow()
@@ -49,10 +45,10 @@ class ServerAddressStore(
     val passwordResetEnabled: StateFlow<Boolean?> = passwordReset.asStateFlow()
 
     @Volatile private var known = KnownAddress(
-        learned = prefs.getString(LEARNED, null),
-        builtWith = prefs.getString(BUILT_WITH, null),
-        serverId = prefs.getString(SERVER_ID, null),
-        fallbacks = prefs.getString(FALLBACKS, null).orEmpty().lines().filter { it.isNotBlank() },
+        learned = prefs.string(LEARNED),
+        builtWith = prefs.string(BUILT_WITH),
+        serverId = prefs.string(SERVER_ID),
+        fallbacks = prefs.string(FALLBACKS).orEmpty().lines().filter { it.isNotBlank() },
     )
 
     val current: String get() = address.current(known)
@@ -67,29 +63,29 @@ class ServerAddressStore(
      * a fallback) is repeated at most every [FAILOVER_COOLDOWN_MS], so an outage does not cost
      * every sync a round of probes and the app goes back to the main address soon after it returns.
      */
-    suspend fun checkIfDue(now: Long = System.currentTimeMillis()) {
+    suspend fun checkIfDue(now: Long = Clock.System.now().toEpochMilliseconds()) {
         if (!isOnline()) return
-        if (now - prefs.getLong(CHECKED_AT, 0L) in 0 until INTERVAL_MS) return
-        if (now - prefs.getLong(FAILOVER_AT, 0L) in 0 until FAILOVER_COOLDOWN_MS) return
+        if (now - (prefs.long(CHECKED_AT) ?: 0L) in 0 until INTERVAL_MS) return
+        if (now - (prefs.long(FAILOVER_AT) ?: 0L) in 0 until FAILOVER_COOLDOWN_MS) return
         val before = current
-        healthByAddress.clear()
+        healthByAddress.value = emptyMap()
         val next = address.check(known)
         val active = address.current(next)
         val normActive = ServerAddress.normalise(active) ?: active
-        val health = healthByAddress[normActive]
+        val health = healthByAddress.value[normActive]
         val home = health?.address?.let(ServerAddress::normalise)
         val settled = health != null && (home == null || home == normActive)
         if (next != known || active != before || health != null) saveNext(next, now, updateCheckedAt = settled)
-        if (!settled) prefs.edit { putLong(FAILOVER_AT, now) }
+        if (!settled) prefs.put(FAILOVER_AT, now)
     }
 
     /** Tries known fallback addresses immediately after a sync failure; true when switched. */
-    suspend fun tryFailover(now: Long = System.currentTimeMillis()): Boolean {
+    suspend fun tryFailover(now: Long = Clock.System.now().toEpochMilliseconds()): Boolean {
         if (!isOnline()) return false
-        if (now - prefs.getLong(FAILOVER_AT, 0L) in 0 until FAILOVER_COOLDOWN_MS) return false
-        prefs.edit { putLong(FAILOVER_AT, now) }
+        if (now - (prefs.long(FAILOVER_AT) ?: 0L) in 0 until FAILOVER_COOLDOWN_MS) return false
+        prefs.put(FAILOVER_AT, now)
         val before = current
-        healthByAddress.clear()
+        healthByAddress.value = emptyMap()
         val next = address.failover(known)
         if (address.current(next) == before) return false
         saveNext(next, now, updateCheckedAt = false)
@@ -97,51 +93,49 @@ class ServerAddressStore(
     }
 
     /** Queries `/api/v1/health` right away so sign-in knows whether password reset is enabled. */
-    suspend fun refreshCapabilities(now: Long = System.currentTimeMillis()): Boolean? {
+    suspend fun refreshCapabilities(now: Long = Clock.System.now().toEpochMilliseconds()): Boolean? {
         if (!isOnline()) return passwordReset.value
-        healthByAddress.clear()
+        healthByAddress.value = emptyMap()
         val next = address.check(known)
         val active = address.current(next)
         val normActive = ServerAddress.normalise(active) ?: active
-        if (healthByAddress.containsKey(normActive) || next != known) {
+        if (normActive in healthByAddress.value || next != known) {
             saveNext(next, now, updateCheckedAt = false)
         }
         return passwordReset.value
     }
 
     private fun saveNext(next: KnownAddress, now: Long, updateCheckedAt: Boolean) {
-        if (address.current(next) != current) Log.i(TAG, "The server moved to ${address.current(next)}")
+        if (address.current(next) != current) log("The server moved to ${address.current(next)}", null)
         known = next
         Current.address = current
         val normActive = ServerAddress.normalise(current) ?: current
-        healthByAddress[normActive]?.let(::applyCapabilities)
-        prefs.edit {
-            putString(LEARNED, next.learned)
-            putString(BUILT_WITH, next.builtWith)
-            putString(SERVER_ID, next.serverId)
-            putString(FALLBACKS, next.fallbacks.joinToString("\n"))
-            if (updateCheckedAt) putLong(CHECKED_AT, now)
-        }
+        healthByAddress.value[normActive]?.let(::applyCapabilities)
+        prefs.put(LEARNED, next.learned)
+        prefs.put(BUILT_WITH, next.builtWith)
+        prefs.put(SERVER_ID, next.serverId)
+        prefs.put(FALLBACKS, next.fallbacks.joinToString("\n"))
+        if (updateCheckedAt) prefs.put(CHECKED_AT, now)
     }
 
     private fun applyCapabilities(health: Health) {
         minimum(health.minAppVersion)
         passwordReset.value = health.passwordResetEnabled
-        prefs.edit { putBoolean(PASSWORD_RESET_ENABLED, health.passwordResetEnabled) }
+        prefs.put(PASSWORD_RESET_ENABLED, health.passwordResetEnabled)
     }
 
     private fun minimum(version: String?) {
-        prefs.edit { putString(MIN_APP_VERSION, version) }
+        prefs.put(MIN_APP_VERSION, version)
         tooOldNow.value = appTooOld(appVersion, version)
     }
 
     /** For code that has no store at hand, such as the full address of a picture. */
     object Current {
-        @Volatile var address: String = BuildConfig.API_BASE_URL
+        @Volatile var address: String = ""
+            internal set
     }
 
     private companion object {
-        const val TAG = "ServerAddress"
         const val LEARNED = "learned"
         const val BUILT_WITH = "built_with"
         const val SERVER_ID = "server_id"
@@ -158,3 +152,6 @@ class ServerAddressStore(
         const val FAILOVER_COOLDOWN_MS = 5L * 60 * 1000
     }
 }
+
+/** The full address of a picture the server gives as a path (`/api/v1/images/...`). */
+fun imageUrl(path: String): String = ServerAddressStore.Current.address.trimEnd('/') + path

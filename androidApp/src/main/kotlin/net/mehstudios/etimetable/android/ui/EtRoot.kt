@@ -75,10 +75,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.android.data.AnnouncementAlert
 import net.mehstudios.etimetable.android.data.AppContainer
-import net.mehstudios.etimetable.android.data.AppState
 import net.mehstudios.etimetable.android.data.Push
 import net.mehstudios.etimetable.android.ui.announcements.AnnouncementScreen
 import net.mehstudios.etimetable.android.ui.announcements.AnnouncementsScreen
@@ -103,6 +101,8 @@ import net.mehstudios.etimetable.android.ui.theme.ButtonShape
 import net.mehstudios.etimetable.android.ui.timetable.LocalChangeNotes
 import net.mehstudios.etimetable.android.ui.timetable.TimetableScreen
 import net.mehstudios.etimetable.api.TimetableReportRequest
+import net.mehstudios.etimetable.app.ActionResult
+import net.mehstudios.etimetable.app.AppState
 import net.mehstudios.etimetable.model.Profile
 import net.mehstudios.etimetable.schedule.StudentTimetable
 import net.mehstudios.etimetable.schedule.facultyNow

@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Multimedia Entertainment Hub LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-package net.mehstudios.etimetable.android.data
+package net.mehstudios.etimetable.app
 
-import android.util.Log
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +32,7 @@ import net.mehstudios.etimetable.store.LocalStore
 import net.mehstudios.etimetable.store.StoredAnnouncement
 import net.mehstudios.etimetable.sync.DatasetUpdate
 import net.mehstudios.etimetable.sync.Sync
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -81,6 +82,7 @@ class AppRepository(
     private val session: SessionStore,
     /** This phone's push token, or null when the build has no push. */
     private val pushToken: suspend () -> String? = { null },
+    private val pushPlatform: PushPlatform,
     /** Follows the server if it has moved (`ServerAddressStore`); a check that fails changes nothing. */
     private val checkAddress: suspend () -> Unit = {},
     /** Switches to a verified secondary address when a full sync fails; true when switched. */
@@ -89,6 +91,7 @@ class AppRepository(
     private val notifications: PostedNotifications = PostedNotifications.None,
     /** Fetches announcement and event pictures into the image cache for offline viewing. */
     private val prefetchImages: (List<String>) -> Unit = {},
+    private val log: (message: String, cause: Throwable?) -> Unit = { _, _ -> },
     /** Called after every change to what the app shows, so the widgets can follow. */
     private val changed: () -> Unit = {},
 ) {
@@ -139,7 +142,7 @@ class AppRepository(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, "Sync of $part failed", e)
+                    log("Sync of $part failed", e)
                     failed += part
                 }
             }
@@ -159,7 +162,7 @@ class AppRepository(
                         if (e.response.status.value >= 500) throw e
                         // a refused offline change stays marked as unsent; the session may also have ended
                         if (e.response.status.value == 401) signOutLocally()
-                        Log.w(TAG, "Profile sync refused", e)
+                        log("Profile sync refused", e)
                     }
                 }
             }
@@ -172,7 +175,7 @@ class AppRepository(
                 throw e
             } catch (e: Exception) {
                 // the address stays as it is; the parts below say whether the server answers
-                Log.w(TAG, "Address check failed", e)
+                log("Address check failed", e)
             }
             runParts()
             if (failed == tried && runCatching { tryFailover() }.getOrDefault(false)) {
@@ -205,7 +208,7 @@ class AppRepository(
         sync.refreshEvents()
     } catch (e: ResponseException) {
         if (e.response.status.value != 404) throw e
-        Log.w(TAG, "Events not available", e)
+        log("Events not available", e)
         false
     }
 
@@ -224,7 +227,7 @@ class AppRepository(
         } catch (e: ResponseException) {
             e.toRefused()
         } catch (e: Exception) {
-            Log.w(TAG, "Password reset request failed", e)
+            log("Password reset request failed", e)
             ActionResult.NoConnection
         }
     }
@@ -239,7 +242,7 @@ class AppRepository(
             } catch (e: ResponseException) {
                 e.toRefused()
             } catch (e: Exception) {
-                Log.w(TAG, "Password reset confirmation failed", e)
+                log("Password reset confirmation failed", e)
                 ActionResult.NoConnection
             }
         }
@@ -252,7 +255,7 @@ class AppRepository(
             } catch (e: ResponseException) {
                 e.toRefused()
             } catch (e: Exception) {
-                Log.w(TAG, "Sign-in failed", e)
+                log("Sign-in failed", e)
                 ActionResult.NoConnection
             }
         }
@@ -294,13 +297,13 @@ class AppRepository(
             try {
                 val push = pushToken() ?: return@withContext
                 if (push == session.pushToken()) return@withContext
-                api.registerPushToken(token, push, PushPlatform.ANDROID)
+                api.registerPushToken(token, push, pushPlatform)
                 session.savePushToken(push)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // the next sync tries again
-                Log.w(TAG, "Push registration failed", e)
+                log("Push registration failed", e)
             }
         }
     }
@@ -348,7 +351,7 @@ class AppRepository(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, "Account deleted, but clearing this phone failed", e)
+                    log("Account deleted, but clearing this phone failed", e)
                 }
             }
             readStore(signedIn = false, email = null)
@@ -395,7 +398,7 @@ class AppRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Loading poll state failed", e)
+            log("Loading poll state failed", e)
             CachedFetch(cached, online = false)
         }
     }
@@ -428,7 +431,7 @@ class AppRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Loading form submission failed", e)
+            log("Loading form submission failed", e)
             CachedFetch(cached, online = false)
         }
     }
@@ -483,7 +486,7 @@ class AppRepository(
             // 401: the server has already ended it
             if (e.response.status.value == 401) session.forgetEndedSession()
         } catch (e: Exception) {
-            Log.w(TAG, "Ending the old session failed", e)
+            log("Ending the old session failed", e)
         }
     }
 
@@ -519,9 +522,5 @@ class AppRepository(
     private suspend fun ResponseException.toRefused(): ActionResult.Refused {
         val error = decodeApiError(response.bodyAsText())
         return ActionResult.Refused(error?.code ?: ErrorCodes.INTERNAL, error?.details.orEmpty())
-    }
-
-    private companion object {
-        const val TAG = "eTimetable"
     }
 }

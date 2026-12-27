@@ -4,6 +4,7 @@
 package net.mehstudios.etimetable.android.data
 
 import android.content.Context
+import android.util.Log
 import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
@@ -13,6 +14,10 @@ import io.ktor.client.engine.okhttp.OkHttp
 import net.mehstudios.etimetable.android.BuildConfig
 import net.mehstudios.etimetable.android.widget.WidgetUpdates
 import net.mehstudios.etimetable.api.ApiClient
+import net.mehstudios.etimetable.api.PushPlatform
+import net.mehstudios.etimetable.app.AppRepository
+import net.mehstudios.etimetable.app.ServerAddressStore
+import net.mehstudios.etimetable.app.imageUrl
 import net.mehstudios.etimetable.store.createLocalStore
 import net.mehstudios.etimetable.sync.Sync
 import okio.Path.Companion.toOkioPath
@@ -22,9 +27,11 @@ class AppContainer(context: Context) {
     val store = createLocalStore(context)
     val connectivity = Connectivity(context)
     val address: ServerAddressStore = ServerAddressStore(
-        context,
+        SharedAddressPrefs(context),
         BuildConfig.API_BASE_URL,
+        BuildConfig.VERSION_NAME,
         isOnline = { connectivity.online.value },
+        log = ::logWarning,
     ) { api.healthAt(it) }
     private val api: ApiClient = ApiClient(OkHttp.create()) { address.current }
     val alerts = InAppAlerts()
@@ -42,19 +49,22 @@ class AppContainer(context: Context) {
         store,
         api,
         Sync(api, store),
-        SessionStore(context),
+        DataStoreSession(context),
         pushToken = Push::token,
+        pushPlatform = PushPlatform.ANDROID,
         notifications = AnnouncementNotifications.posted(context),
         checkAddress = address::checkIfDue,
         tryFailover = address::tryFailover,
         prefetchImages = { paths ->
             paths.forEach { images.enqueue(ImageRequest.Builder(context).data(imageUrl(it)).build()) }
         },
+        log = ::logWarning,
     ) {
         // the home screen widgets show the same timetable
         WidgetUpdates.refresh(context.applicationContext)
     }
 }
 
-/** The full address of a picture the server gives as a path (`/api/v1/images/...`). */
-fun imageUrl(path: String): String = ServerAddressStore.Current.address.trimEnd('/') + path
+private fun logWarning(message: String, cause: Throwable?) {
+    Log.w("eTimetable", message, cause)
+}

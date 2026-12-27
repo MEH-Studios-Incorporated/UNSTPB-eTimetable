@@ -58,8 +58,6 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.toLocalDateTime
 import net.mehstudios.etimetable.android.BuildConfig
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
-import net.mehstudios.etimetable.android.data.AppState
 import net.mehstudios.etimetable.android.data.StartView
 import net.mehstudios.etimetable.android.data.ThemeMode
 import net.mehstudios.etimetable.android.data.TimetableLayout
@@ -76,6 +74,8 @@ import net.mehstudios.etimetable.android.ui.theme.LocalDarkTheme
 import net.mehstudios.etimetable.android.ui.theme.LocalThemeChoice
 import net.mehstudios.etimetable.android.ui.theme.LocalTimetableChoice
 import net.mehstudios.etimetable.api.ErrorCodes
+import net.mehstudios.etimetable.app.ActionResult
+import net.mehstudios.etimetable.app.AppState
 import net.mehstudios.etimetable.model.Enrollment
 import net.mehstudios.etimetable.schedule.FacultyTimeZone
 

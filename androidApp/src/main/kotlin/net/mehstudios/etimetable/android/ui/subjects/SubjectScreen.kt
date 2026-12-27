@@ -46,7 +46,6 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import net.mehstudios.etimetable.android.R
-import net.mehstudios.etimetable.android.data.ActionResult
 import net.mehstudios.etimetable.android.ui.components.PageBar
 import net.mehstudios.etimetable.android.ui.components.label
 import net.mehstudios.etimetable.android.ui.components.message
@@ -56,6 +55,7 @@ import net.mehstudios.etimetable.android.ui.components.subjectName
 import net.mehstudios.etimetable.android.ui.components.weekdayName
 import net.mehstudios.etimetable.android.ui.onboarding.audienceText
 import net.mehstudios.etimetable.android.ui.theme.ButtonShape
+import net.mehstudios.etimetable.app.ActionResult
 import net.mehstudios.etimetable.model.Activity
 import net.mehstudios.etimetable.model.ActivityType
 import net.mehstudios.etimetable.model.Dataset
