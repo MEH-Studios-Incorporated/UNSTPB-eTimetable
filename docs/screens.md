@@ -16,7 +16,8 @@ The apps run in portrait on phones. On screens at least 600 dp wide
 left navigation rail, expands Timetable up to 1200 dp centred, shows
 two-column master-detail layouts on Subjects, Professors, Announcements and
 Events, and keeps sign-in, onboarding, notification prompt and profile at
-most 600 dp wide, centred.
+most 600 dp wide, centred. iOS keeps the whole app at most 600 points
+wide, so an iPad shows the phone's layout, centred.
 
 ## First start
 
@@ -243,12 +244,14 @@ last sync is on the profile itself, under "Sincronizează acum"), then:
 - Terms of use: the timetable is for information; the faculty's official
   announcements prevail.
 - Report a problem: opens an email to support@mehstudios.net with the app
-  version, the Android version and the phone's model filled in.
+  version, the version of Android or iOS and the phone's model filled in.
 - Open source licenses: a page listing every library with its version and
   license, from the list the AboutLibraries Gradle plugin writes at build
   time, plus Libre Franklin (SIL Open Font License). Tapping one opens the
   full text for Apache 2.0 and the OFL, which ship with the app in
-  `assets/licenses/`, and the license's page for the others.
+  `assets/licenses/`, and the license's page for the others. On iOS the list is in
+  `AboutView.swift`, because the plugin sees only Android's libraries: a
+  new library in `shared/` has to be added there by hand.
 - FAIMA's website.
 
 Then the MEH mark next to "Multimedia Entertainment Hub LLC" and "© 2026.

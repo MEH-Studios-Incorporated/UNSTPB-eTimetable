@@ -11,8 +11,8 @@ FAIMA, UNSTPB.
 
 Status: early development. The Android app shows a student's timetable from a
 running server, with its subjects, professors, the faculty's events, a home
-screen widget and push notifications for new announcements and events; the
-iOS app is next.
+screen widget and push notifications for new announcements and events. The
+iOS app does the same on CI's simulator and has not run on an iPhone yet.
 
 ## What it does
 
@@ -77,7 +77,8 @@ and looks like something the faculty would put its name on.
 - The server stores semesters, announcements and student accounts in
   PostgreSQL and serves them over its API, with Erasmus overlaps checked on
   the server too. It sends each new announcement to the registered Android
-  phones through Firebase Cloud Messaging. It installs on Linux or Windows,
+  phones through Firebase Cloud Messaging, and to iPhones through Apple's
+  push service once it has a key for each. It installs on Linux or Windows,
   with Docker or without, and updates itself when we publish a release.
 - The faculty's dashboard at `/admin`, in Romanian or English: semesters
   and their holidays, the timetable imported from one spreadsheet (and
@@ -88,8 +89,10 @@ and looks like something the faculty would put its name on.
   (`docs/agent-api.md`).
 - The shared Kotlin code computes timetables, week numbers and clashes, and
   keeps an offline copy on the phone.
-- The iOS app builds on CI and shows the app name from the shared Kotlin
-  code. Nobody on the team has a Mac yet, so it has not run on a device.
+- The iOS app has the same screens as the Android one, in SwiftUI, with its
+  own widget and push notifications. CI runs it on a simulator against a
+  development server on every pull request. It has not run on an iPhone
+  yet. On an iPad it is the phone's layout, 600 points wide.
 
 Everything else is still to come. The requirements are in
 [docs/brief.md](docs/brief.md) and the planned design in

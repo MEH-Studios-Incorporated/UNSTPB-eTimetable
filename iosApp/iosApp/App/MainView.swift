@@ -146,7 +146,19 @@ private struct NoticeBars: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.tooOld { bar(text("update_needed"), color: .etPrimary, on: .etOnPrimary) }
+            if model.tooOld {
+                HStack(spacing: 8) {
+                    Text(text("update_needed")).font(.etCaption)
+                    Spacer(minLength: 0)
+                    // the server's page has the link to the app
+                    if let page = URL(string: model.serverAddress) {
+                        Link(text("update_action"), destination: page).font(.etButton).frame(minHeight: 44)
+                    }
+                }
+                .foregroundStyle(Color.etOnPrimary)
+                .padding(.horizontal, 16)
+                .background(Color.etError)
+            }
             if let message { bar(message, color: .etText, on: .etSurface) }
         }
         .animation(.easeInOut(duration: 0.25), value: message)

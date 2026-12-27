@@ -8,7 +8,7 @@ sistemul în universitate. Fără detalii tehnice; acelea sunt în
 
 - O aplicație pentru telefon, pentru studenții FAIMA: orarul, profesorii,
   anunțurile și evenimentele facultății, și fără internet. Pe Android este
-  gata; cea pentru iPhone urmează.
+  gata; cea pentru iPhone este scrisă și urmează să fie testată pe telefoane.
 - Un server, instalat și ținut de universitate. Pe el sunt orarul,
   anunțurile, evenimentele și conturile studenților.
 - Un panou de administrare în browser, pe același server, pentru
