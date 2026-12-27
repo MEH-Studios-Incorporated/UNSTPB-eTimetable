@@ -63,6 +63,9 @@ private struct Gallery: View {
     @State private var shown: Int? = 0
     @State private var fullScreen = false
 
+    /// The first picture's, for all: a taller one further on would leave a gap under it.
+    private var ratio: CGFloat { CGFloat(min(max(images[0].ratio, 0.6), 2.2)) }
+
     var body: some View {
         VStack(spacing: 8) {
             ScrollView(.horizontal) {
@@ -73,7 +76,7 @@ private struct Gallery: View {
                                 fullScreen = true
                             } label: {
                                 RemoteImage(path: image.path)
-                                    .aspectRatio(CGFloat(min(max(image.ratio, 0.6), 2.2)), contentMode: .fit)
+                                    .aspectRatio(ratio, contentMode: .fit)
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                             }
                             .buttonStyle(.plain)
