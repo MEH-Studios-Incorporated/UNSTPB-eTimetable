@@ -33,7 +33,12 @@ tools/check-writing.sh
 shellcheck tools/*.sh
 ```
 
-`./gradlew ktlintFormat` fixes most style problems by itself.
+`./gradlew ktlintFormat` fixes most style problems by itself. For Swift,
+`swift-format format -i -r --configuration iosApp/.swift-format iosApp/iosApp`
+does the same.
+
+The iOS app's texts are written from the Android app's `strings.xml`. After
+changing those, run `tools/ios-strings.py`.
 
 Versions live in `gradle/libs.versions.toml`. The Android Gradle Plugin
 must stay at a version the current stable Android Studio supports, or
@@ -74,6 +79,9 @@ docker compose -f deploy/docker-compose.yml up --build
 
 # iOS (macOS)
 cd iosApp && xcodegen generate && open iosApp.xcodeproj
+
+# iOS UI tests on a simulator, with their own development server (macOS)
+tools/ios-ui-tests.sh
 ```
 
 ### iOS without a Mac
@@ -99,6 +107,10 @@ The app is written to `iosApp/xtool/eTimetable.app`. After a change in
 (`--branch your-branch`). `xtool dev` also signs the app and installs it on
 a connected iPhone, which needs an Apple account. There is no iPhone
 simulator on Linux.
+
+The app looks for the server at `APIBaseURL` in `iosApp/xtool-Info.plist`.
+On an iPhone, `127.0.0.1` is the phone itself: put your computer's address
+there while you test, and do not commit it.
 
 `iosApp/Package.swift`, `xtool.yml` and `xtool-Info.plist` are only for
 xtool. Releases use `project.yml`, so a setting changed there may have to

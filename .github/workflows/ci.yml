@@ -22,10 +22,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Writing rules
         run: tools/check-writing.sh
+      - name: The iOS texts match the Android ones
+        run: tools/ios-strings.py --check
       - name: Lint shell scripts
         run: shellcheck tools/*.sh tools/*/*.sh server/src/dist/bin/*.sh
       - name: Check Python syntax
-        run: python3 -m py_compile tools/faima-timetable/*.py
+        run: python3 -m py_compile tools/*.py tools/faima-timetable/*.py
       - name: Check JavaScript syntax
         run: for f in tools/render-mockups/*.mjs tools/render-mockups/*.js; do node --check "$f"; done
       - name: Every setting in deploy/.env.example reaches the Docker install
@@ -347,15 +349,25 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Lint Swift
+        run: |
+          xcrun swift-format lint --strict --recursive --configuration iosApp/.swift-format \
+            iosApp/iosApp iosApp/iosAppUITests iosApp/Package.swift
       - name: Shared tests on the simulator
         run: ./gradlew :shared:iosSimulatorArm64Test
-      - name: Build the app for the simulator
+      # builds the app, signs in to a development server and takes screenshots
+      - name: UI tests on the simulator
         run: |
           brew install xcodegen
-          cd iosApp
-          xcodegen generate
-          xcodebuild -project iosApp.xcodeproj -target iosApp -configuration Debug \
-            -sdk iphonesimulator ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+          tools/ios-ui-tests.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-screenshots
+          path: |
+            build/ios-screenshots
+            build/ios-dev-server.log
+          if-no-files-found: ignore
       - name: Build the Kotlin framework for iPhone
         run: |
           ./gradlew :shared:linkDebugFrameworkIosArm64

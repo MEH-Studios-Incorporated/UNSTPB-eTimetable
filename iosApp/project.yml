@@ -20,6 +20,13 @@ targets:
         MARKETING_VERSION: "0.0.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
+        # what the INFOPLIST_KEY_ settings cannot say; Xcode merges the two
+        INFOPLIST_FILE: Info.plist
+        # development builds reach the server on the same computer; a release
+        # gets the university's address on the xcodebuild command line
+        API_BASE_URL: http://127.0.0.1:8080
+        # the signature the simulator needs before it gives an app its keychain
+        CODE_SIGN_IDENTITY[sdk=iphonesimulator*]: "-"
         INFOPLIST_KEY_CFBundleDisplayName: eTimetable
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # portrait only; an iPad app has to take the full screen to refuse sideways
@@ -37,3 +44,16 @@ targets:
         script: |
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+    scheme:
+      testTargets: [iosAppUITests]
+  iosAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [iosAppUITests]
+    dependencies:
+      - target: iosApp
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_IDENTITY[sdk=iphonesimulator*]: "-"
