@@ -161,6 +161,9 @@ struct EventView: View {
             .overlay {
                 LinearGradient(
                     stops: [
+                        // the clock and the back button read on any picture
+                        .init(color: .etBackground.opacity(0.85), location: 0),
+                        .init(color: .etBackground.opacity(0), location: 0.35),
                         .init(color: .etBackground.opacity(0), location: 0.45),
                         .init(color: .etBackground.opacity(0.75), location: 0.8),
                         .init(color: .etBackground, location: 1),
