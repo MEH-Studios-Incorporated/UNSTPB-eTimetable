@@ -56,13 +56,80 @@ Why:
 - The dashboard is part of the server, so the university deploys one image
   and nothing else. Rendering it on the server keeps it fast on any machine
   and avoids a second build chain.
-- Widgets are native on both platforms. The Android one reads the app's
-  database. The iOS one is a process of its own with about 30 MB of memory,
-  so it does without the shared Kotlin code: each time the timetable
-  changes, the app writes the next 120 days of classes to
+- Widgets are native on both platforms and work offline. The Android one
+  reads the app's database. The iOS one is a process of its own with about
+  30 MB of memory, so it does without the shared Kotlin code: each time the
+  timetable changes, the app writes the next 120 days of classes to
   `timetable.json` in the App Group `group.net.mehstudios.etimetable`
   (`TimetableSnapshot.swift`). Whoever signs the app has to register that
   group for both bundle ids. xtool builds leave the widget out.
+
+## Server storage
+
+A semester and everything in it (groups, subjects, rooms, activities and
+so on) is stored as rows of JSON documents in the shared model's format,
+one row per item, with a version number that changes on every edit. The
+dataset endpoint reads them, builds the response once per version and
+answers `304 Not Modified` while the version stays the same. One faculty has
+a few thousand rows at most and the app always reads a semester whole, so
+this keeps the server code small; plain JDBC is enough for the handful of
+queries, without an ORM.
+
+Students are a separate table, with Argon2id password hashes and session
+tokens of which only a SHA-256 is stored.
+
+Timetable problem reports are stored separately from the semester dataset.
+They keep the student's description and a server-generated snapshot of the
+class, so a later timetable edit or import does not change what was
+reported. The dashboard shows the student's name and email so staff can
+follow up. Reports are available only to dashboard administrators and
+editors, and are deleted with the student's account. They do not enter the
+dataset or its offline cache.
+
+Submitting a report requires a student session and a connection. The server
+accepts at most five reports per account in a rolling hour and one open
+report per class and semester. It locks the student row while checking the
+limit and inserting, so simultaneous requests, multiple sessions and server
+restarts do not bypass the limit. Duplicate or invalid reports do not use
+the allowance. A rate-limited response includes `Retry-After` in seconds.
+
+## Who runs the server
+
+We ship the server; we do not host it. UNSTPB decides where it runs and
+starts it with `deploy/docker-compose.yml`. Everything it needs comes from
+environment variables listed in `deploy/.env.example`: database, public URL,
+fallback addresses, admin bootstrap account, push credentials and an
+optional mail server for password reset codes. During development each of us
+runs it locally with the same compose file. Nothing runs on MS:NET
+infrastructure.
+
+`server/Dockerfile` builds the server from source in a JDK stage and copies
+it onto a distroless Java 21 base, so any machine with Docker builds its own
+image. Building only the server needs no Android SDK: the Android Gradle
+plugin asks for one only when an Android task runs. The compile stage runs
+on the builder's platform, since the jars are the same on x86 and ARM. The
+install without Docker is `:server:distZip`: `bin/`, `lib/`, and `conf/`
+and `service/` from `server/src/dist/`. It finds its folder from the
+location of its own jar and reads `conf/etimetable.env` there
+(`SettingsFile`), with environment variables winning over the file.
+
+Release builds publish the image as
+`ghcr.io/meh-studios-incorporated/unstpb-etimetable-server` with the tags
+`X.Y.Z`, `X.Y` and `latest`, for x86 and ARM, and attach the zip.
+
+MEH controls updates. Every install checks our GitHub releases each hour
+and builds the new version from source itself (`bin/update.sh`,
+`bin\update.ps1`). It switches through the new release's own installer,
+which puts the old version back if the new one does not answer. On start the
+server compares its version with the one stored in `server_identity` and
+writes an update or a return to an older version in the audit log. The
+health answer's `minAppVersion` tells older apps to ask for an update.
+Details in `docs/deploy.md`, "Updates".
+
+## Sync and offline use
+
+The app keeps everything it shows in SQLite:
+
 - The semester dataset (calendar, groups, subjects, professors, rooms,
   activities) comes from one endpoint, versioned with an `ETag`. An
   unchanged timetable costs one request answered with `304 Not Modified`.
