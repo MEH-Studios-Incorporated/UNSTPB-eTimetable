@@ -112,6 +112,9 @@ The app looks for the server at `APIBaseURL` in `iosApp/xtool-Info.plist`.
 On an iPhone, `127.0.0.1` is the phone itself: put your computer's address
 there while you test, and do not commit it.
 
+These builds have no widget and no push notifications: both need an App
+Group and an entitlement that MEH's Apple account gives the app.
+
 `iosApp/Package.swift`, `xtool.yml` and `xtool-Info.plist` are only for
 xtool. Releases use `project.yml`, so a setting changed there may have to
 change in them too.

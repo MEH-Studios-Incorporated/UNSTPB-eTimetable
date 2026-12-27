@@ -7,8 +7,8 @@ merge și fără internet. [English version](students.md).
 ## De unde o iei
 
 Aplicația pentru Android se descarcă de pe pagina eTimetable a facultății;
-adresa o anunță facultatea. Pagina arată și săptămâna de predare. Aplicația
-pentru iPhone urmează.
+adresa o anunță facultatea. Pagina arată și săptămâna de predare. Tot acolo
+va fi și aplicația pentru iPhone, după ce ajunge în App Store.
 
 ## Primul pas: contul
 
@@ -89,8 +89,8 @@ profesor.
 ## Anunțuri și evenimente
 
 "Anunțuri" are anunțurile facultății, cele fixate primele. Un anunț nou
-vine și ca notificare, iar cât timp aplicația e deschisă apare ca o bară
-jos. Poți căuta, poți vedea "Doar necitite" și poți folosi "Marchează toate
+vine și ca notificare. Cât timp aplicația e deschisă, pe Android apare ca
+o bară jos. Poți căuta, poți vedea "Doar necitite" și poți folosi "Marchează toate
 ca citite". Unele anunțuri și evenimente pot conține și galerii foto (cu
 vizualizare pe tot ecranul), butoane de acțiune, sondaje (unde îți poți
 schimba votul cât timp sondajul e deschis; voturile sunt anonime) sau
@@ -101,14 +101,15 @@ telefon până la trimitere.
 trecute din ultimele 60 de zile sunt jos, strânse. Butoanele de sub
 descriere și "Deschide linkul" deschid linkurile puse de facultate.
 
-Pe tabletă sau pe un ecran de cel puțin 600 dp, bara de jos trece într-un
+Pe o tabletă Android sau pe un ecran de cel puțin 600 dp, bara de jos trece într-un
 meniu lateral în stânga, iar listele de materii, profesori, anunțuri și
 evenimente se deschid pe două coloane.
 
 ## Widgetul
 
 Pe ecranul principal al telefonului poți pune widgetul "Orarul tău"
-(ține apăsat pe ecran, apoi "Widgeturi", eTimetable). Arată ora de acum sau
+(ține apăsat pe ecran, apoi "Widgeturi", iar pe iPhone "Editează" și
+"Adaugă widget", apoi eTimetable). Arată ora de acum sau
 pe următoarea și, dacă îl faci mai mare, restul zilei și ziua următoare.
 Merge și fără internet.
 
@@ -158,7 +159,8 @@ Serverul facultății păstrează emailul, o amprentă a parolei (nu parola
 însăși), numele, telefonul, grupa sau materiile alese, limba și, cât
 ești conectat, codul telefonului pentru notificări. Anunțurile și
 evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la
-Google, care duce titlul și primele rânduri. Păstrează și voturile din
+Google pe Android și prin serviciul de notificări Apple pe iPhone, care
+duc titlul și primele rânduri. Păstrează și voturile din
 sondaje și răspunsurile la formulare. La un sondaj, personalul vede doar
 totalurile. La un formular vede răspunsurile, iar numele și emailul tău
 doar dacă formularul nu spune că e anonim. Nu păstrează locația,

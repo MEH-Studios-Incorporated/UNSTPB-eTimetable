@@ -6,6 +6,18 @@ Each section is also the text of the matching GitHub release.
 
 ### Added
 
+- The iPhone app, with what the Android app has: the timetable in three
+  layouts by day and by week, class details and timetable problem reports,
+  adding and removing slots, subjects, professors, announcements and events
+  with their pictures, polls and forms, the profile and the settings, in
+  Romanian and English, light and dark. It works offline after the first
+  sync and refreshes itself in the background. It needs iOS 17.
+- "Orarul tău" for the iPhone's home screen, in three sizes: the class now
+  or the next one, the rest of today, or today and the next day with
+  classes.
+- iPhones get a notification for a new announcement or event, when the
+  server has an APNs key (`ETT_APNS_KEY`, `ETT_APNS_KEY_ID`,
+  `ETT_APNS_TEAM_ID`, see `docs/deploy.md`). A tap opens it.
 - The faculty can connect an AI agent to the dashboard. An administrator
   makes a token on the API tokens page and ticks what it may do: read the
   timetable, check and upload a new one, write drafts of announcements

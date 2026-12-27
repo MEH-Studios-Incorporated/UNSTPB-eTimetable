@@ -78,7 +78,7 @@ the public page on a phone (the week is right, the download buttons say
 "în curând" without `ETT_ANDROID_URL` and `ETT_IOS_URL`), a tablet
 (1600 x 2560 at 320 dpi).
 
-Still to test: iOS, once the app exists. The dashboard's QA is B4.
+Still to test: iOS on a phone. CI tests it on a simulator. The dashboard's QA is B4.
 
 ## Done
 
