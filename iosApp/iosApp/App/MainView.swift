@@ -4,11 +4,24 @@
 import Shared
 import SwiftUI
 
-/// The signed-in app: the notices, the top bar and the timetable.
+/// A page opened over a tab.
+enum Page: Hashable {
+    case subject(String)
+    case professor(String)
+}
+
+/// The signed-in app: the notices and the tabs.
 struct MainView: View {
+    private enum Tab { case timetable, subjects, professors }
+
     let dataset: Dataset
     let profile: Profile
     @EnvironmentObject private var model: AppModel
+    @State private var tab = Tab.timetable
+    // each tab keeps the pages opened over it
+    @State private var timetablePages: [Page] = []
+    @State private var subjectPages: [Page] = []
+    @State private var professorPages: [Page] = []
 
     var body: some View {
         let state = model.state
@@ -22,19 +35,60 @@ struct MainView: View {
             let now = facultyNow(context.date)
             VStack(spacing: 0) {
                 NoticeBars()
-                BrandBar {
-                    WeekTicket(calendar: timetable.calendar, today: now.date)
-                    AccountMenu(profile: profile)
+                TabView(selection: $tab) {
+                    stack($timetablePages, timetable, now) {
+                        TimetableView(dataset: dataset, timetable: timetable, now: now) { timetablePages.append($0) }
+                            // the day shown belongs to one semester
+                            .id(dataset.semester.id)
+                    }
+                    .tabItem { Label(text("tab_timetable"), systemImage: "calendar") }
+                    .tag(Tab.timetable)
+                    stack($subjectPages, timetable, now) { SubjectsView(dataset: dataset, timetable: timetable) }
+                        .tabItem { Label(text("tab_subjects"), systemImage: "book.closed") }
+                        .tag(Tab.subjects)
+                    stack($professorPages, timetable, now) {
+                        ProfessorsView(dataset: dataset, calendar: timetable.calendar, now: now)
+                    }
+                    .tabItem { Label(text("tab_professors"), systemImage: "person") }
+                    .tag(Tab.professors)
                 }
-                .padding(.horizontal, 16)
-                TimetableView(dataset: dataset, timetable: timetable, now: now)
-                    // the day shown belongs to one semester
-                    .id(dataset.semester.id)
             }
             .environment(
                 \.changeNotes,
                 ChangeNotesKt.shownAt(state.changes, at: now, dataset: dataset, calendar: timetable.calendar)
             )
+        }
+    }
+
+    /// A tab: the top bar over its screen, and the pages that open over both.
+    private func stack(
+        _ pages: Binding<[Page]>,
+        _ timetable: StudentTimetable,
+        _ now: LocalDateTime,
+        @ViewBuilder root: () -> some View
+    ) -> some View {
+        NavigationStack(path: pages) {
+            VStack(spacing: 0) {
+                BrandBar {
+                    WeekTicket(calendar: timetable.calendar, today: now.date)
+                    AccountMenu(profile: profile)
+                }
+                .padding(.horizontal, 16)
+                root()
+            }
+            .background(Color.etBackground)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Page.self) { page in
+                ZStack {
+                    switch page {
+                    case .subject(let id): SubjectView(dataset: dataset, timetable: timetable, subjectId: id, now: now)
+                    case .professor(let id):
+                        ProfessorView(dataset: dataset, calendar: timetable.calendar, professorId: id, now: now)
+                    }
+                }
+                .background(Color.etBackground)
+                .navigationBarTitleDisplayMode(.inline)
+            }
         }
     }
 }

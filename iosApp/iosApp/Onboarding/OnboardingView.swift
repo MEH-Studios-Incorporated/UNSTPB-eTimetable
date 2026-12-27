@@ -74,19 +74,6 @@ struct OnboardingView: View {
     }
 }
 
-private struct Outlined: ViewModifier {
-    let selected: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .background(Color.etSurface, in: RoundedRectangle(cornerRadius: 8))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(selected ? Color.etPrimary : Color.etBorder, lineWidth: selected ? 2 : 1)
-            }
-    }
-}
-
 private struct NationalPicker: View {
     let dataset: Dataset
     let busy: Bool
@@ -206,32 +193,18 @@ private struct ErasmusPicker: View {
     @State private var open: Set<String> = []
 
     private var subjects: [Subject] {
-        let wanted = query.trimmingCharacters(in: .whitespaces)
-        guard !wanted.isEmpty else { return dataset.subjects }
-        return dataset.subjects.filter { subject in
-            [subject.name.ro, subject.name.en, subject.code].contains {
-                // "stiinta" finds "știința"
-                $0.range(of: wanted, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-            }
-        }
+        dataset.subjects.filter { $0.matches(query) }
     }
 
     var body: some View {
         let slots = Dictionary(grouping: dataset.activities, by: \.subjectId)
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Color.etTextMuted).accessibilityHidden(true)
-                TextField(text("onb_search"), text: $query).autocorrectionDisabled().submitLabel(.search)
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 48)
-            .modifier(Outlined(selected: false))
-            .padding(16)
+            SearchField(prompt: text("onb_search"), query: $query).padding(16)
             ScrollView {
                 // the name stays at the top while its slots scroll under it
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                     ForEach(subjects, id: \.id) { subject in
-                        let activities = (slots[subject.id] ?? []).sorted(by: inOrder)
+                        let activities = (slots[subject.id] ?? []).sorted(by: Activity.inOrder)
                         Section {
                             if open.contains(subject.id) { rows(activities) }
                             Divider()
@@ -248,11 +221,6 @@ private struct ErasmusPicker: View {
         }
     }
 
-    private func inOrder(_ a: Activity, _ b: Activity) -> Bool {
-        let key = { (x: Activity) in (x.type.ordinal, x.slot.isoDay, x.slot.start.toSecondOfDay()) }
-        return key(a) < key(b)
-    }
-
     private func header(_ subject: Subject, count: Int) -> some View {
         Button {
             if open.remove(subject.id) == nil { open.insert(subject.id) }
@@ -267,8 +235,7 @@ private struct ErasmusPicker: View {
                     Image(systemName: open.contains(subject.id) ? "chevron.up" : "chevron.down")
                         .font(.caption).foregroundStyle(Color.etTextMuted).accessibilityHidden(true)
                 }
-                let programme = dataset.programmes.first { $0.id == subject.programmeId }?.code ?? ""
-                Text("\(programme) · \(text("onb_year_n", Int(subject.year)))")
+                Text(dataset.subtitle(of: subject))
                     .font(.etCaption).foregroundStyle(Color.etTextMuted)
             }
             .padding(.horizontal, 16).padding(.vertical, 12)

@@ -24,6 +24,7 @@ struct TimetableView: View {
     let dataset: Dataset
     let timetable: StudentTimetable
     let now: LocalDateTime
+    let openPage: (Page) -> Void
     @AppStorage(TimetableLayout.key) private var layout = TimetableLayout.timeline
     @State private var span =
         UserDefaults.standard.string(forKey: TimetableSpan.key).flatMap(TimetableSpan.init) ?? .day
@@ -59,7 +60,7 @@ struct TimetableView: View {
                 ) { monday in weekPage(days.filter { $0.mondayOfWeek() == monday }) }
             }
         }
-        .sheet(item: $opened) { ClassSheet(dataset: dataset, occurrence: $0) }
+        .sheet(item: $opened) { ClassSheet(dataset: dataset, occurrence: $0, open: openPage) }
     }
 
     /// Every weekday of the semester and of this week; Saturdays only when the student has classes then.

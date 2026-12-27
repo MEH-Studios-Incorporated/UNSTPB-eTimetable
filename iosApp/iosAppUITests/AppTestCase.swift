@@ -1,0 +1,71 @@
+// Copyright (c) 2026 Multimedia Entertainment Hub LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+import XCTest
+
+/// Runs against the development server and the accounts tools/ios-ui-tests.sh makes on it.
+class AppTestCase: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// At the time of the mockups: Wednesday 28 October 2026, 11:36 at the faculty.
+    func launch(_ language: String, _ more: String...) {
+        app.launchArguments = ["-language", language, "-now", "2026-10-28T09:36:00Z"] + more
+        app.launch()
+    }
+
+    func shoot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func type(_ value: String, into field: XCUIElement) {
+        field.tap()
+        field.typeText(value)
+    }
+
+    func signIn(password: String) {
+        type(password, into: app.secureTextFields["Parolă"])
+        app.buttons["submit"].tap()
+    }
+
+    func tab(_ name: String) { app.tabBars.buttons[name].tap() }
+
+    func see(_ label: String, timeout: TimeInterval = 10, line: UInt = #line) {
+        XCTAssertTrue(app.staticTexts[label].firstMatch.waitForExistence(timeout: timeout), label, line: line)
+    }
+
+    /// The app at the sign-in page, whatever account an earlier test left in the keychain.
+    func launchSignedOut() {
+        launch("ro")
+        if app.buttons["account"].firstMatch.waitForExistence(timeout: 5) {
+            app.buttons["account"].firstMatch.tap()
+            app.buttons["Deconectează-te"].tap()
+        }
+        XCTAssertTrue(app.buttons["submit"].waitForExistence(timeout: 20))
+    }
+
+    /// iOS may offer to save the password, over the app.
+    func dismissPasswordOffer() {
+        let notNow = app.buttons["Not Now"]
+        if notNow.waitForExistence(timeout: 3) { notNow.tap() }
+    }
+
+    /// Signed in as a new student of group 1541E, half A.
+    func openAsNewStudent(_ email: String) {
+        launchSignedOut()
+        type(email, into: app.textFields["Email"])
+        signIn(password: "parola-ios-1")
+        let national = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Într-o grupă'")).firstMatch
+        XCTAssertTrue(national.waitForExistence(timeout: 20))
+        dismissPasswordOffer()
+        national.tap()
+        for choice in ["Anul 4", "1541E", "A", "Salvează"] { app.buttons[choice].tap() }
+        see("Miercuri, 28 octombrie", timeout: 15)
+    }
+}

@@ -44,6 +44,7 @@ extension Profile {
     func with(
         language: String? = nil,
         enrollment: Enrollment? = nil,
+        extraSlots: [ExtraSlot]? = nil,
         droppedSlots: Set<String>? = nil
     ) -> Profile {
         doCopy(
@@ -52,7 +53,7 @@ extension Profile {
             phone: phone,
             language: language ?? self.language,
             enrollment: enrollment ?? self.enrollment,
-            extraSlots: extraSlots,
+            extraSlots: extraSlots ?? self.extraSlots,
             droppedSlots: droppedSlots ?? self.droppedSlots
         )
     }
@@ -105,12 +106,40 @@ func dayInitials(_ isoDay: Int32) -> String {
 extension Activity {
     /// "Mi 12:00-14:00"
     var slotText: String { "\(dayInitials(slot.isoDay)) \(slot.start)-\(slot.end)" }
+
+    /// By type, then by day and hour.
+    static func inOrder(_ a: Activity, _ b: Activity) -> Bool {
+        let key = { (x: Activity) in (x.type.ordinal, x.slot.isoDay, x.slot.start.toSecondOfDay()) }
+        return key(a) < key(b)
+    }
+}
+
+extension String {
+    /// Ignores case and diacritics: "stiinta" finds "știința". An empty search finds everything.
+    func matches(_ query: String) -> Bool {
+        let wanted = query.trimmingCharacters(in: .whitespaces)
+        return wanted.isEmpty || range(of: wanted, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+
+    func sortsBefore(_ other: String) -> Bool {
+        compare(other, options: [.caseInsensitive, .diacriticInsensitive], locale: AppLanguage.locale)
+            == .orderedAscending
+    }
+}
+
+extension Subject {
+    func matches(_ query: String) -> Bool { [name.ro, name.en, code].contains { $0.matches(query) } }
 }
 
 extension Dataset {
     /// The subject's colour from docs/design.md, fixed by its place in the dataset.
     func color(ofSubject id: String) -> Color {
         Color.etSubjects[(subjects.firstIndex { $0.id == id } ?? 0) % Color.etSubjects.count]
+    }
+
+    /// "IEDEEE · Anul 4"
+    func subtitle(of subject: Subject) -> String {
+        joined(programmes.first { $0.id == subject.programmeId }?.code, text("onb_year_n", Int(subject.year)))
     }
 
     func name(ofSubject id: String) -> String { subjectsById[id]?.name.shown ?? id }

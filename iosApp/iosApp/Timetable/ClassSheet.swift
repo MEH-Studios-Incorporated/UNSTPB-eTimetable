@@ -8,6 +8,8 @@ import SwiftUI
 struct ClassSheet: View {
     let dataset: Dataset
     let occurrence: Occurrence
+    let open: (Page) -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var reporting = false
     // kept here, so going back to the class does not lose what was typed
     @State private var description = ""
@@ -24,7 +26,7 @@ struct ClassSheet: View {
                         sending: $sending
                     ) { reporting = false }
                 } else {
-                    ClassDetails(dataset: dataset, occurrence: occurrence) { reporting = true }
+                    ClassDetails(dataset: dataset, occurrence: occurrence, open: leave) { reporting = true }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -37,11 +39,17 @@ struct ClassSheet: View {
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(sending)
     }
+
+    private func leave(to page: Page) {
+        dismiss()
+        open(page)
+    }
 }
 
 private struct ClassDetails: View {
     let dataset: Dataset
     let occurrence: Occurrence
+    let open: (Page) -> Void
     let report: () -> Void
     @Environment(\.changeNotes) private var changes
 
@@ -49,16 +57,28 @@ private struct ClassDetails: View {
         let activity = occurrence.activity
         VStack(alignment: .leading, spacing: 4) {
             Text(activity.type.label).font(.etLabel).foregroundStyle(Color.etTextMuted)
-            Text(dataset.name(ofSubject: activity.subjectId)).font(.etTitle).accessibilityAddTraits(.isHeader)
+            Button {
+                open(.subject(activity.subjectId))
+            } label: {
+                HStack {
+                    Text(dataset.name(ofSubject: activity.subjectId)).font(.etTitle).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Chevron()
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("open-subject")
             Text("\(occurrence.date.longLabel()), \(activity.slot.hours)")
         }
         // every change since the last syncs, in full
         ForEach(changes.notes(for: activity), id: \.self) { ChangeTag(label: $0.sentence, lines: 3) }
         field(text("room"), room)
-        field(activity.type.roleLabel, ClassTexts(occurrence: occurrence, dataset: dataset).professor)
+        person(activity.type.roleLabel, activity.professorId.flatMap { dataset.professorsById[$0] })
         // whoever gives the course too: students also ask them about a seminar or a lab
         ForEach(dataset.courseProfessors(activity: activity), id: \.id) {
-            field(ActivityType.course.roleLabel, $0.displayName)
+            person(ActivityType.course.roleLabel, $0)
         }
         field(text("weeks"), activity.slot.weeks.label)
         if let groups = dataset.audienceText(activity) { field(text("groups"), groups) }
@@ -66,6 +86,28 @@ private struct ClassDetails: View {
             .font(.etButton)
             .foregroundStyle(Color.etPrimary)
             .frame(minHeight: 44)
+    }
+
+    @ViewBuilder private func person(_ role: String, _ professor: Professor?) -> some View {
+        if let professor {
+            Button {
+                open(.professor(professor.id))
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(role).font(.etLabel).foregroundStyle(Color.etTextMuted)
+                        Text(professor.displayName).foregroundStyle(Color.etPrimary)
+                    }
+                    Spacer(minLength: 0)
+                    Chevron()
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            field(role, nil)
+        }
     }
 
     private var room: String? {
