@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Multimedia Entertainment Hub LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+import BackgroundTasks
 import SwiftUI
 
 @main
@@ -27,6 +28,23 @@ struct EtimetableApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.refreshSoon() }
+            if phase == .background { scheduleSync() }
+        }
+        .backgroundTask(.appRefresh(syncTask)) {
+            await scheduleSync()
+            await model.syncInBackground()
         }
     }
+}
+
+/// Also in Info.plist and xtool-Info.plist.
+private let syncTask = "net.mehstudios.etimetable.sync"
+
+/// Keeps the offline copy fresh while the app is closed. iOS decides when, not before 6 hours.
+@MainActor
+private func scheduleSync() {
+    let request = BGAppRefreshTaskRequest(identifier: syncTask)
+    request.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 60 * 60)
+    // fails where there is no background refresh: the simulator, or turned off by the student
+    try? BGTaskScheduler.shared.submit(request)
 }

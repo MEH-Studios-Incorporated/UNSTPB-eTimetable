@@ -55,6 +55,12 @@ final class AppModel: ObservableObject {
         await refresh()
     }
 
+    /// iOS may start the app only for this, without a window, so nothing may be loaded yet.
+    func syncInBackground() async {
+        if started { await refresh() } else { await start() }
+        await keepPictures()
+    }
+
     func refresh() async {
         _ = try? await repository.refresh()
         // pull to refresh does not wait for them
