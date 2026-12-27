@@ -117,6 +117,9 @@ the student is not touching the screen, apart from the current-time line.
 - The launcher icon is the white seal on `#292929`, 60 dp wide inside the
   108 dp adaptive icon, so launchers that cut a circle keep the lettering.
   The same image is the monochrome (themed) icon.
+- The iOS icon is the same seal, 780 of 1024 px wide: iOS rounds the corners
+  and cuts no circle. It is scaled up from the 512 px file, so it is one
+  of the things to redraw once we have the vector version.
 - The laurel wreath on the public page is our own drawing after
   the seal's wreath (generated leaf by leaf, not traced), so the seal itself
   is never cut apart.

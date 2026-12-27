@@ -4,3 +4,4 @@
 version: 1
 bundleID: net.mehstudios.etimetable
 infoPath: xtool-Info.plist
+iconPath: Assets.xcassets/AppIcon.appiconset/AppIcon.png
