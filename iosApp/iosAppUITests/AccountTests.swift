@@ -24,7 +24,7 @@ final class AccountTests: AppTestCase {
         shoot("create-account-error")
         let repeated = app.secureTextFields["Repetă parola"]
         type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "parola-ios-1\n", into: repeated)
-        scrollAndTap(app.buttons["submit"])
+        // the return key has sent the form
 
         XCTAssertTrue(starting("Erasmus").waitForExistence(timeout: 20))
         dismissPasswordOffer()
