@@ -151,7 +151,7 @@
 "post_has_form" = "Formular";
 "post_has_poll" = "Sondaj";
 "previous_week" = "Săptămâna precedentă";
-"privacy_text" = "Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele alese, limba și, cât timp ești conectat, tokenul de notificări al telefonului. Anunțurile și evenimentele noi ajung pe telefon prin Firebase Cloud Messaging de la Google, care transmite titlul și primele rânduri. Păstrează și voturile din sondaje și răspunsurile la formulare. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile orei; dacă răspunzi la un formular care nu e anonim, personalul vede numele și emailul tău lângă răspunsuri. Nu păstrează locația, contactele sau date despre utilizare. Poți șterge contul oricând, din profil; odată cu el se șterg sesizările, voturile din sondaje și răspunsurile la formulare.";
+"privacy_text" = "Serverul păstrează emailul, un hash al parolei, numele, numărul de telefon, grupa sau orele alese și limba. Păstrează și voturile din sondaje și răspunsurile la formulare. Dacă semnalezi o problemă cu orarul, personalul autorizat poate vedea numele, emailul, descrierea ta și detaliile orei; dacă răspunzi la un formular care nu e anonim, personalul vede numele și emailul tău lângă răspunsuri. Nu păstrează locația, contactele sau date despre utilizare. Poți șterge contul oricând, din profil; odată cu el se șterg sesizările, voturile din sondaje și răspunsurile la formulare.";
 "privacy_title" = "Confidențialitate";
 "prof_active_only" = "La curs sau consultații acum";
 "prof_done_today" = "Azi nu mai are nimic.";
@@ -187,7 +187,7 @@
 "report_length" = "%1$ld / %2$ld";
 "report_no_connection" = "Nu am putut confirma trimiterea. Păstrează formularul deschis și încearcă din nou când ai conexiune. Dacă sesizarea a fost deja primită, nu va fi creată încă una.";
 "report_problem" = "Raportează o problemă";
-"report_problem_body" = "Ce s-a întâmplat și ce te așteptai să se întâmple?\n\n\n---\neTimetable %1$@, Android %2$@, %3$@";
+"report_problem_body" = "Ce s-a întâmplat și ce te așteptai să se întâmple?\n\n\n---\neTimetable %1$@, iOS %2$@, %3$@";
 "report_problem_subject" = "eTimetable %1$@: o problemă";
 "report_rate_limited" = "Ai trimis cinci sesizări în ultima oră. Așteaptă înainte să încerci din nou.";
 "report_send" = "Trimite sesizarea";

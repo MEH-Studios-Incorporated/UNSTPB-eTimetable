@@ -45,7 +45,7 @@ final class SignInTests: AppTestCase {
         XCTAssertTrue(app.staticTexts["Wednesday, 28 October"].waitForExistence(timeout: 20))
         shoot("day-english")
         app.buttons["account"].firstMatch.tap()
-        app.buttons["Sign out"].tap()
+        scrollAndTap(app.buttons["Sign out"].firstMatch)
         XCTAssertTrue(app.buttons["submit"].waitForExistence(timeout: 15))
         app.buttons["Create an account"].tap()
         XCTAssertTrue(app.textFields["Phone"].waitForExistence(timeout: 5))

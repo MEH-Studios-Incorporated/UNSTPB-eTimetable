@@ -11,6 +11,9 @@ struct RootView: View {
     // kept here, so what was typed survives a change of language
     @StateObject private var signInForm = SignInForm()
 
+    // kept here too, so changing the language in the settings stays on the settings
+    @StateObject private var navigation = Navigation()
+
     private enum Phase { case loading, signIn, waiting, onboarding, main }
 
     private var phase: Phase {
@@ -29,7 +32,8 @@ struct RootView: View {
                 case .loading: Color.clear
                 case .signIn: SignInView(form: signInForm)
                 case .waiting: WaitingView()
-                case .onboarding: OnboardingView(dataset: model.state.dataset!, profile: model.state.profile)
+                case .onboarding:
+                    OnboardingView(dataset: model.state.dataset!, profile: model.state.profile, saved: nil)
                 case .main: MainView(dataset: model.state.dataset!, profile: model.state.profile!)
                 }
             }
@@ -37,6 +41,10 @@ struct RootView: View {
             .transition(.opacity)
         }
         .animation(.easeInOut(duration: 0.25), value: phase)
+        .environmentObject(navigation)
+        // the next student starts at the timetable
+        .onChange(of: phase) { _, now in if now == .signIn { navigation.reset() } }
+        .onAppear { settings.applyTheme() }
         // text() is not observed, so a new language draws everything again
         .id(settings.language)
         // the server keeps the language for notifications; follow the app's

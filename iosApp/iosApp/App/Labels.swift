@@ -59,6 +59,13 @@ extension Profile {
     }
 }
 
+extension Profile {
+    func initials(orFrom email: String?) -> String {
+        let letters = String(firstName.prefix(1) + lastName.prefix(1))
+        return (letters.isEmpty ? String((email ?? "").prefix(1)) : letters).uppercased()
+    }
+}
+
 extension LocalizedText {
     var shown: String { self.get(language: AppLanguage.current) }
 }

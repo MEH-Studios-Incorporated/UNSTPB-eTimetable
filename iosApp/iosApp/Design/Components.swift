@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 
 struct EtButtonStyle: ButtonStyle {
-    enum Kind { case primary, secondary }
+    enum Kind { case primary, secondary, danger }
 
     let kind: Kind
     @Environment(\.isEnabled) private var enabled
@@ -14,13 +14,21 @@ struct EtButtonStyle: ButtonStyle {
         configuration.label
             .font(.etButton)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(kind == .primary ? Color.etOnPrimary : Color.etText)
-            .background(kind == .primary ? Color.etPrimary : Color.etSurface, in: RoundedRectangle(cornerRadius: 6))
+            .foregroundStyle(kind == .secondary ? Color.etText : Color.etOnPrimary)
+            .background(background, in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 if kind == .secondary { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.etBorder) }
             }
             .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.5)
             .contentShape(Rectangle())
+    }
+
+    private var background: Color {
+        switch kind {
+        case .primary: return .etPrimary
+        case .secondary: return .etSurface
+        case .danger: return .etError
+        }
     }
 }
 
