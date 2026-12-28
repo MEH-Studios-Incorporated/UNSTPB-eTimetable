@@ -108,11 +108,13 @@ private extension Event {
 struct EventView: View {
     let id: String
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
     @State private var fullScreen = false
 
     var body: some View {
+        let event = model.state.events.first { $0.id == id }
         ScrollView {
-            if let event = model.state.events.first(where: { $0.id == id }) {
+            if let event {
                 VStack(alignment: .leading, spacing: 0) {
                     Button {
                         fullScreen = true
@@ -152,6 +154,8 @@ struct EventView: View {
         .scrollDismissesKeyboard(.interactively)
         .ignoresSafeArea(edges: .top)
         .toolbarBackground(.hidden, for: .navigationBar)
+        // deleted by the faculty while it was open
+        .onChange(of: event == nil) { _, gone in if gone { dismiss() } }
     }
 
     private func picture(_ event: Event) -> some View {
