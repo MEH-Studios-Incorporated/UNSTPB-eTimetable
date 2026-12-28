@@ -425,6 +425,8 @@ Each section is also the text of the matching GitHub release.
 - The Students page finds names without diacritics and with the last name
   first, and a very long name no longer pushes the buttons off the
   screen.
+- An agent reading form answers lost one when two questions had the same
+  text.
 - An update on Windows could stop halfway and put the old version back
   when the server process ended on its own while the installer was
   stopping it ("Cannot find a process with the process identifier").

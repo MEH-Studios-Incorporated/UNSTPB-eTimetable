@@ -299,6 +299,15 @@ class AgentApiTest {
     }
 
     @Test
+    fun aDayOutsideTheWeekIsRefused() = withAgent { _, browser, agent ->
+        val token = browser.makeToken(SCOPE_TIMETABLE_READ)
+        for (day in listOf(0, 9)) {
+            val refused = agent.call(token, "get_timetable", buildJsonObject { put("day", day) }, expectError = true)
+            assertTrue("day must be" in refused.error())
+        }
+    }
+
+    @Test
     fun anAnnouncementWaitsAsADraftUntilATokenMayPublish() = withAgent { services, browser, agent ->
         val writer = browser.makeToken(SCOPE_POSTS_DRAFT, name = "Redactor")
         val publisher = browser.makeToken(SCOPE_POSTS_DRAFT, SCOPE_POSTS_PUBLISH, name = "Publicator")
@@ -503,13 +512,17 @@ class AgentApiTest {
             "Decanat",
             attachments = PostAttachments(
                 poll = PostPoll("p-1", "Vă place?", listOf(PollOption("o-1", "Da"), PollOption("o-2", "Nu"))),
-                form = PostForm("fm-1", fields = listOf(FormField("f-1", "Ce ați schimba?", FormFieldKinds.LONG_TEXT))),
+                form = PostForm(
+                    "fm-1",
+                    // two questions may carry the same text
+                    fields = listOf("f-1", "f-2").map { FormField(it, "Ce ați schimba?", FormFieldKinds.LONG_TEXT) },
+                ),
             ),
         )
         val answer = agent.post("/api/v1/forms/fm-1/responses") {
             bearerAuth(session)
             contentType(ContentType.Application.Json)
-            setBody(FormSubmitRequest(mapOf("f-1" to listOf("Orele de vineri"))))
+            setBody(FormSubmitRequest(mapOf("f-1" to listOf("Orele de vineri"), "f-2" to listOf("Sălile"))))
         }
         assertTrue(answer.status.isSuccess(), answer.bodyAsText())
 
@@ -523,6 +536,7 @@ class AgentApiTest {
         }
         assertTrue("Sala laboratorului este greșită." in reports.toString())
         assertTrue("Orele de vineri" in results.toString())
+        assertTrue("Sălile" in results.toString())
         assertEquals(1, results["form"]!!.jsonObject["answers_total"]!!.jsonPrimitive.int)
 
         val id = reports["reports"]!!.jsonArray.single().jsonObject["id"]!!.jsonPrimitive.content
