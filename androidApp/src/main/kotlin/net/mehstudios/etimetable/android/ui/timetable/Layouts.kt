@@ -60,10 +60,10 @@ import net.mehstudios.etimetable.model.WeekRule
 import net.mehstudios.etimetable.schedule.Occurrence
 import net.mehstudios.etimetable.schedule.StudentTimetable
 
-/** The colours of one class, opaque, faded into the page once it is over (as on the timeline). */
 /** Hours stand in columns of a fixed width: with a large font they shrink instead of breaking "07:00" in two. */
 internal val HourSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = TimeStyle.fontSize)
 
+/** The colours of one class, opaque, faded into the page once it is over (as on the timeline). */
 private data class ClassColors(val tint: Color, val bar: Color, val text: Color, val muted: Color)
 
 @Composable
