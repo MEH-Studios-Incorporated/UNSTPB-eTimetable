@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import net.mehstudios.etimetable.android.R
 import net.mehstudios.etimetable.android.ui.components.PageBar
+import net.mehstudios.etimetable.android.ui.components.tryOpen
 import org.json.JSONObject
 
 /** A library the app ships, with its license; [text] names a license file in assets/licenses. */
@@ -105,7 +106,7 @@ internal fun LicensesPage(onBack: () -> Unit) {
             items(notices, key = { it.name + it.version }) { notice ->
                 Column(
                     Modifier.fillMaxWidth().clickable(enabled = notice.text != null || notice.url != null) {
-                        if (notice.text != null) open = notice.text else notice.url?.let(uri::openUri)
+                        if (notice.text != null) open = notice.text else notice.url?.let(uri::tryOpen)
                     }.padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
                     Text(notice.name, style = MaterialTheme.typography.bodyLarge)

@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -81,10 +82,15 @@ fun MehCredit(modifier: Modifier = Modifier, small: Boolean = false) {
         }
         if (small) return@Column
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            LinkText(stringResource(R.string.meh_site), MaterialTheme.typography.bodyMedium) { uri.openUri(MEH_SITE) }
-            LinkText(SUPPORT_EMAIL, MaterialTheme.typography.bodyMedium) { uri.openUri("mailto:$SUPPORT_EMAIL") }
+            LinkText(stringResource(R.string.meh_site), MaterialTheme.typography.bodyMedium) { uri.tryOpen(MEH_SITE) }
+            LinkText(SUPPORT_EMAIL, MaterialTheme.typography.bodyMedium) { uri.tryOpen("mailto:$SUPPORT_EMAIL") }
         }
     }
+}
+
+/** Opens [url] in the browser or the mail app; a phone without one stays on the page. */
+fun UriHandler.tryOpen(url: String) {
+    runCatching { openUri(url) }
 }
 
 @Composable

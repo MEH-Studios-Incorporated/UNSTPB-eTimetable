@@ -255,7 +255,7 @@ fun ActionButtonsRow(buttons: List<ActionButton>, modifier: Modifier = Modifier)
         safeButtons.forEach { btn ->
             val label = btn.label.ifBlank { stringResource(R.string.event_open_link) }
             val target = btn.url.trim()
-            val open = { if (isSafeExternalUrl(target)) runCatching { uri.openUri(target) } }
+            val open = { if (isSafeExternalUrl(target)) uri.tryOpen(target) }
             if (btn.primary) {
                 Button(onClick = open, shape = ButtonShape) { Text(label) }
             } else {
@@ -290,7 +290,8 @@ private fun PollCard(
         state = loaded.value
         online = loaded.online
         loaded.value?.myOptionIds?.let { mine ->
-            if (mine.isNotEmpty()) selected = mine.toSet()
+            // an answer picked while the poll was loading stays
+            if (mine.isNotEmpty() && selected.isEmpty()) selected = mine.toSet()
         }
     }
 
@@ -489,12 +490,11 @@ private fun FormCard(
     var submitError by remember(form.id) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(form.id) {
-        val draft = loadFormDraft(form.id)
+        // the draft shows at once, and what is typed while the server answers stays
+        answers = loadFormDraft(form.id)
         val loaded = loadForm(form.id)
         submission = loaded.value
         online = loaded.online
-        answers = if (loaded.value?.submitted == true) loaded.value.answers else draft
-        draftDirty = false
     }
 
     val submitted = submission?.submitted == true

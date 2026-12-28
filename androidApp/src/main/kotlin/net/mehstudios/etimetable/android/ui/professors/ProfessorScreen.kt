@@ -57,6 +57,7 @@ import net.mehstudios.etimetable.android.ui.components.shortDate
 import net.mehstudios.etimetable.android.ui.components.subjectColor
 import net.mehstudios.etimetable.android.ui.components.subjectName
 import net.mehstudios.etimetable.android.ui.components.weekdayName
+import net.mehstudios.etimetable.android.ui.components.tryOpen
 import net.mehstudios.etimetable.android.ui.onboarding.audienceText
 import net.mehstudios.etimetable.android.ui.theme.TimeStyle
 import net.mehstudios.etimetable.model.Dataset
@@ -183,7 +184,7 @@ fun ProfessorScreen(
                 }
                 professor.email?.let { email ->
                     LinkText(stringResource(R.string.write_email) + ": " + email, MaterialTheme.typography.bodyMedium) {
-                        uri.openUri("mailto:$email")
+                        uri.tryOpen("mailto:$email")
                     }
                 }
                 if (professor.email.isNullOrBlank()) Muted(stringResource(R.string.prof_email_none))

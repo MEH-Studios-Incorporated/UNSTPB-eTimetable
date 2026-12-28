@@ -403,6 +403,8 @@ private fun MainScreen(
         showProfile = false
         professorId = null
         subjectId = null
+        eventId = null
+        pendingEvent = null
         announcementId = null
         pendingAnnouncement = null
     }

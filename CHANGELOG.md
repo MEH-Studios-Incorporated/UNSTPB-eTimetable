@@ -411,6 +411,12 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- A tap on an announcement's notification while an event was open on
+  Android left the event in front.
+- Text typed into a form while a slow server was still answering vanished
+  on Android; now it stays, and a saved draft shows at once.
+- Tapping an email address or a link crashed the Android app on a phone
+  without a mail app or browser.
 - The Android timetable stayed on yesterday when the app was still in
   memory the next morning, and for up to a minute after the phone woke it
   showed the time from before. It now moves on with the day and reads the
