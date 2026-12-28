@@ -411,6 +411,11 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- A slot added on Android without a connection was lost when the next
+  change met a server error. It now stays marked as unsent and goes out
+  with the next sync.
+- "Removed from your timetable" kept showing for the old group's classes
+  after a student changed groups.
 - Searching subjects and announcements on Android ignores diacritics, as
   the professors' search already did: "calitatii" finds "calității".
 - Android: TalkBack reads the name of every switch, checkbox and option,

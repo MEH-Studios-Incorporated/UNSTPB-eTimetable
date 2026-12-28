@@ -266,13 +266,14 @@ class AppRepository(
     suspend fun saveProfile(profile: Profile): ActionResult {
         val token = session.token() ?: return ActionResult.Refused(ErrorCodes.UNAUTHORIZED)
         val result = withContext(Dispatchers.IO) {
+            val before = store.profile()
             store.saveProfile(profile, dirty = true)
             try {
                 store.saveProfile(api.saveProfile(token, profile), dirty = false)
                 ActionResult.Done
             } catch (e: ResponseException) {
-                // refused: the phone keeps what it had before
-                store.saveProfile(_state.value.profile ?: Profile(), dirty = false)
+                // refused: the phone keeps what it had before, still unsent if it was
+                store.saveProfile(before?.profile ?: Profile(), dirty = before?.dirty == true)
                 e.toRefused()
             } catch (e: Exception) {
                 ActionResult.SavedOffline
