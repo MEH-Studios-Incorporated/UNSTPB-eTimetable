@@ -411,6 +411,10 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- The Android home screen widget kept the old timetable, for up to an
+  hour, when a class was added or removed within about 45 seconds of
+  opening the app. In its large size it also left "Tomorrow" empty when
+  today still had three classes.
 - With a large font size on the phone, the hours beside the Android
   timetable broke in two, the week badge cut off "odd" or "even", and
   the tab names lost their last letters.
