@@ -411,6 +411,13 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- A change saved while the app was syncing (another group, a slot added)
+  could disappear from the phone until the next sync, although the server
+  had it. Signing out during a sync could leave that student's name and
+  group on the phone, and could end the session of the next student who
+  signed in.
+- Picking Erasmus classes, a slot refused for a clash kept naming the
+  clashing class after that class was unticked.
 - An update on Windows could stop halfway and put the old version back
   when the server process ended on its own while the installer was
   stopping it ("Cannot find a process with the process identifier").

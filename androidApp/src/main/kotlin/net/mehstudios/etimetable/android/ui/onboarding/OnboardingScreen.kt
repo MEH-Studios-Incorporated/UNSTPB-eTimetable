@@ -296,7 +296,8 @@ private fun NationalPicker(
 private fun ErasmusPicker(dataset: Dataset, current: Enrollment.Erasmus?, busy: Boolean, submit: (Enrollment) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf(current?.activityIds.orEmpty()) }
-    val clashes = remember { mutableStateMapOf<String, String>() }
+    // the pick each refused slot overlaps; the message goes when that pick does
+    val clashes = remember { mutableStateMapOf<String, Activity>() }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     val language = appLanguage()
 
@@ -308,7 +309,7 @@ private fun ErasmusPicker(dataset: Dataset, current: Enrollment.Erasmus?, busy: 
     fun toggle(activity: Activity) {
         if (activity.id in picked) {
             picked = picked - activity.id
-            clashes.remove(activity.id)
+            clashes.values.removeAll { it.id == activity.id }
             return
         }
         val clash = StudentTimetable(dataset, Profile(enrollment = Enrollment.Erasmus(picked))).clashFor(activity)
@@ -316,7 +317,7 @@ private fun ErasmusPicker(dataset: Dataset, current: Enrollment.Erasmus?, busy: 
             picked = picked + activity.id
             clashes.remove(activity.id)
         } else {
-            clashes[activity.id] = "${dataset.subjectName(clash.subjectId)}, ${slotText(clash)}"
+            clashes[activity.id] = clash
         }
     }
 
@@ -389,7 +390,10 @@ private fun ErasmusPicker(dataset: Dataset, current: Enrollment.Erasmus?, busy: 
                     }
                     if (open) {
                         activities.forEach { activity ->
-                            SlotRow(dataset, activity, activity.id in picked, clashes[activity.id]) { toggle(activity) }
+                            val clash = clashes[activity.id]?.let {
+                                "${dataset.subjectName(it.subjectId)}, ${slotText(it)}"
+                            }
+                            SlotRow(dataset, activity, activity.id in picked, clash) { toggle(activity) }
                         }
                     }
                     HorizontalDivider()
