@@ -224,4 +224,21 @@ class EventRoutesTest {
 
     private suspend fun imageCount(services: Services) =
         services.db.transaction { c -> c.query("SELECT count(*) FROM event_image") { it.getInt(1) }.single() }
+
+    @Test
+    fun removingTheOnlyButtonLeavesNoLink() = withDashboard { services, browser ->
+        val button = mapOf("link" to "", "button_label" to "Înscriere", "button_url" to "https://faima.upb.ro/a")
+        browser.saveEvent(extra = button)
+        val event = services.events.all().single()
+        assertEquals("https://faima.upb.ro/a", event.link, "older apps show the button as the link")
+        val page = browser.get("/admin/events/${event.id}").bodyAsText()
+        val link = Regex("<input[^>]*name=\"link\"[^>]*>").find(page)!!.value
+        assertTrue("faima.upb.ro/a" !in link, link)
+    }
+
+    @Test
+    fun pictureErrorsFollowTheDashboardLanguage() = withDashboard { _, browser ->
+        browser.submitForm("/admin/lang", parameters { append("lang", "en") })
+        assertTrue("The image must be JPEG or PNG." in browser.saveEvent(image = "nu".toByteArray()).bodyAsText())
+    }
 }

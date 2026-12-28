@@ -506,10 +506,15 @@
         var insert = "";
         if (kind === "bold") insert = "**" + (sel || "text") + "**";
         else if (kind === "italic") insert = "*" + (sel || "text") + "*";
-        else if (kind === "list") insert = (start > 0 && ta.value.charAt(start - 1) !== "\n" ? "\n" : "") + "- " + (sel || (isEn ? "item" : "element"));
+        else if (kind === "list") {
+          var items = (sel || (isEn ? "item" : "element")).split("\n");
+          insert = (start > 0 && ta.value.charAt(start - 1) !== "\n" ? "\n" : "") +
+            items.map(function (line) { return line.trim() ? "- " + line : line; }).join("\n");
+        }
         else if (kind === "link") insert = "[" + (sel || "link") + "](https://faima.upb.ro)";
-        ta.setRangeText(insert, start, end, "end");
         ta.focus();
+        // insertText keeps Ctrl+Z working, setRangeText empties the undo history
+        if (!document.execCommand("insertText", false, insert)) ta.setRangeText(insert, start, end, "end");
         fields();
         markdown();
       });
@@ -624,12 +629,79 @@
     form.addEventListener("change", fields);
     reindexRichRows();
     fields();
+    guardText(form);
 
     // The phone starts in the dashboard's theme, also when that follows the system.
     if (isDark()) {
       var dark = phone.querySelector("[data-phone-tone=dark]");
       if (dark) dark.checked = true;
     }
+  }
+
+  // Nothing written on a compose page is lost or published twice: leaving asks first, a second
+  // press waits for the first, and a form is only sent while the person is still signed in.
+  function guardText(form) {
+    var unsaved = form.getAttribute("data-compose") === "unsaved";
+    var state = "idle"; // idle, asking the server, ready to send, sent
+    function edited() { unsaved = true; }
+    form.addEventListener("input", edited);
+    form.addEventListener("change", edited);
+    form.addEventListener("click", function (event) {
+      if (event.target.closest("[data-md], [data-remove-row], [data-gallery-up], [data-gallery-remove], [data-pending-remove]")) edited();
+    });
+    window.addEventListener("beforeunload", function (event) {
+      if (unsaved && state !== "sent") event.preventDefault();
+    });
+    window.addEventListener("pageshow", function () { state = "idle"; });
+
+    var problem = document.createElement("p");
+    problem.className = "notice error";
+    problem.setAttribute("role", "alert");
+    problem.hidden = true;
+    form.querySelector(".compose-actions").before(problem);
+    function stop(text, link) {
+      state = "idle";
+      problem.textContent = text;
+      if (link) {
+        var a = document.createElement("a");
+        a.href = "/admin/login";
+        a.target = "_blank";
+        a.textContent = link;
+        problem.append(" ", a);
+      }
+      problem.hidden = false;
+      problem.scrollIntoView({ block: "nearest" });
+    }
+
+    form.addEventListener("submit", function (event) {
+      if (state === "ready" || !form.requestSubmit) { state = "sent"; return; }
+      event.preventDefault();
+      if (state !== "idle") return;
+      var button = event.submitter;
+      if (!button || !button.name) {
+        var lost = Array.prototype.filter.call(form.querySelectorAll("[data-answered]"), function (box) { return !box.checked; });
+        if (!lost.every(function (box) { return confirm(box.getAttribute("data-answered")); })) return;
+      }
+      state = "asking";
+      problem.hidden = true;
+      fetch("/admin/preview/markdown", { method: "POST", body: new URLSearchParams({ text: "" }), redirect: "manual" })
+        .then(function (response) {
+          // the answer to a signed-out person is the sign-in page
+          if (response.type === "opaqueredirect") {
+            return isEn
+              ? stop("Your session ended. Your text is still here: sign in in a new tab, then come back and press again.", "Sign in")
+              : stop("Sesiunea s-a încheiat. Textul tău e încă aici: conectează-te într-o filă nouă, apoi revino și apasă din nou.", "Conectează-te");
+          }
+          state = "ready";
+          form.requestSubmit(button);
+          if (state === "ready") state = "idle"; // the browser found an invalid field
+        })
+        .catch(function () {
+          stop(isEn
+            ? "The server does not answer. Your text is still here: try again in a moment."
+            : "Serverul nu răspunde. Textul tău e încă aici: încearcă din nou peste puțin timp.");
+        });
+    });
   }
 
   // Show/hide password toggle on every password input.

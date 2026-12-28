@@ -75,6 +75,7 @@ import net.mehstudios.etimetable.server.site.siteRoutes
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 import java.io.File
+import java.sql.SQLException
 import javax.sql.DataSource
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.hours
@@ -274,6 +275,13 @@ fun Application.module(
             call.respond(HttpStatusCode.BadRequest, ApiError(ErrorCodes.BAD_REQUEST, e.message.orEmpty()))
         }
         exception<Throwable> { call, e ->
+            // a NUL character, which PostgreSQL text and JSON cannot hold, is the sender's mistake
+            if (e is SQLException && e.sqlState in setOf("22021", "22P05")) {
+                if (call.request.path().startsWith("/admin")) {
+                    return@exception call.respondAdminError(HttpStatusCode.BadRequest)
+                }
+                return@exception call.respond(HttpStatusCode.BadRequest, ApiError(ErrorCodes.BAD_REQUEST))
+            }
             call.application.environment.log.error("Unhandled error on ${call.request.path()}", e)
             if (call.request.path().startsWith("/admin")) {
                 return@exception call.respondAdminError(HttpStatusCode.InternalServerError)

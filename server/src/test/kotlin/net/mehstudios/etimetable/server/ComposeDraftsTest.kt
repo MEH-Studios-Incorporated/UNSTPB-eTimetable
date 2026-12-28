@@ -43,6 +43,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -395,5 +396,51 @@ class ComposeDraftsTest {
         assertEquals(1, services.composeDrafts.count(DraftKind.EVENT))
         browser.submitForm("/admin/events/drafts/$event/delete", parameters { })
         assertTrue("Nicio ciornă" in browser.get("/admin/events?view=drafts").bodyAsText())
+    }
+
+    @Test
+    fun anotherTabNeitherOverwritesADraftNorPublishesItTwice() = withDashboard { services, browser ->
+        val fields = mapOf("title" to "Program", "body" to "unu", "author" to "Secretariat")
+        val id = savedDraft(browser.announcement(fields + ("save" to "draft")), "/admin/announcements")
+        val page = browser.get("/admin/announcements/new?draft=$id").bodyAsText()
+        val seen = Regex("name=\"draft_seen\" value=\"([^\"]+)\"").find(page)!!.groupValues[1]
+        val tab = fields + mapOf("draft" to id, "draft_seen" to seen)
+
+        assertEquals(
+            id,
+            savedDraft(browser.announcement(tab + mapOf("body" to "A", "save" to "draft")), "/admin/announcements"),
+        )
+        val late = browser.announcement(tab + mapOf("body" to "B", "save" to "draft"))
+        assertNotEquals(id, savedDraft(late, "/admin/announcements"))
+        assertTrue("&err=" in late.headers[HttpHeaders.Location].orEmpty())
+        assertEquals(
+            setOf("A", "B"),
+            services.composeDrafts.list(DraftKind.ANNOUNCEMENT, 0, 10).map { it.form["body"] }.toSet(),
+        )
+
+        val changed = browser.announcement(tab).bodyAsText()
+        assertTrue("Ciorna a fost schimbată între timp" in changed, changed)
+        assertFalse("name=\"draft\"" in changed, "a second press publishes a separate post")
+        services.composeDrafts.delete(UUID.fromString(id), DraftKind.ANNOUNCEMENT)
+        assertTrue("Ciorna nu mai există" in browser.announcement(tab).bodyAsText())
+        assertEquals(0, services.announcements.count())
+        assertTrue(
+            "Ciorna nu mai există" in
+                browser.event(eventFields + mapOf("draft" to id, "draft_seen" to seen), picture(640, 360)).bodyAsText(),
+        )
+    }
+
+    @Test
+    fun lineBreaksCountOnceAndEnterOnlyPreviews() = withDashboard { services, browser ->
+        // 19,999 characters in the browser, which sends each line break as CRLF
+        val body = "a\r\n".repeat(9_999) + "b"
+        val sent = browser.announcement(mapOf("title" to "Lung", "body" to body, "author" to "Secretariat"))
+        assertEquals(HttpStatusCode.Found, sent.status)
+        assertEquals(19_999, services.announcements.list(0, 1).single().body.length)
+
+        for (list in listOf("announcements", "events")) {
+            val form = browser.get("/admin/$list/new").bodyAsText().substringAfter("data-compose")
+            assertTrue("name=\"preview\"" in form.substringAfter("<button").substringBefore(">"), form)
+        }
     }
 }

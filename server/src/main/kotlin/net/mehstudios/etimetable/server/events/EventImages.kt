@@ -15,8 +15,8 @@ import javax.imageio.ImageWriteParam
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** A picture the dashboard refuses, with the reason in Romanian for the form. */
-class ImageRejected(message: String) : Exception(message)
+/** A picture the dashboard refuses, with the reason in Romanian and [english] for the form. */
+class ImageRejected(message: String, val english: String) : Exception(message)
 
 /** A picture as the server keeps it: JPEG, at most [EventImages.MAX_SIDE] on its long side. */
 class StoredImage(val hash: String, val data: ByteArray, val width: Int, val height: Int)
@@ -35,8 +35,10 @@ object EventImages {
     private const val QUALITY = 0.85f
 
     fun process(upload: ByteArray): StoredImage {
-        if (upload.size > MAX_UPLOAD_BYTES) throw ImageRejected("Imaginea are peste 8 MB.")
-        if (!isJpeg(upload) && !isPng(upload)) throw ImageRejected("Imaginea trebuie să fie JPEG sau PNG.")
+        if (upload.size > MAX_UPLOAD_BYTES) throw ImageRejected("Imaginea are peste 8 MB.", "The image exceeds 8 MB.")
+        if (!isJpeg(upload) && !isPng(upload)) {
+            throw ImageRejected("Imaginea trebuie să fie JPEG sau PNG.", "The image must be JPEG or PNG.")
+        }
         val decoded = decode(upload)
         val turned = if (isJpeg(upload)) orient(decoded, exifOrientation(upload)) else decoded
         val scale = minOf(1.0, MAX_SIDE.toDouble() / max(turned.width, turned.height))
@@ -57,18 +59,24 @@ object EventImages {
 
     private fun decode(bytes: ByteArray): BufferedImage {
         val input = ImageIO.createImageInputStream(ByteArrayInputStream(bytes))
-            ?: throw ImageRejected("Imaginea nu poate fi citită.")
+            ?: throw ImageRejected("Imaginea nu poate fi citită.", "The image cannot be read.")
         input.use {
             val reader = ImageIO.getImageReaders(it).asSequence().firstOrNull()
-                ?: throw ImageRejected("Imaginea nu poate fi citită.")
+                ?: throw ImageRejected("Imaginea nu poate fi citită.", "The image cannot be read.")
             try {
                 reader.input = it
                 if (reader.getWidth(0).toLong() * reader.getHeight(0) > MAX_PIXELS) {
-                    throw ImageRejected("Imaginea are prea mulți pixeli; micșoreaz-o sub 40 de megapixeli.")
+                    throw ImageRejected(
+                        "Imaginea are prea mulți pixeli; micșoreaz-o sub 40 de megapixeli.",
+                        "The image has too many pixels; shrink it below 40 megapixels.",
+                    )
                 }
                 return reader.read(0)
             } catch (e: javax.imageio.IIOException) {
-                throw ImageRejected("Imaginea este deteriorată sau nu poate fi citită.")
+                throw ImageRejected(
+                    "Imaginea este deteriorată sau nu poate fi citită.",
+                    "The image is damaged or cannot be read.",
+                )
             } finally {
                 reader.dispose()
             }
@@ -207,7 +215,8 @@ object EventImages {
         }
         fun u32(i: Int) = if (little) u16(i) or (u16(i + 2) shl 16) else (u16(i) shl 16) or u16(i + 2)
         val ifd = tiff + u32(tiff + 4)
-        if (ifd + 2 > end) return null
+        // a damaged block can point anywhere, also before the start
+        if (ifd !in tiff..end - 2) return null
         val entries = u16(ifd)
         for (n in 0 until entries) {
             val entry = ifd + 2 + n * 12
