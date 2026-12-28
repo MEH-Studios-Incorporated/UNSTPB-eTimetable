@@ -469,7 +469,7 @@ internal fun Route.adminListRoutes(services: Services) {
 
 private fun FlowContent.postButton(action: String, label: String, kind: String, confirm: String? = null) {
     form(action = action, method = FormMethod.post, classes = "inline") {
-        if (confirm != null) onSubmit = "return confirm('${confirm.replace("'", "\\'")}')"
+        if (confirm != null) askFirst(confirm)
         button(classes = kind) { +label }
     }
 }

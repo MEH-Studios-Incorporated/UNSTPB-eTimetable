@@ -316,6 +316,17 @@ class AdminEditTest {
     }
 
     @Test
+    fun aStudentsEmailIsNeverRunAsScript() = withSemester { services, browser ->
+        // a valid address for the sign-up, and script inside a quoted JavaScript string
+        val email = "x'+alert(1)+'@stud.upb.ro"
+        services.accounts.signup(SignupRequest(email, "parola-buna", "Ana", "Pop", "0712345678"))
+        val page = browser.get("/admin/students").bodyAsText()
+        assertTrue("alert(1)" in page)
+        Regex("onsubmit=\"([^\"]*)\"").findAll(page).forEach { assertFalse("alert(1)" in it.groupValues[1], it.value) }
+        assertTrue("onsubmit=\"return confirm(this.dataset.confirm)\"" in page)
+    }
+
+    @Test
     fun studentsArePagedAndSearchedInTheDatabase() = withSemester { services, browser ->
         // past the API's sign-up limit, so the accounts are made directly
         repeat(12) { i ->

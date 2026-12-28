@@ -1795,12 +1795,12 @@ private fun Route.studentRoutes(services: Services) {
                                                 method = FormMethod.post,
                                                 classes = "inline",
                                             ) {
-                                                onSubmit = "return confirm('${
+                                                askFirst(
                                                     lang.t(
                                                         "Ștergi contul ${s.email}? Nu se poate anula.",
                                                         "Delete account ${s.email}? This cannot be undone.",
-                                                    )
-                                                }')"
+                                                    ),
+                                                )
                                                 button(classes = "danger") { +lang.t("Șterge", "Delete") }
                                             }
                                         }

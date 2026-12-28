@@ -492,7 +492,7 @@ private fun Route.semesterRoutes(services: Services) {
                         "Ștergi grupa ${group.code} și semigrupele ei?",
                         "Delete group ${group.code} and its half-groups?",
                     )
-                    onSubmit = "return confirm('$confirmText')"
+                    askFirst(confirmText)
                     p {
                         +lang.t(
                             "O grupă se poate șterge doar când nu mai are activități proprii și niciun student " +
@@ -556,7 +556,7 @@ private fun FlowContent.halvesCard(dataset: Dataset, group: Group, path: String,
                     "Ștergi semigrupa ${group.code}/${half.suffix}?",
                     "Delete half-group ${group.code}/${half.suffix}?",
                 )
-                onSubmit = "return confirm('$confirmText')"
+                askFirst(confirmText)
                 hiddenInput(name = "half") { value = half.id }
                 +"${group.code}/${half.suffix} "
                 button(classes = "secondary small") { +lang.t("Șterge", "Delete") }
