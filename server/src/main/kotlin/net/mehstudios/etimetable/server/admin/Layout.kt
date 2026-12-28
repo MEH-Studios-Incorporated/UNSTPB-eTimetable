@@ -440,6 +440,7 @@ tbody tr:hover { background: var(--row-hover); }
 td > a:first-child { color: var(--text); font-weight: 500; text-decoration: none; }
 td > a:first-child:hover { color: var(--primary); text-decoration: underline; }
 td .hint { margin-top: 2px; }
+td.student { min-width: 220px; overflow-wrap: anywhere; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.actions { text-align: right; white-space: nowrap; }
 td form, .inline { display: inline; margin: 0; }
@@ -589,7 +590,7 @@ internal fun FlowContent.seal(lang: AdminLang = AdminLang.RO) {
 suspend fun io.ktor.server.application.ApplicationCall.respondAdminError(status: io.ktor.http.HttpStatusCode) {
     val lang = adminLang()
     val (title, text) = when (status.value) {
-        404 -> lang.t("Pagina nu există", "Page not found") to
+        404, 405 -> lang.t("Pagina nu există", "Page not found") to
             lang.t(
                 "Linkul este greșit sau ce arăta a fost șters între timp.",
                 "The link is wrong or the item was deleted.",

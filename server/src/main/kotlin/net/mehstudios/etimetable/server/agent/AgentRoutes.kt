@@ -57,9 +57,9 @@ data class TokenPrincipal(val token: ApiToken)
 
 /**
  * The body of the 401 for a missing, wrong, revoked or expired token, saying where to get one.
- * The bearer provider has already set WWW-Authenticate.
  */
 suspend fun ApplicationCall.respondTokenMissing() {
+    response.header(HttpHeaders.WWWAuthenticate, "Bearer")
     respond(
         HttpStatusCode.Unauthorized,
         ApiError(

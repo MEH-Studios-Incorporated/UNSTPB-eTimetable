@@ -164,7 +164,10 @@ private fun agentTools(): List<AgentTool> = listOf(
                 s != null && listOf(s.code, s.name.ro, s.name.en).any { it.contains(q, ignoreCase = true) }
             }
         }
-        args.int("day")?.let { day -> classes = classes.filter { it.slot.isoDay == day } }
+        args.int("day")?.let { day ->
+            if (day !in 1..7) fail("day must be 1 (Monday) to 7 (Sunday).")
+            classes = classes.filter { it.slot.isoDay == day }
+        }
         val (offset, limit) = args.page(200, 500)
         val sorted = classes.sortedWith(compareBy({ it.slot.isoDay }, { it.slot.start }, { it.id }))
         buildJsonObject {
@@ -527,7 +530,12 @@ private fun agentTools(): List<AgentTool> = listOf(
                 }
             }
             form?.let { f ->
-                val labels = f.fields.associate { it.id to it.label }
+                // questions may share a label; numbered, so one answer does not replace the other
+                val seen = mutableMapOf<String, Int>()
+                val labels = f.fields.associate { field ->
+                    val nth = seen.merge(field.label, 1, Int::plus)!!
+                    field.id to if (nth == 1) field.label else "${field.label} ($nth)"
+                }
                 val (rows, total) = formPage!!
                 putJsonObject("form") {
                     put("title", f.title)

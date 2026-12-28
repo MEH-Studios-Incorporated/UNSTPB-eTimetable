@@ -30,6 +30,8 @@ import net.mehstudios.etimetable.api.SignupRequest
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.WeekRule
 import net.mehstudios.etimetable.server.admin.AdminRole
+import net.mehstudios.etimetable.server.admin.AuditCategory
+import net.mehstudios.etimetable.server.admin.AuditFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -313,6 +315,42 @@ class AdminEditTest {
             setBody(LoginRequest("ana@stud.upb.ro", "parola-noua"))
         }
         assertEquals(HttpStatusCode.OK, login.status)
+    }
+
+    @Test
+    fun aStudentsEmailIsNeverRunAsScript() = withSemester { services, browser ->
+        // a valid address for the sign-up, and script inside a quoted JavaScript string
+        val email = "x'+alert(1)+'@stud.upb.ro"
+        services.accounts.signup(SignupRequest(email, "parola-buna", "Ana", "Pop", "0712345678"))
+        val page = browser.get("/admin/students").bodyAsText()
+        assertTrue("alert(1)" in page)
+        Regex("onsubmit=\"([^\"]*)\"").findAll(page).forEach { assertFalse("alert(1)" in it.groupValues[1], it.value) }
+        assertTrue("onsubmit=\"return confirm(this.dataset.confirm)\"" in page)
+    }
+
+    @Test
+    fun changingADeletedStudentSaysSo() = withSemester { services, browser ->
+        services.accounts.signup(SignupRequest("ana@stud.upb.ro", "parola-buna", "Ana", "Pop", "0712345678"))
+        val student = services.accounts.list().single()
+        assertEquals(HttpStatusCode.Found, browser.submitForm("/admin/students/${student.id}/delete").status)
+        assertEquals(HttpStatusCode.NotFound, browser.submitForm("/admin/students/${student.id}/delete").status)
+        val password = parameters { append("password", "parola-noua") }
+        assertEquals(
+            HttpStatusCode.NotFound,
+            browser.submitForm("/admin/students/${student.id}/password", password).status,
+        )
+        assertEquals(1, services.audit.count(AuditFilter(category = AuditCategory.STUDENTS)))
+    }
+
+    @Test
+    fun studentsAreFoundWithoutDiacriticsAndLastNameFirst() = withSemester { services, _ ->
+        services.accounts.signup(
+            SignupRequest("st@stud.upb.ro", "parola-buna", "Ștefan", "Țuțuianu", "0712345678"),
+        )
+        listOf("stefan", "ȘTEFAN", "tutuianu stefan", "Ștefan Țuțuianu", "st@stud").forEach {
+            assertEquals(1, services.accounts.count(it), it)
+        }
+        assertEquals(0, services.accounts.count("ana"))
     }
 
     @Test

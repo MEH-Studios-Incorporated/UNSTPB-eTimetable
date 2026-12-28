@@ -161,6 +161,7 @@ private fun Route.loginRoutes(services: Services) {
         }
     }
     post("/logout") {
+        if (!sameOrigin()) return@post call.respond(HttpStatusCode.Forbidden)
         call.sessions.get<AdminCookie>()?.let { services.admins.logout(it.token) }
         call.sessions.clear<AdminCookie>()
         call.respondRedirect("/admin/login")
@@ -245,6 +246,7 @@ private fun Route.ownAccountRoutes(services: Services) {
     }
 
     page("/account/two-step", services, Access.ANYONE) { admin ->
+        if (services.admins.twoStepEnabled(admin.id)) return@page call.respondRedirect("/admin/account")
         val secret = services.admins.newTotpSecret()
         call.respondHtml { twoStepSetupPage(admin, secret, error = null) }
     }

@@ -82,7 +82,14 @@ internal fun Route.adminListRoutes(services: Services) {
                         }
                     }
                 }
-                twoStepPolicy(policyOn, selfHasTwoStep, accounts.count { !it.disabled && !it.twoStep }, lang)
+                twoStepPolicy(
+                    policyOn,
+                    selfHasTwoStep,
+                    accounts.count {
+                        !it.disabled && !it.twoStep && !it.isSupport
+                    },
+                    lang,
+                )
                 h2 {
                     id = "new"
                     +lang.t("Cont nou", "New account")
@@ -469,7 +476,7 @@ internal fun Route.adminListRoutes(services: Services) {
 
 private fun FlowContent.postButton(action: String, label: String, kind: String, confirm: String? = null) {
     form(action = action, method = FormMethod.post, classes = "inline") {
-        if (confirm != null) onSubmit = "return confirm('${confirm.replace("'", "\\'")}')"
+        if (confirm != null) askFirst(confirm)
         button(classes = kind) { +label }
     }
 }

@@ -117,7 +117,10 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
         }
     }
 
-    /** Students for the dashboard, newest first; [query] matches the email or the name. */
+    /**
+     * Students for the dashboard, newest first; [query] matches the email or the name, in either
+     * order and with or without diacritics.
+     */
     suspend fun list(query: String = "", offset: Int = 0, limit: Int = 200): List<StudentAccount> =
         db.transaction { c ->
             val like = likePattern(query)
@@ -127,7 +130,6 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
             WHERE $STUDENT_MATCH
             ORDER BY created_at DESC, id LIMIT ? OFFSET ?
                 """.trimIndent(),
-                like,
                 like,
                 limit,
                 offset,
@@ -144,7 +146,7 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
     /** How many students [list] finds for [query], for the dashboard's pages. */
     suspend fun count(query: String = ""): Int = db.transaction { c ->
         val like = likePattern(query)
-        c.query("SELECT count(*) FROM student WHERE $STUDENT_MATCH", like, like) { it.getInt(1) }.single()
+        c.query("SELECT count(*) FROM student WHERE $STUDENT_MATCH", like) { it.getInt(1) }.single()
     }
 
     private fun likePattern(query: String) =
@@ -328,5 +330,7 @@ data class StudentCounts(val total: Int, val national: Int, val erasmus: Int)
 
 data class StudentAccount(val id: UUID, val email: String, val profile: Profile, val createdAt: kotlin.time.Instant)
 
+/** The first name comes twice, so "Popescu Ana" finds Ana Popescu too. */
 private const val STUDENT_MATCH =
-    "lower(email) LIKE ? OR lower(concat_ws(' ', profile ->> 'firstName', profile ->> 'lastName')) LIKE ?"
+    "translate(lower(concat_ws(' ', email, profile ->> 'firstName', profile ->> 'lastName', " +
+        "profile ->> 'firstName')), 'ăâîșşțţ', 'aaisstt') LIKE translate(?, 'ăâîșşțţ', 'aaisstt')"

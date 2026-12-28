@@ -5,6 +5,7 @@ package net.mehstudios.etimetable.server.admin
 
 import io.ktor.http.Parameters
 import io.ktor.http.encodeURLParameter
+import kotlinx.html.FORM
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.a
@@ -16,6 +17,7 @@ import kotlinx.html.id
 import kotlinx.html.label
 import kotlinx.html.nav
 import kotlinx.html.noScript
+import kotlinx.html.onSubmit
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.select
@@ -148,6 +150,12 @@ internal fun pageNumbers(paging: Paging): List<Int?> {
         out += n
     }
     return out
+}
+
+/** Asks [text] before the form is sent. The text is data, never script: it can hold a student's email. */
+internal fun FORM.askFirst(text: String) {
+    attributes["data-confirm"] = text
+    onSubmit = "return confirm(this.dataset.confirm)"
 }
 
 /** What a table shows instead of rows: a short title and what to do next. */

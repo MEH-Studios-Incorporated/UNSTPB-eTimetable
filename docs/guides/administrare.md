@@ -96,7 +96,8 @@ arată câte conturi active nu au pornit-o încă.
 Pagina **Studenți** (doar pentru administratori) arată conturile făcute în
 aplicație: numele, emailul, telefonul, grupa sau numărul de ore alese de un
 student Erasmus și ziua în care a fost creat contul. Se caută după email sau
-nume. Datele sunt cele scrise de studenți; nimic nu este verificat.
+nume, cu sau fără diacritice. Datele sunt cele scrise de studenți; nimic nu
+este verificat.
 
 Când serverul are configurat trimiterea de emailuri, studenții își pot
 reseta singuri parola cu un cod de 6 cifre direct din aplicație. Când
