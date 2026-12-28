@@ -318,7 +318,7 @@ listing gives for it. It says what is deleted, that the app does it from
 the profile, and asks for the account's email and password. A wrong pair
 deletes nothing and says so; the right one deletes the account as the app
 does, and phones signed in to it sign out at their next sync. The sign-in
-rate limit applies (10 a minute per address).
+limits apply (10 a minute for one account from one address, 300 per address).
 
 ## Admin dashboard (web, part of the server)
 

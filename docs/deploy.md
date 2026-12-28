@@ -271,7 +271,9 @@ With any proxy, set:
 
 ### Limits
 
-Sign-up and login are limited to 10 requests a minute per client address.
+Sign-up, login and password resets are limited to 300 requests a minute per
+client address, so a full lecture hall on one Wi-Fi address can sign in, and
+to 10 a minute for one student account from one address.
 Five wrong passwords or codes for one dashboard account within 15
 minutes lock that account for 15 minutes; that lock is per account, so it
 holds whatever the address.

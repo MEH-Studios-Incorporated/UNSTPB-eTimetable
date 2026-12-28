@@ -4,13 +4,18 @@
 package net.mehstudios.etimetable.server
 
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.headersOf
 import io.ktor.server.application.log
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
+import io.ktor.server.plugins.origin
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import io.ktor.server.plugins.ratelimit.rateLimit
+import io.ktor.server.request.acceptEncodingItems
 import io.ktor.server.request.header
 import io.ktor.server.request.receive
 import io.ktor.server.response.header
@@ -47,7 +52,6 @@ import java.util.UUID
 
 const val STUDENT_AUTH = "student"
 private val IMAGE_HASH = Regex("[0-9a-f]{64}")
-val AUTH_RATE_LIMIT = RateLimitName("auth")
 val PUSH_TOKEN_RATE_LIMIT = RateLimitName("push-token")
 val INTERACTION_RATE_LIMIT = RateLimitName("interaction")
 
@@ -84,7 +88,9 @@ fun Route.apiRoutes(services: Services, publicUrl: String? = null, fallbackUrls:
             if (call.request.header(HttpHeaders.IfNoneMatch) == snapshot.etag) {
                 call.respond(HttpStatusCode.NotModified)
             } else {
-                call.respondText(snapshot.json, ContentType.Application.Json)
+                call.response.header(HttpHeaders.Vary, HttpHeaders.AcceptEncoding)
+                val gzip = call.request.acceptEncodingItems().any { it.value == "gzip" && it.quality > 0 }
+                call.respond(EncodedJson(if (gzip) snapshot.gzip else snapshot.json, gzip))
             }
         }
 
@@ -118,38 +124,44 @@ fun Route.apiRoutes(services: Services, publicUrl: String? = null, fallbackUrls:
                 ),
             )
         }
-        rateLimit(AUTH_RATE_LIMIT) {
-            post("/auth/signup") {
-                call.respond(HttpStatusCode.Created, services.accounts.signup(call.receive<SignupRequest>()))
-            }
-            post("/auth/login") { call.respond(services.accounts.login(call.receive<LoginRequest>())) }
-            post("/auth/password-reset/request") {
-                val mailer = services.mail
-                    ?: throw ApiProblem(HttpStatusCode.ServiceUnavailable, ErrorCodes.PASSWORD_RESET_UNAVAILABLE)
-                val req = call.receive<PasswordResetRequest>()
-                val issue = services.accounts.createPasswordReset(req.email)
-                if (issue != null) {
-                    try {
-                        mailer.send(
-                            to = issue.email,
-                            subject = "UNSTPB eTimetable - Cod resetare parolă",
-                            body = """
-                                Codul tău de resetare a parolei pentru UNSTPB eTimetable este: ${issue.code}
+        post("/auth/signup") {
+            val request = call.receive<SignupRequest>()
+            services.signInLimits.check(call.request.origin.remoteAddress, request.email)
+            call.respond(HttpStatusCode.Created, services.accounts.signup(request))
+        }
+        post("/auth/login") {
+            val request = call.receive<LoginRequest>()
+            services.signInLimits.check(call.request.origin.remoteAddress, request.email)
+            call.respond(services.accounts.login(request))
+        }
+        post("/auth/password-reset/request") {
+            val mailer = services.mail
+                ?: throw ApiProblem(HttpStatusCode.ServiceUnavailable, ErrorCodes.PASSWORD_RESET_UNAVAILABLE)
+            val req = call.receive<PasswordResetRequest>()
+            services.signInLimits.check(call.request.origin.remoteAddress, req.email)
+            val issue = services.accounts.createPasswordReset(req.email)
+            if (issue != null) {
+                try {
+                    mailer.send(
+                        to = issue.email,
+                        subject = "UNSTPB eTimetable - Cod resetare parolă",
+                        body = """
+                            Codul tău de resetare a parolei pentru UNSTPB eTimetable este: ${issue.code}
 
-                                Codul este valabil 15 minute. Dacă nu ai cerut resetarea parolei, poți ignora acest mesaj.
-                            """.trimIndent(),
-                        )
-                    } catch (e: Exception) {
-                        call.application.log.warn("Failed to send password reset email", e)
-                    }
+                            Codul este valabil 15 minute. Dacă nu ai cerut resetarea parolei, poți ignora acest mesaj.
+                        """.trimIndent(),
+                    )
+                } catch (e: Exception) {
+                    call.application.log.warn("Failed to send password reset email", e)
                 }
-                call.respond(HttpStatusCode.NoContent)
             }
-            post("/auth/password-reset/confirm") {
-                val req = call.receive<PasswordResetConfirm>()
-                services.accounts.confirmPasswordReset(req.email, req.code, req.newPassword)
-                call.respond(HttpStatusCode.NoContent)
-            }
+            call.respond(HttpStatusCode.NoContent)
+        }
+        post("/auth/password-reset/confirm") {
+            val req = call.receive<PasswordResetConfirm>()
+            services.signInLimits.check(call.request.origin.remoteAddress, req.email)
+            services.accounts.confirmPasswordReset(req.email, req.code, req.newPassword)
+            call.respond(HttpStatusCode.NoContent)
         }
 
         authenticate(STUDENT_AUTH) {
@@ -238,3 +250,11 @@ private fun RoutingCall.bearerToken(): String? =
 
 private fun sha256Hex(text: String) =
     java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+/** JSON whose bytes are ready to send; naming the encoding here keeps Compression from doing it again. */
+private class EncodedJson(private val bytes: ByteArray, gzip: Boolean) : OutgoingContent.ByteArrayContent() {
+    override val contentType = ContentType.Application.Json
+    override val contentLength = bytes.size.toLong()
+    override val headers = if (gzip) headersOf(HttpHeaders.ContentEncoding, "gzip") else Headers.Empty
+    override fun bytes() = bytes
+}

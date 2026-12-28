@@ -3,6 +3,8 @@
 
 package net.mehstudios.etimetable.server.accounts
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator
 import org.bouncycastle.crypto.params.Argon2Parameters
 import java.security.MessageDigest
@@ -24,6 +26,15 @@ object Passwords {
     private val random = SecureRandom()
     private val encoder = Base64.getEncoder().withoutPadding()
     private val decoder = Base64.getDecoder()
+
+    private val halfTheCores =
+        Dispatchers.Default.limitedParallelism((Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1))
+
+    /**
+     * Runs a [hash] or [verify] on at most half the cores. A hash keeps a core busy, so hundreds of
+     * students signing up together would otherwise stop every other request until they are done.
+     */
+    suspend fun <T> queued(block: Passwords.() -> T): T = withContext(halfTheCores) { block() }
 
     fun hash(password: String): String {
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)

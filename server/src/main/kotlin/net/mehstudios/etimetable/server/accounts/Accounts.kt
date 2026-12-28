@@ -52,7 +52,7 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
             )
         checkContact(newProfile)
         val id = UUID.randomUUID()
-        val hash = Passwords.hash(request.password)
+        val hash = Passwords.queued { hash(request.password) }
         val profile = AppJson.encodeToString(Profile.serializer(), newProfile)
         return db.transaction { c ->
             try {
@@ -71,22 +71,33 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
         }
     }
 
-    suspend fun login(request: LoginRequest): SessionResponse = db.transaction { c ->
-        val id = check(c, request.email, request.password)
-            ?: throw ApiProblem(HttpStatusCode.Unauthorized, ErrorCodes.WRONG_CREDENTIALS)
-        SessionResponse(newSession(c, id))
+    suspend fun login(request: LoginRequest): SessionResponse {
+        val student = check(request.email, request.password)
+        val token = student?.let { (id, hash) ->
+            db.transaction { c ->
+                // the password may have changed, or the account gone, while it was checked
+                c.query("SELECT 1 FROM student WHERE id = ? AND password_hash = ? FOR SHARE", id, hash) { 1 }
+                    .singleOrNull()?.let { newSession(c, id) }
+            }
+        }
+        return SessionResponse(
+            token ?: throw ApiProblem(HttpStatusCode.Unauthorized, ErrorCodes.WRONG_CREDENTIALS),
+        )
     }
 
     /** The student with this email and password, or null; as slow for an unknown email as for a known one. */
-    suspend fun verify(email: String, password: String): UUID? = db.transaction { c -> check(c, email, password) }
+    suspend fun verify(email: String, password: String): UUID? = check(email, password)?.first
 
-    private fun check(c: java.sql.Connection, email: String, password: String): UUID? {
-        val row = c.query("SELECT id, password_hash FROM student WHERE lower(email) = lower(?)", email.trim()) {
-            it.getObject(1, UUID::class.java) to it.getString(2)
-        }.singleOrNull()
+    /** The student's id and password hash. The slow check runs outside a transaction, which would hold a connection. */
+    private suspend fun check(email: String, password: String): Pair<UUID, String>? {
+        val row = db.transaction { c ->
+            c.query("SELECT id, password_hash FROM student WHERE lower(email) = lower(?)", email.trim()) {
+                it.getObject(1, UUID::class.java) to it.getString(2)
+            }.singleOrNull()
+        }
         // an unknown email still checks a hash, so the answer takes as long
-        val ok = Passwords.verify(password, row?.second ?: DUMMY_HASH)
-        return if (ok && row != null) row.first else null
+        val ok = Passwords.queued { verify(password, row?.second ?: DUMMY_HASH) }
+        return row?.takeIf { ok }
     }
 
     /** The student a bearer token belongs to, or null. */
@@ -160,7 +171,7 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
         if (password.length < MIN_PASSWORD_LENGTH) {
             throw ApiProblem(HttpStatusCode.UnprocessableEntity, ErrorCodes.WEAK_PASSWORD)
         }
-        val hash = Passwords.hash(password)
+        val hash = Passwords.queued { hash(password) }
         db.transaction { c ->
             c.update("UPDATE student SET password_hash = ? WHERE id = ?", hash, studentId)
             c.update("DELETE FROM student_session WHERE student_id = ?", studentId)
@@ -262,7 +273,7 @@ class Accounts(private val db: DataSource, private val clock: Clock = Clock.Syst
         }
         val trimmedCode = code.trim()
         val now = clock.now()
-        val nextHash = Passwords.hash(newPassword)
+        val nextHash = Passwords.queued { hash(newPassword) }
         val ok = db.transaction { c ->
             val studentId = c.query("SELECT id FROM student WHERE lower(email) = lower(?)", email.trim()) {
                 it.getObject(1, UUID::class.java)

@@ -25,7 +25,6 @@ import io.ktor.server.plugins.compression.Compression
 import io.ktor.server.plugins.compression.gzip
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
-import io.ktor.server.plugins.origin
 import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.httpMethod
@@ -42,6 +41,7 @@ import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.api.PushPlatform
 import net.mehstudios.etimetable.server.accounts.Accounts
 import net.mehstudios.etimetable.server.accounts.Passwords
+import net.mehstudios.etimetable.server.accounts.SignInLimits
 import net.mehstudios.etimetable.server.admin.AdminAccounts
 import net.mehstudios.etimetable.server.admin.AdminCookie
 import net.mehstudios.etimetable.server.admin.ApiTokens
@@ -234,6 +234,7 @@ class Services(
     val announcements = AnnouncementRepository(db)
     val events = EventRepository(db)
     val accounts = Accounts(db)
+    val signInLimits = SignInLimits()
     val admins = AdminAccounts(db)
     val audit = AuditLog(db)
     val importDrafts = ImportDrafts(db)
@@ -305,13 +306,6 @@ fun Application.module(
         // does not answer, and browsers then show an error instead of "wrong password"
     }
     install(RateLimit) {
-        // Per client address; behind a reverse proxy that needs ETT_BEHIND_PROXY (docs/deploy.md),
-        // or every request has the proxy's address and all students share one limit.
-        register(AUTH_RATE_LIMIT) {
-            rateLimiter(limit = 10, refillPeriod = 1.minutes)
-            // without a key Ktor keeps one bucket for the whole server
-            requestKey { call -> call.request.origin.remoteAddress }
-        }
         // per student: the app sends its token only when Firebase changes it
         register(PUSH_TOKEN_RATE_LIMIT) {
             rateLimiter(limit = 10, refillPeriod = 1.hours)

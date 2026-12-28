@@ -6,7 +6,7 @@ package net.mehstudios.etimetable.server.site
 import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.html.respondHtml
-import io.ktor.server.plugins.ratelimit.rateLimit
+import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -36,7 +36,6 @@ import kotlinx.html.strong
 import kotlinx.html.style
 import kotlinx.html.title
 import kotlinx.html.unsafe
-import net.mehstudios.etimetable.server.AUTH_RATE_LIMIT
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.admin.BASE_STYLES
 import net.mehstudios.etimetable.server.admin.LANG_COOKIE
@@ -65,22 +64,24 @@ fun Route.deleteAccountRoutes(services: Services) {
         val t = if ((langParam ?: call.request.cookies[LANG_COOKIE]) == "en") DEL_EN else DEL_RO
         call.respondHtml { deletePage(t, Outcome.FORM) }
     }
-    rateLimit(AUTH_RATE_LIMIT) {
-        post(DELETE_ACCOUNT_PATH) {
-            val form = call.receiveParameters()
-            val t = if ((form["lang"] ?: call.request.cookies[LANG_COOKIE]) == "en") DEL_EN else DEL_RO
-            val id = services.accounts.verify(form["email"].orEmpty(), form["password"].orEmpty())
-            if (id == null) {
-                call.respondHtml(HttpStatusCode.Unauthorized) { deletePage(t, Outcome.WRONG, form["email"]) }
-                return@post
-            }
-            services.accounts.delete(id)
-            call.respondHtml { deletePage(t, Outcome.DELETED) }
+    post(DELETE_ACCOUNT_PATH) {
+        val form = call.receiveParameters()
+        val t = if ((form["lang"] ?: call.request.cookies[LANG_COOKIE]) == "en") DEL_EN else DEL_RO
+        val email = form["email"].orEmpty()
+        if (!services.signInLimits.allow(call.request.origin.remoteAddress, email)) {
+            return@post call.respondHtml(HttpStatusCode.TooManyRequests) { deletePage(t, Outcome.TOO_MANY, email) }
         }
+        val id = services.accounts.verify(email, form["password"].orEmpty())
+        if (id == null) {
+            call.respondHtml(HttpStatusCode.Unauthorized) { deletePage(t, Outcome.WRONG, email) }
+            return@post
+        }
+        services.accounts.delete(id)
+        call.respondHtml { deletePage(t, Outcome.DELETED) }
     }
 }
 
-private enum class Outcome { FORM, WRONG, DELETED }
+private enum class Outcome { FORM, WRONG, TOO_MANY, DELETED }
 
 private fun HTML.deletePage(t: DeleteTexts, outcome: Outcome, email: String? = null) {
     lang = t.lang
@@ -125,10 +126,10 @@ private fun HTML.deletePage(t: DeleteTexts, outcome: Outcome, email: String? = n
             p { +t.inApp }
             form(action = DELETE_ACCOUNT_PATH, method = FormMethod.post) {
                 input(type = InputType.hidden, name = "lang") { value = t.lang }
-                if (outcome == Outcome.WRONG) {
+                if (outcome == Outcome.WRONG || outcome == Outcome.TOO_MANY) {
                     p("error") {
                         attributes["role"] = "alert"
-                        +t.wrong
+                        +(if (outcome == Outcome.WRONG) t.wrong else t.tooMany)
                     }
                 }
                 label {
@@ -229,6 +230,7 @@ private class DeleteTexts(
     val hidePassword: String,
     val confirm: String,
     val wrong: String,
+    val tooMany: String,
     val deleted: String,
     val help: String,
 )
@@ -248,6 +250,7 @@ private val DEL_RO = DeleteTexts(
     hidePassword = "Ascunde parola",
     confirm = "Șterge contul definitiv",
     wrong = "Emailul sau parola nu se potrivesc. Contul nu a fost șters.",
+    tooMany = "Prea multe încercări. Contul nu a fost șters; așteaptă un minut și încearcă din nou.",
     deleted = "Contul a fost șters. Poți face oricând un cont nou din aplicație.",
     help = "Ți-ai uitat parola? Secretariatul facultății îți poate da una nouă din panoul de administrare, " +
         "sau scrie-ne la ",
@@ -268,6 +271,7 @@ private val DEL_EN = DeleteTexts(
     hidePassword = "Hide password",
     confirm = "Delete the account for good",
     wrong = "The email or password does not match. Nothing was deleted.",
+    tooMany = "Too many tries. Nothing was deleted; wait a minute and try again.",
     deleted = "The account has been deleted. You can make a new one in the app at any time.",
     help = "Forgot your password? The faculty's secretariat can give you a new one from the dashboard, " +
         "or write to us at ",
