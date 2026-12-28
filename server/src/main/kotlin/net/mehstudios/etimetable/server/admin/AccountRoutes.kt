@@ -161,6 +161,7 @@ private fun Route.loginRoutes(services: Services) {
         }
     }
     post("/logout") {
+        if (!sameOrigin()) return@post call.respond(HttpStatusCode.Forbidden)
         call.sessions.get<AdminCookie>()?.let { services.admins.logout(it.token) }
         call.sessions.clear<AdminCookie>()
         call.respondRedirect("/admin/login")

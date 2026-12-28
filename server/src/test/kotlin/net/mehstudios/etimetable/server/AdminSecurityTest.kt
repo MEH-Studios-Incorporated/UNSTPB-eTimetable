@@ -349,6 +349,27 @@ class AdminSecurityTest {
     }
 
     @Test
+    fun pagesAreNotFramedOrKeptByTheBrowser() = withDashboard { _ ->
+        val page = browser().get("/admin/login")
+        assertEquals("DENY", page.headers["X-Frame-Options"])
+        assertEquals("nosniff", page.headers["X-Content-Type-Options"])
+        assertEquals("no-store", page.headers[HttpHeaders.CacheControl])
+        val script = browser().get("/admin/static/admin.js")
+        assertEquals("max-age=300", script.headers[HttpHeaders.CacheControl])
+    }
+
+    @Test
+    fun signingOutMustComeFromTheDashboardItself() = withDashboard { _ ->
+        val browser = browser()
+        browser.login()
+        val crossSite = browser.submitForm("/admin/logout", parameters { }) { header("Sec-Fetch-Site", "cross-site") }
+        assertEquals(HttpStatusCode.Forbidden, crossSite.status)
+        assertEquals(HttpStatusCode.OK, browser.get("/admin").status)
+        assertEquals("/admin/login", browser.submitForm("/admin/logout", parameters { }).location())
+        assertEquals("/admin/login", browser.get("/admin").location())
+    }
+
+    @Test
     fun totpMatchesTheRfcTestVector() {
         // RFC 6238 appendix B, SHA-1, T = 59 s: 94287082, of which an app shows the last six digits
         val secret = "12345678901234567890".toByteArray()

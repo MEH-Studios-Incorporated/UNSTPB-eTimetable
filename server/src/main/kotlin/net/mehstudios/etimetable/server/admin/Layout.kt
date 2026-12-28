@@ -589,7 +589,7 @@ internal fun FlowContent.seal(lang: AdminLang = AdminLang.RO) {
 suspend fun io.ktor.server.application.ApplicationCall.respondAdminError(status: io.ktor.http.HttpStatusCode) {
     val lang = adminLang()
     val (title, text) = when (status.value) {
-        404 -> lang.t("Pagina nu există", "Page not found") to
+        404, 405 -> lang.t("Pagina nu există", "Page not found") to
             lang.t(
                 "Linkul este greșit sau ce arăta a fost șters între timp.",
                 "The link is wrong or the item was deleted.",
