@@ -190,7 +190,7 @@ internal suspend fun parseRichInput(
             val hash = services.events.stage(stored)
             gallery += StagedGalleryItem(hash, stored.width.toFloat() / stored.height, "")
         } catch (e: ImageRejected) {
-            galleryError = e.message
+            galleryError = lang.t(e.message.orEmpty(), e.english)
         }
     }
 
@@ -484,6 +484,29 @@ private fun parseOptionalDeadline(dateText: String, timeText: String, what: Stri
     return LocalDateTime(date, time).toInstant(FacultyTimeZone)
 }
 
+/** What students already sent on a published post, so its form can warn before losing it. */
+internal class PostAnswers(val votes: Int = 0, val responses: Int = 0, val anonymousLocked: Boolean = false)
+
+internal suspend fun Services.answersOn(poll: PostPoll?, form: PostForm?): PostAnswers {
+    val votes = poll?.let { interactions.pollCountsByIds(listOf(it.id))[it.id] } ?: 0
+    val responses = form?.let { interactions.formResponseCount(it.id) } ?: 0
+    return PostAnswers(votes, responses, anonymousLocked = form?.anonymous == true && responses > 0)
+}
+
+private fun pollLoss(votes: Int, lang: AdminLang) = lang.t(
+    "Sondajul are deja voturi ($votes). Dacă îl scoți și salvezi, se șterg definitiv; " +
+        "dacă scoți o variantă, voturile ei nu se mai văd.",
+    "The poll already has votes ($votes). Removing it and saving deletes them for good; " +
+        "removing an option hides its votes.",
+)
+
+private fun formLoss(responses: Int, lang: AdminLang) = lang.t(
+    "Formularul are deja răspunsuri ($responses). Dacă îl scoți și salvezi, se șterg definitiv; " +
+        "dacă scoți o întrebare, răspunsurile la ea nu se mai văd.",
+    "The form already has responses ($responses). Removing it and saving deletes them for good; " +
+        "removing a question hides its answers.",
+)
+
 /** Small Markdown formatting bar placed above the compose textarea; activated by admin.js. */
 internal fun FlowContent.markdownToolbar(lang: AdminLang = AdminLang.RO) {
     div("md-toolbar") {
@@ -513,8 +536,9 @@ internal fun FlowContent.richComposeSections(
     rich: RichInput,
     isEvent: Boolean,
     lang: AdminLang = AdminLang.RO,
-    anonymousLocked: Boolean = false,
+    answers: PostAnswers = PostAnswers(),
 ) {
+    val anonymousLocked = answers.anonymousLocked
     div("rich-sections") {
         // 1. Gallery / extra images
         details("rich-box") {
@@ -655,9 +679,13 @@ internal fun FlowContent.richComposeSections(
             div("rich-body") {
                 if (rich.poll.id.isNotBlank()) hiddenInput(name = "poll_id") { value = rich.poll.id }
                 label("check") {
-                    checkBoxInput(name = "poll_enabled") { checked = rich.poll.enabled }
+                    checkBoxInput(name = "poll_enabled") {
+                        checked = rich.poll.enabled
+                        if (answers.votes > 0) attributes["data-answered"] = pollLoss(answers.votes, lang)
+                    }
                     +lang.t("Include un sondaj în această postare", "Include a poll in this post")
                 }
+                if (answers.votes > 0) p("hint") { +pollLoss(answers.votes, lang) }
                 div("rich-sub") {
                     attributes["data-toggle-group"] = "poll_enabled"
                     field("poll_question", lang.t("Întrebare", "Question")) {
@@ -731,9 +759,13 @@ internal fun FlowContent.richComposeSections(
             div("rich-body") {
                 if (rich.form.id.isNotBlank()) hiddenInput(name = "form_id") { value = rich.form.id }
                 label("check") {
-                    checkBoxInput(name = "form_enabled") { checked = rich.form.enabled }
+                    checkBoxInput(name = "form_enabled") {
+                        checked = rich.form.enabled
+                        if (answers.responses > 0) attributes["data-answered"] = formLoss(answers.responses, lang)
+                    }
                     +lang.t("Include un formular în această postare", "Include a form in this post")
                 }
+                if (answers.responses > 0) p("hint") { +formLoss(answers.responses, lang) }
                 div("rich-sub") {
                     attributes["data-toggle-group"] = "form_enabled"
                     div("pair") {

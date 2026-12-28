@@ -144,7 +144,8 @@ internal fun Route.announcementRoutes(services: Services) {
                     admin,
                     DraftKind.ANNOUNCEMENT,
                     LIST,
-                    saved?.id,
+                    saved,
+                    draft.draftSeen,
                     draft.fields(),
                     null,
                     draft.richError,
@@ -154,6 +155,9 @@ internal fun Route.announcementRoutes(services: Services) {
         }
         if (draft.preview || draft.actionHandled || draft.error != null) {
             return@action call.respondHtml { composeAnnouncement(admin, null, draft, saved) }
+        }
+        draftConflict(draft.draftId, saved, draft.draftSeen, lang)?.let { conflict ->
+            return@action call.respondHtml { composeAnnouncement(admin, null, draft, null, err = conflict) }
         }
         val announcement = with(draft) {
             services.announcements.publish(title, body, author, pinned = pinned, attachments = attachments!!)
@@ -178,15 +182,14 @@ internal fun Route.announcementRoutes(services: Services) {
         val announcement =
             services.announcements.byId(call.parameters["id"].orEmpty())
                 ?: return@page call.respond(HttpStatusCode.NotFound)
-        val anonymousLocked =
-            announcement.form?.let { it.anonymous && services.interactions.formResponseCount(it.id) > 0 } == true
+        val answers = services.answersOn(announcement.poll, announcement.form)
         call.respondHtml {
             composeAnnouncement(
                 admin,
                 announcement,
                 Draft.of(announcement, admin.lang),
                 null,
-                anonymousLocked = anonymousLocked,
+                answers = answers,
             )
         }
     }
@@ -195,12 +198,11 @@ internal fun Route.announcementRoutes(services: Services) {
         val announcement =
             services.announcements.byId(call.parameters["id"].orEmpty())
                 ?: return@action call.respond(HttpStatusCode.NotFound)
-        val anonymousLocked =
-            announcement.form?.let { it.anonymous && services.interactions.formResponseCount(it.id) > 0 } == true
+        val answers = services.answersOn(announcement.poll, announcement.form)
         val draft = receiveAnnouncementDraft(services, lang)
         if (draft.preview || draft.actionHandled || draft.error != null) {
             return@action call.respondHtml {
-                composeAnnouncement(admin, announcement, draft, null, anonymousLocked = anonymousLocked)
+                composeAnnouncement(admin, announcement, draft, null, answers = answers)
             }
         }
         services.announcements.update(
@@ -252,7 +254,8 @@ private suspend fun RoutingContext.receiveAnnouncementDraft(services: Services, 
     if (call.request.contentType().match(ContentType.MultiPart.FormData)) {
         call.receiveMultipart(formFieldLimit = EventImages.MAX_UPLOAD_BYTES * 8L + 1024L).forEachPart { part ->
             when (part) {
-                is PartData.FormItem -> items.getOrPut(part.name.orEmpty()) { mutableListOf() }.add(part.value)
+                is PartData.FormItem ->
+                    items.getOrPut(part.name.orEmpty()) { mutableListOf() }.add(part.value.unixLines())
                 is PartData.FileItem -> if (part.name == "gallery_upload" && !part.originalFileName.isNullOrEmpty()) {
                     val bytes = part.provider().toByteArray()
                     if (bytes.size > EventImages.MAX_UPLOAD_BYTES) tooBig = true else uploads += bytes
@@ -263,7 +266,7 @@ private suspend fun RoutingContext.receiveAnnouncementDraft(services: Services, 
         }
     } else {
         call.receiveParameters().entries().forEach { (k, vs) ->
-            items[k] = vs.toMutableList()
+            items[k] = vs.map { it.unixLines() }.toMutableList()
         }
     }
     fun first(key: String) = items[key]?.firstOrNull().orEmpty().trim()
@@ -276,6 +279,7 @@ private suspend fun RoutingContext.receiveAnnouncementDraft(services: Services, 
         preview = items.containsKey("preview"),
         sent = true,
         draftId = items["draft"]?.firstOrNull(),
+        draftSeen = first("draft_seen"),
         saveDraft = first("save") == "draft",
         rich = parsedRich.input,
         attachments = parsedRich.attachments,
@@ -370,6 +374,8 @@ private class Draft(
     val sent: Boolean = true,
     /** The saved draft this form continues, as the form sent it back. */
     val draftId: String? = null,
+    /** Which save of that draft the form was opened from. */
+    val draftSeen: String? = null,
     /** "Salvează ciorna" was pressed. */
     val saveDraft: Boolean = false,
     val rich: RichInput = RichInput(),
@@ -435,7 +441,7 @@ private fun HTML.composeAnnouncement(
     saved: ComposeDraft?,
     msg: String? = null,
     err: String? = null,
-    anonymousLocked: Boolean = false,
+    answers: PostAnswers = PostAnswers(),
 ) {
     val lang = admin.lang
     val action = if (existing == null) LIST else "$LIST/${existing.id}"
@@ -489,9 +495,10 @@ private fun HTML.composeAnnouncement(
                     encType = FormEncType.multipartFormData,
                     classes = "card",
                 ) {
-                    attributes["data-compose"] = ""
-                    draftIdField(saved)
-                    div("fields") { announcementFields(draft, lang, anonymousLocked) }
+                    attributes["data-compose"] = if (draft.sent) "unsaved" else ""
+                    enterPreviews()
+                    draftIdField(saved, draft.draftSeen)
+                    div("fields") { announcementFields(draft, lang, answers) }
                     composeActions(
                         if (existing == null) lang.t("Publică", "Publish") else lang.t("Salvează", "Save"),
                         LIST,
@@ -529,7 +536,7 @@ private fun HTML.composeAnnouncement(
     }
 }
 
-private fun FlowContent.announcementFields(draft: Draft, lang: AdminLang, anonymousLocked: Boolean = false) {
+private fun FlowContent.announcementFields(draft: Draft, lang: AdminLang, answers: PostAnswers = PostAnswers()) {
     countedField("title", lang.t("Titlu", "Title"), draft.title.length, MAX_TITLE) {
         textInput(name = "title") {
             id = "title"
@@ -569,7 +576,7 @@ private fun FlowContent.announcementFields(draft: Draft, lang: AdminLang, anonym
         checkBoxInput(name = "pinned") { checked = draft.pinned }
         +lang.t("Fixat sus în listă", "Pin to top of list")
     }
-    richComposeSections(draft.rich, isEvent = false, lang = lang, anonymousLocked = anonymousLocked)
+    richComposeSections(draft.rich, isEvent = false, lang = lang, answers = answers)
 }
 
 /** "Marți, 10 noiembrie, 14:30 · Secretariat", as the app writes it under a post. */

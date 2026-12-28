@@ -9,7 +9,6 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingContext
 import kotlinx.html.*
 import net.mehstudios.etimetable.server.Services
-import java.util.UUID
 
 /** The query that opens the Ciorne tab of a list. */
 internal const val DRAFTS_VIEW = "view=drafts"
@@ -45,7 +44,8 @@ internal fun draftProblem(form: Map<String, String>, lang: AdminLang = AdminLang
 }
 
 /**
- * Saves the compose form as a draft (over [id] when it still exists) and returns to its page.
+ * Saves the compose form as a draft (over [old] when it still exists) and returns to its page.
+ * When [old] was saved again since the form was opened, the form becomes a draft of its own.
  * [warning] is shown there too, for a new picture that could not be kept.
  */
 internal suspend fun RoutingContext.saveDraft(
@@ -53,18 +53,30 @@ internal suspend fun RoutingContext.saveDraft(
     admin: Admin,
     kind: DraftKind,
     list: String,
-    id: UUID?,
+    old: ComposeDraft?,
+    seen: String?,
     form: Map<String, String>,
     imageHash: String?,
     warning: String?,
     extraImageHashes: List<String> = emptyList(),
 ) {
+    val changed = old != null && old.changedSince(seen)
+    val id = old?.id?.takeUnless { changed }
     val (saved, isNew) = services.composeDrafts.save(id, kind, form, imageHash, admin.email, extraImageHashes)
     if (isNew) {
         services.audit.record(admin, kind.category, "a salvat ciorna ${draftSubject(kind, form["title"].orEmpty())}")
     }
     var to = "$list/new?draft=$saved&msg=${admin.lang.t("Ciorna a fost salvată.", "Draft saved.").encodeURLParameter()}"
-    if (warning != null) to += "&err=${warning.encodeURLParameter()}"
+    val apart = if (changed) {
+        admin.lang.t(
+            "Ciorna a fost schimbată între timp de ${old.updatedBy}, așa că textul tău e acum o ciornă separată.",
+            "The draft was changed meanwhile by ${old.updatedBy}, so your text is now a separate draft.",
+        )
+    } else {
+        null
+    }
+    val warnings = listOfNotNull(apart, warning).joinToString(" ")
+    if (warnings.isNotEmpty()) to += "&err=${warnings.encodeURLParameter()}"
     call.respondRedirect(to)
 }
 
@@ -172,9 +184,38 @@ internal fun FlowContent.draftContext(draft: ComposeDraft, lang: AdminLang = Adm
     )
 }
 
-/** Keeps the draft's id in the compose form, so saving again changes the same draft. */
-internal fun FlowContent.draftIdField(draft: ComposeDraft?) {
-    if (draft != null) hiddenInput(name = "draft") { value = draft.id.toString() }
+/**
+ * Keeps the draft's id in the compose form, so saving again changes the same draft, and which
+ * save the form started from ([seen] when the form was sent before), so another tab's is noticed.
+ */
+internal fun FlowContent.draftIdField(draft: ComposeDraft?, seen: String?) {
+    if (draft == null) return
+    hiddenInput(name = "draft") { value = draft.id.toString() }
+    hiddenInput(name = "draft_seen") { value = seen?.ifEmpty { null } ?: draft.updatedAt.toString() }
+}
+
+/** Whether someone saved the draft again after the form that sends [seen] was opened. */
+internal fun ComposeDraft.changedSince(seen: String?) = !seen.isNullOrEmpty() && seen != updatedAt.toString()
+
+/**
+ * Why the form that continues draft [sent] cannot publish it: it is gone ([saved] is null) or
+ * changed. The page then drops the draft's id, so a second press publishes a separate post.
+ */
+internal fun draftConflict(sent: String?, saved: ComposeDraft?, seen: String?, lang: AdminLang): String? = when {
+    sent.isNullOrEmpty() -> null
+    saved == null -> lang.t(
+        "Ciorna nu mai există: cineva a publicat-o sau a șters-o. Nu s-a publicat nimic; textul tău e mai jos. " +
+            "Apasă din nou Publică doar dacă vrei să apară separat.",
+        "The draft no longer exists: someone published or deleted it. Nothing was published; your text is below. " +
+            "Press Publish again only if you want it as a separate post.",
+    )
+    saved.changedSince(seen) -> lang.t(
+        "Ciorna a fost schimbată între timp de ${saved.updatedBy}. Nu s-a publicat nimic; textul tău e mai jos. " +
+            "Apasă din nou Publică pentru textul tău; ciorna rămâne la Ciorne.",
+        "The draft was changed meanwhile by ${saved.updatedBy}. Nothing was published; your text is below. " +
+            "Press Publish again to use your text; the draft stays under Drafts.",
+    )
+    else -> null
 }
 
 internal val DRAFT_STYLES = """

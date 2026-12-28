@@ -220,7 +220,8 @@ internal fun Route.eventRoutes(services: Services) {
                 admin,
                 DraftKind.EVENT,
                 LIST,
-                saved?.id,
+                saved,
+                draft.value("draft_seen"),
                 kept,
                 draft.imageHash,
                 draft.imageError ?: draft.richError,
@@ -230,6 +231,9 @@ internal fun Route.eventRoutes(services: Services) {
         }
         if (draft.preview || draft.actionHandled || draft.error != null) {
             return@action call.respondHtml { composeEvent(admin, null, draft, saved) }
+        }
+        draftConflict(draft.value("draft"), saved, draft.value("draft_seen"), lang)?.let { conflict ->
+            return@action call.respondHtml { composeEvent(admin, null, draft, null, err = conflict) }
         }
         val event = services.events.publish(draft.fields!!, draft.imageHash!!)
         val fromDraft = saved?.let { services.composeDrafts.delete(it.id, DraftKind.EVENT) } != null
@@ -253,20 +257,18 @@ internal fun Route.eventRoutes(services: Services) {
     page("/events/{id}", services) { admin ->
         val event = services.events.byId(call.parameters["id"].orEmpty())
             ?: return@page call.respond(HttpStatusCode.NotFound)
-        val anonymousLocked =
-            event.form?.let { it.anonymous && services.interactions.formResponseCount(it.id) > 0 } == true
-        call.respondHtml { composeEvent(admin, event, EventDraft.of(event), null, anonymousLocked = anonymousLocked) }
+        val answers = services.answersOn(event.poll, event.form)
+        call.respondHtml { composeEvent(admin, event, EventDraft.of(event), null, answers = answers) }
     }
     action("/events/{id}", services) { admin ->
         val lang = admin.lang
         val event = services.events.byId(call.parameters["id"].orEmpty())
             ?: return@action call.respond(HttpStatusCode.NotFound)
-        val anonymousLocked =
-            event.form?.let { it.anonymous && services.interactions.formResponseCount(it.id) > 0 } == true
+        val answers = services.answersOn(event.poll, event.form)
         val draft = receiveDraft(services, existing = event, lang = lang)
         if (draft.preview || draft.actionHandled || draft.error != null) {
             return@action call.respondHtml {
-                composeEvent(admin, event, draft, null, anonymousLocked = anonymousLocked)
+                composeEvent(admin, event, draft, null, answers = answers)
             }
         }
         services.events.update(event.id, draft.fields!!, draft.imageHash!!)
@@ -385,6 +387,8 @@ internal class EventDraft(
     val attachments: PostAttachments? = PostAttachments(),
     val richError: String? = null,
     val actionHandled: Boolean = false,
+    /** True when the form was sent, so what it holds is not saved yet. */
+    val sent: Boolean = false,
 ) {
     val fields: EventFields?
         get() = if (error == null) parse(form, attachments ?: PostAttachments()).getOrNull() else null
@@ -436,7 +440,8 @@ internal class EventDraft(
                 "title" to e.title,
                 "body" to e.body,
                 "place" to e.place.orEmpty(),
-                "link" to e.link.orEmpty(),
+                // without a link of its own the event carries its first button's, for older apps
+                "link" to e.link?.takeUnless { it == e.buttons.firstOrNull()?.url }.orEmpty(),
                 "start_date" to start.date.toString(),
                 "start_time" to start.time.toString().take(5),
                 "end_date" to (end?.date?.takeIf { it != start.date }?.toString() ?: ""),
@@ -525,8 +530,9 @@ private suspend fun RoutingContext.receiveDraft(services: Services, existing: Ev
         when (part) {
             is PartData.FormItem -> {
                 val key = part.name.orEmpty()
-                form[key] = part.value
-                items.getOrPut(key) { mutableListOf() }.add(part.value)
+                val text = part.value.unixLines()
+                form[key] = text
+                items.getOrPut(key) { mutableListOf() }.add(text)
             }
             is PartData.FileItem -> if (!part.originalFileName.isNullOrEmpty()) {
                 val bytes = part.provider().toByteArray()
@@ -553,7 +559,7 @@ private suspend fun RoutingContext.receiveDraft(services: Services, existing: Ev
         try {
             hash = services.events.stage(EventImages.process(bytes))
         } catch (e: ImageRejected) {
-            imageError = e.message
+            imageError = lang.t(e.message.orEmpty(), e.english)
         }
     }
     val size = hash?.let { services.events.imageSize(it) }
@@ -576,6 +582,7 @@ private suspend fun RoutingContext.receiveDraft(services: Services, existing: Ev
         attachments = parsedRich.attachments,
         richError = parsedRich.error,
         actionHandled = parsedRich.actionHandled,
+        sent = true,
     )
 }
 
@@ -587,7 +594,7 @@ private fun HTML.composeEvent(
     saved: ComposeDraft?,
     msg: String? = null,
     err: String? = null,
-    anonymousLocked: Boolean = false,
+    answers: PostAnswers = PostAnswers(),
 ) {
     val lang = admin.lang
     val isNew = existing == null
@@ -635,9 +642,10 @@ private fun HTML.composeEvent(
                     encType = FormEncType.multipartFormData,
                     classes = "card",
                 ) {
-                    attributes["data-compose"] = ""
-                    draftIdField(saved)
-                    div("fields") { eventFields(draft, isNew, lang, anonymousLocked) }
+                    attributes["data-compose"] = if (draft.sent) "unsaved" else ""
+                    enterPreviews()
+                    draftIdField(saved, draft.value("draft_seen"))
+                    div("fields") { eventFields(draft, isNew, lang, answers) }
                     composeActions(
                         if (isNew) lang.t("Publică", "Publish") else lang.t("Salvează", "Save"),
                         LIST,
@@ -692,7 +700,7 @@ private fun FlowContent.eventFields(
     draft: EventDraft,
     isNew: Boolean,
     lang: AdminLang,
-    anonymousLocked: Boolean = false,
+    answers: PostAnswers = PostAnswers(),
 ) {
     countedField("title", lang.t("Titlu", "Title"), draft.value("title").length, MAX_TITLE) {
         textInput(name = "title") {
@@ -817,7 +825,7 @@ private fun FlowContent.eventFields(
             )
         }
     }
-    richComposeSections(draft.rich, isEvent = true, lang = lang, anonymousLocked = anonymousLocked)
+    richComposeSections(draft.rich, isEvent = true, lang = lang, answers = answers)
     if (isNew) {
         label("check notify") {
             checkBoxInput(name = "notify") { checked = draft.notify }

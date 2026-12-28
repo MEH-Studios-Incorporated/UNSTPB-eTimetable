@@ -472,4 +472,35 @@ class RichPostsTest {
         assertTrue("""name="form_anonymous" checked="checked" disabled="disabled"""" in afterHtml, afterHtml)
         assertTrue("Anonimitatea nu poate fi dezactivată" in afterHtml)
     }
+
+    @Test
+    fun theFormWarnsBeforeStudentsAnswersAreLost() = withApp { services, browser ->
+        val post = services.announcements.publish(
+            "Anunt",
+            "Corp",
+            "Secretariat",
+            attachments = PostAttachments(
+                poll = PostPoll("poll-warn", "Zi?", listOf(PollOption("a", "Luni"), PollOption("b", "Joi"))),
+                form = PostForm("form-warn", fields = listOf(FormField("f1", "Nume", FormFieldKinds.SHORT_TEXT))),
+            ),
+        )
+        assertFalse("data-answered" in browser.get("/admin/announcements/${post.id}").bodyAsText())
+        val student = browser.signupStudent("student-warn@faima.test", "Ana")
+        browser.put("/api/v1/polls/poll-warn/vote") {
+            bearerAuth(student)
+            contentType(ContentType.Application.Json)
+            setBody(PollVoteRequest(listOf("a")))
+        }
+        val answer = suspend { text: String ->
+            browser.post("/api/v1/forms/form-warn/responses") {
+                bearerAuth(student)
+                contentType(ContentType.Application.Json)
+                setBody(FormSubmitRequest(mapOf("f1" to listOf(text))))
+            }.status
+        }
+        assertEquals(HttpStatusCode.BadRequest, answer("nul\u0000"), "PostgreSQL cannot hold a NUL")
+        assertEquals(HttpStatusCode.Created, answer("Ana"))
+        val page = browser.get("/admin/announcements/${post.id}").bodyAsText()
+        assertTrue("Sondajul are deja voturi (1)." in page && "Formularul are deja răspunsuri (1)." in page, page)
+    }
 }

@@ -152,6 +152,8 @@ Compose draft
   created it and who last changed it (emails, copied), creation and last
   change times. A draft needs only a title or a body. Every dashboard
   account sees and can continue every draft; publishing one deletes it. The
+  form sends back the last change time it was opened with, so a draft
+  changed meanwhile is not overwritten. The
   apps and the public API never read drafts, and the cleanup of unused
   pictures skips pictures a draft holds.
 

@@ -42,6 +42,22 @@ internal fun FlowContent.composeLayout(form: FlowContent.() -> Unit, phone: Flow
 }
 
 /**
+ * The first button of a compose form, so Enter in a field shows the preview. Without it Enter
+ * presses the first button of the optional sections, which removes a picture or a link button.
+ */
+internal fun FlowContent.enterPreviews() {
+    button {
+        name = "preview"
+        value = "1"
+        style = "display: none"
+        attributes["formnovalidate"] = "formnovalidate"
+    }
+}
+
+/** Browsers send a text field's line breaks as CRLF; kept as LF, lengths match the form's counter. */
+internal fun String.unixLines(): String = replace("\r\n", "\n")
+
+/**
  * The bar under a compose form: the main button, "Salvează ciorna" when [saveDraft], the
  * preview without JavaScript, and a way out.
  */

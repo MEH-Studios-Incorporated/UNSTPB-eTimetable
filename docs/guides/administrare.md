@@ -450,7 +450,10 @@ Formularul are titlu, text și semnătură, plus o bară de formatare pentru
 Markdown simplu (`**îngroșat**`, `*cursiv*`, `[link](https://...)`, liste
 cu `- `). Un rând liber începe un paragraf nou. Telefonul se actualizează în
 timp ce scrii; dacă browserul nu rulează JavaScript, **Previzualizează** îl
-redesenează fără să publice nimic. Din secțiunile opționale poți adăuga:
+redesenează fără să publice nimic. Enter într-un câmp face același lucru.
+Dacă sesiunea se încheie cât scrii, pagina păstrează textul și îți cere să
+te conectezi într-o filă nouă; dacă pleci cu text nesalvat, browserul
+întreabă întâi. Din secțiunile opționale poți adăuga:
 
 - galerie de imagini (până la 8 fotografii, JPEG sau PNG de cel mult 8 MB);
 - butoane cu link (până la 5, cu un buton principal evidențiat);
@@ -469,7 +472,9 @@ toți studenții, cu o notificare la publicare.
 
 Un anunț publicat se poate **edita** pe aceeași pagină: textul nou ajunge în
 aplicații la următoarea sincronizare, fără notificare, iar data publicării
-rămâne aceeași.
+rămâne aceeași. Dacă scoți un sondaj sau un formular la care studenții au
+răspuns deja, voturile și răspunsurile se șterg definitiv; pagina spune câte
+sunt și cere o confirmare. Aceeași regulă e la evenimente.
 
 ## Evenimente
 
@@ -528,3 +533,8 @@ este bifat; ciorna păstrează bifa așa cum ai lăsat-o. Ciornele nu ajung în
 aplicații. Salvarea unei ciorne noi, publicarea dintr-o ciornă și ștergerea
 unei ciorne apar în **Jurnal**. Editarea unui anunț sau eveniment deja
 publicat nu are ciornă: **Salvează** schimbă direct ce văd studenții.
+
+Dacă altcineva (sau tu, în altă filă) a salvat ciorna după ce ai deschis-o,
+**Salvează ciorna** îți păstrează textul ca ciornă separată, iar **Publică**
+te anunță întâi. La fel când ciorna a fost între timp publicată sau ștearsă:
+nu se publică nimic până nu apeși din nou.

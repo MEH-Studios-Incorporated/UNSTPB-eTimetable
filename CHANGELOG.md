@@ -411,6 +411,26 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- Writing an announcement or event no longer loses text. When the session
+  ended while someone was writing, Publish led to the sign-in page and the
+  text was gone; now the page keeps it and asks the person to sign in in
+  another tab. Leaving with unsaved text asks first.
+- Pressing Publish twice, or publishing the same draft from two tabs, made
+  two posts and sent two notifications. Saving a draft from an old tab
+  overwrote what a colleague had saved meanwhile; it now becomes a separate
+  draft.
+- Pressing Enter in a compose field removed the first link button or
+  picture. It now shows the preview.
+- A text with many lines was refused under the 20,000 character limit,
+  because every line break counted as two characters.
+- The list button of the Markdown toolbar marks every selected line, and
+  Ctrl+Z works after the toolbar's buttons.
+- Taking a poll or form off a published post deleted the students' votes
+  and answers without a word. The page now says how many there are and asks
+  before saving.
+- An event whose only button was removed kept that button's link.
+- A photo with a damaged EXIF block made the compose page fail, and picture
+  errors came in Romanian with the dashboard in English.
 - An update on Windows could stop halfway and put the old version back
   when the server process ended on its own while the installer was
   stopping it ("Cannot find a process with the process identifier").
