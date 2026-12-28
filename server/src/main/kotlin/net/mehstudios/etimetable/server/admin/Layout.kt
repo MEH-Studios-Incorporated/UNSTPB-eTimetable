@@ -440,6 +440,7 @@ tbody tr:hover { background: var(--row-hover); }
 td > a:first-child { color: var(--text); font-weight: 500; text-decoration: none; }
 td > a:first-child:hover { color: var(--primary); text-decoration: underline; }
 td .hint { margin-top: 2px; }
+td.student { min-width: 220px; overflow-wrap: anywhere; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.actions { text-align: right; white-space: nowrap; }
 td form, .inline { display: inline; margin: 0; }

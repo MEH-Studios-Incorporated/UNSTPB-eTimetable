@@ -422,6 +422,9 @@ Each section is also the text of the matching GitHub release.
 - Two-step sign-in that is on cannot be moved to another phone without
   turning it off first, which asks for the password.
 - After signing out of the dashboard, Back no longer shows the last page.
+- The Students page finds names without diacritics and with the last name
+  first, and a very long name no longer pushes the buttons off the
+  screen.
 - An update on Windows could stop halfway and put the old version back
   when the server process ended on its own while the installer was
   stopping it ("Cannot find a process with the process identifier").
