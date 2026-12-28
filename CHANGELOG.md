@@ -411,6 +411,10 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- A class added for the whole semester from a subject the student's group
+  does not have could never be taken out again: the app called it "The
+  last one". It can be removed now; only the last class of a kind the
+  group has still stays.
 - After too many sign-in tries the Android app says so and asks to wait a
   minute, once the server names the reason, instead of "Something went
   wrong".
