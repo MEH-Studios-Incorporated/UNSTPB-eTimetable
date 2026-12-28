@@ -73,7 +73,8 @@ Ca să recuperezi un laborator sau să mergi la ora altei grupe:
 
 Când ai în orar două ore de același fel, o poți scoate pe cea a grupei
 ("Scoate"). Una rămâne mereu ("Ultima rămasă"). Ce s-a scos se pune la loc
-cu "Adaugă înapoi".
+cu "Adaugă înapoi". O oră pe care grupa ta nu o are se poate scoate
+oricând.
 
 ## Profesori
 

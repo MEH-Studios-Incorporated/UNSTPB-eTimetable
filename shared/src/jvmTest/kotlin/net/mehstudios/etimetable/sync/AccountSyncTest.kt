@@ -28,6 +28,9 @@ class AccountSyncTest {
     private var serverProfile = Profile(firstName = "Ana", lastName = "Pop")
     private val store = inMemoryStore()
 
+    /** Runs once, after the server has read the profile and before its answer reaches the phone. */
+    private var beforeProfileArrives: (() -> Unit)? = null
+
     private val engine = MockEngine { request ->
         when (request.url.encodedPath) {
             "/api/v1/announcements" -> {
@@ -46,7 +49,12 @@ class AccountSyncTest {
                 if (request.method == HttpMethod.Put) {
                     serverProfile = AppJson.decodeFromString(request.body.toByteArray().decodeToString())
                 }
-                respond(AppJson.encodeToString(serverProfile), headers = json)
+                val answer = AppJson.encodeToString(serverProfile)
+                beforeProfileArrives?.let {
+                    beforeProfileArrives = null
+                    it()
+                }
+                respond(answer, headers = json)
             }
             "/api/v1/dataset" -> respond("""{"code":"no_semester"}""", HttpStatusCode.NotFound, json)
             else -> error("unexpected ${request.url}")
@@ -87,6 +95,23 @@ class AccountSyncTest {
         serverProfile = serverProfile.copy(lastName = "Popescu")
         sync.syncProfile("token")
         assertEquals("Ana Popescu", store.profile()?.profile?.fullName)
+    }
+
+    @Test
+    fun aChangeSavedDuringASyncStays() = runTest {
+        store.saveProfile(serverProfile, dirty = false)
+        val changed = serverProfile.copy(enrollment = Enrollment.National("1541E"))
+        beforeProfileArrives = { store.saveProfile(changed, dirty = true) }
+        sync.syncProfile("token")
+        assertEquals(StoredProfile(changed, dirty = true), store.profile())
+    }
+
+    @Test
+    fun signingOutDuringASyncLeavesNoProfile() = runTest {
+        store.saveProfile(serverProfile, dirty = false)
+        beforeProfileArrives = { store.clearAccount() }
+        sync.syncProfile("token")
+        assertEquals(null, store.profile())
     }
 
     @Test

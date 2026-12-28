@@ -13,12 +13,17 @@ import net.mehstudios.etimetable.android.ui.theme.SubjectColors
 import net.mehstudios.etimetable.model.ActivityType
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.WeekRule
+import java.text.Normalizer
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
 /** "ro" when the phone is in Romanian, otherwise "en"; picks the language of names in the dataset. */
 fun appLanguage(): String = if (Locale.getDefault().language == "ro") "ro" else "en"
+
+/** For searches: "Calității" and "calitatii" come out the same. */
+fun fold(text: String): String = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFD)
+    .replace(Regex("\\p{M}"), "")
 
 @Composable
 fun ActivityType.label(): String = stringResource(

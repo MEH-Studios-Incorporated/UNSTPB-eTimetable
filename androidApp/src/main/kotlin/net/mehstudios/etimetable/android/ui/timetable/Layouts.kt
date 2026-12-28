@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -34,11 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -56,6 +59,9 @@ import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.WeekRule
 import net.mehstudios.etimetable.schedule.Occurrence
 import net.mehstudios.etimetable.schedule.StudentTimetable
+
+/** Hours stand in columns of a fixed width: with a large font they shrink instead of breaking "07:00" in two. */
+internal val HourSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = TimeStyle.fontSize)
 
 /** The colours of one class, opaque, faded into the page once it is over (as on the timeline). */
 private data class ClassColors(val tint: Color, val bar: Color, val text: Color, val muted: Color)
@@ -145,7 +151,7 @@ private fun ClassCard(dataset: Dataset, occurrence: Occurrence, now: LocalDateTi
                 4.dp,
             ).fillMaxHeight().background(colors.bar, RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)),
         )
-        Column(Modifier.width(64.dp).padding(start = 12.dp, top = 12.dp)) {
+        Column(Modifier.widthIn(min = 64.dp).padding(start = 12.dp, top = 12.dp, end = 8.dp)) {
             Text(activity.slot.start.toString(), style = TimeStyle, color = colors.text)
             Text(
                 activity.slot.end.toString(),
@@ -264,7 +270,8 @@ private fun CompactRow(dataset: Dataset, occurrence: Occurrence, now: LocalDateT
 /** C, S, L, P in the subject's colour: the type at a glance in dense views. */
 @Composable
 private fun TypeLetter(type: ActivityType, color: Color) {
-    Box(Modifier.size(20.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
+    val size = 20.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Box(Modifier.size(size).background(color, CircleShape), contentAlignment = Alignment.Center) {
         Text(
             type.label().take(1).uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -331,6 +338,8 @@ fun WeekAgenda(
                         occurrence.activity.slot.start.toString(),
                         style = TimeStyle,
                         color = colors.text,
+                        maxLines = 1,
+                        autoSize = HourSize,
                         modifier = Modifier.width(44.dp),
                     )
                     Box(Modifier.size(8.dp).background(colors.bar, CircleShape))
@@ -408,6 +417,8 @@ fun WeekTable(
                         start.toString(),
                         style = TimeStyle.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        autoSize = HourSize,
                         modifier = Modifier.width(44.dp).padding(start = 4.dp, top = 6.dp),
                     )
                     days.forEach { day ->

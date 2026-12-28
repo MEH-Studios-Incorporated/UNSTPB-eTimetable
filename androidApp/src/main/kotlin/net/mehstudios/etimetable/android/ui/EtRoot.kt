@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -69,7 +70,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -370,11 +374,15 @@ private fun MainScreen(
     val shownEvent = eventId?.let { id -> state.events.firstOrNull { it.id == id } }
     val place = Place(tab, showProfile, shownAnnouncement, professorId, subjectId, shownEvent?.id)
     // changes once a minute, on the minute, so "1 h 36 rămase" and the time line keep up
-    val now by produceState(Clock.System.facultyNow()) {
-        while (true) {
-            val at = Clock.System.facultyNow()
-            delay(60_000L - (at.second * 1000L + at.nanosecond / 1_000_000))
-            value = Clock.System.facultyNow()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(Clock.System.facultyNow(), lifecycle) {
+        // a delay stands still while the phone sleeps, so coming back to the app reads the clock again
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val at = Clock.System.facultyNow()
+                value = at
+                delay(60_000L - (at.second * 1000L + at.nanosecond / 1_000_000))
+            }
         }
     }
     val timetable = remember(dataset, profile) { StudentTimetable(dataset, profile) }
@@ -396,6 +404,8 @@ private fun MainScreen(
         showProfile = false
         professorId = null
         subjectId = null
+        eventId = null
+        pendingEvent = null
         announcementId = null
         pendingAnnouncement = null
     }
@@ -721,6 +731,9 @@ private fun MainScreen(
                             else -> fadeIn(tween(200)) togetherWith fadeOut(tween(150))
                         }
                     },
+                    // the saved state of a page is kept under this key: an enum's hash, and so a
+                    // Place's, is another one after Android has ended the app in the background
+                    contentKey = { it.toString() },
                     label = "place",
                     modifier = Modifier.fillMaxSize().padding(padding),
                 ) { target ->
@@ -910,5 +923,7 @@ private fun initials(state: AppState): String {
 @Composable
 private fun TabLabel(text: String) {
     val size = MaterialTheme.typography.labelMedium.fontSize
-    Text(text, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size))
+    // sp grows with the phone's font size, and so would the smallest size
+    val least = (10 / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp
+    Text(text, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = least, maxFontSize = size))
 }

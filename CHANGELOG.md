@@ -411,6 +411,56 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- The Android home screen widget kept the old timetable, for up to an
+  hour, when a class was added or removed within about 45 seconds of
+  opening the app. In its large size it also left "Tomorrow" empty when
+  today still had three classes.
+- With a large font size on the phone, the hours beside the Android
+  timetable broke in two, the week badge cut off "odd" or "even", and
+  the tab names lost their last letters.
+- A slot added on Android without a connection was lost when the next
+  change met a server error. It now stays marked as unsent and goes out
+  with the next sync.
+- "Removed from your timetable" kept showing for the old group's classes
+  after a student changed groups.
+- Searching subjects and announcements on Android ignores diacritics, as
+  the professors' search already did: "calitatii" finds "calității".
+- Android: TalkBack reads the name of every switch, checkbox and option,
+  says which one is chosen, and names the form fields and the pictures
+  opened full screen. The words "Remember me" can be tapped too.
+- A tap on an announcement's notification while an event was open on
+  Android left the event in front.
+- Text typed into a form while a slow server was still answering vanished
+  on Android; now it stays, and a saved draft shows at once.
+- Tapping an email address or a link crashed the Android app on a phone
+  without a mail app or browser.
+- The Android timetable stayed on yesterday when the app was still in
+  memory the next morning, and for up to a minute after the phone woke it
+  showed the time from before. It now moves on with the day and reads the
+  clock whenever the app comes back.
+- When Android ended the app in the background, it reopened on the first
+  view instead of the day, the open class or the typed problem report.
+- In the Android week view, the arrows went past the end of the semester
+  into empty weeks, and after going back and forth the day view could
+  open on another week. A class added on a Saturday no longer moves the
+  day shown.
+- On a Saturday or Sunday the "Today" button showed on the coming Monday,
+  where it did nothing. The next class more than a week away now has its
+  date, not only its weekday.
+- A class added for the whole semester from a subject the student's group
+  does not have could never be taken out again: the app called it "The
+  last one". It can be removed now; only the last class of a kind the
+  group has still stays.
+- After too many sign-in tries the Android app says so and asks to wait a
+  minute, once the server names the reason, instead of "Something went
+  wrong".
+- A change saved while the app was syncing (another group, a slot added)
+  could disappear from the phone until the next sync, although the server
+  had it. Signing out during a sync could leave that student's name and
+  group on the phone, and could end the session of the next student who
+  signed in.
+- Picking Erasmus classes, a slot refused for a clash kept naming the
+  clashing class after that class was unticked.
 - An update on Windows could stop halfway and put the old version back
   when the server process ended on its own while the installer was
   stopping it ("Cannot find a process with the process identifier").

@@ -128,7 +128,9 @@ class LocalStore(driver: SqlDriver) {
     }
 
     /** [dirty] marks changes made offline that still have to reach the server. */
-    fun saveProfile(profile: Profile, dirty: Boolean) {
+    fun saveProfile(profile: Profile, dirty: Boolean) = queries.transaction {
+        // the notes are about the classes of the group left behind
+        if (profile()?.profile?.enrollment != profile.enrollment) queries.deleteAllChangeNotes()
         queries.saveProfile(AppJson.encodeToString(profile), if (dirty) 1L else 0L)
     }
 

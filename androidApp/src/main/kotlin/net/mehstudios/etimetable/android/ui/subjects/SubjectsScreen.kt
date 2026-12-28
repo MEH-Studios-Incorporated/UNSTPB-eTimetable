@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,11 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import net.mehstudios.etimetable.android.R
 import net.mehstudios.etimetable.android.ui.components.BrandBar
 import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.appLanguage
+import net.mehstudios.etimetable.android.ui.components.fold
 import net.mehstudios.etimetable.android.ui.components.subjectColor
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.model.Enrollment
@@ -84,7 +88,8 @@ fun SubjectsScreen(
         )
         if (home != null) {
             Row(
-                Modifier.fillMaxWidth().clickable { showAll = !showAll }.padding(horizontal = 16.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().toggleable(showAll, role = Role.Switch) { showAll = it }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -92,7 +97,7 @@ fun SubjectsScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = showAll, onCheckedChange = { showAll = it })
+                Switch(checked = showAll, onCheckedChange = null)
             }
         }
         HorizontalDivider(Modifier.padding(top = 4.dp))
@@ -134,6 +139,8 @@ private fun SubjectRow(dataset: Dataset, subject: Subject, mine: Boolean, onClic
                 stringResource(R.string.subject_in_timetable),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(0.6f),
             )
         }
         Icon(
@@ -152,9 +159,9 @@ fun subjectSubtitle(dataset: Dataset, subject: Subject): String = listOfNotNull(
     stringResource(R.string.onb_year_n, subject.year),
 ).joinToString(" · ")
 
-private fun Subject.matches(query: String): Boolean {
-    val q = query.trim()
-    return q.isEmpty() || listOf(name.ro, name.en, code).any { it.contains(q, ignoreCase = true) }
+fun Subject.matches(query: String): Boolean {
+    val q = fold(query)
+    return listOf(name.ro, name.en, code).any { fold(it).contains(q) }
 }
 
 /** The programme and year of a national student's group; null for Erasmus students. */

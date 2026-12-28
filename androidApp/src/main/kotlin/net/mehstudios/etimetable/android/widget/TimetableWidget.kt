@@ -5,6 +5,9 @@ package net.mehstudios.etimetable.android.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
@@ -63,8 +66,14 @@ class TimetableWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val data = withContext(Dispatchers.IO) { WidgetData.load(context) }
-        provideContent { Widget(data) }
+        val first = withContext(Dispatchers.IO) { WidgetData.load(context) }
+        provideContent {
+            // for about 45 seconds after an update Glance only recomposes and does not call provideGlance
+            // again, so a change in that time is loaded here
+            val change by WidgetUpdates.changes.collectAsState()
+            val data by produceState(first, change) { value = withContext(Dispatchers.IO) { WidgetData.load(context) } }
+            Widget(data)
+        }
     }
 }
 
@@ -177,12 +186,15 @@ private fun Large(data: WidgetData, dataset: Dataset) {
         if (data.today.isEmpty()) Message(context.getString(R.string.widget_done_today))
         data.today.take(3).forEach { Detailed(dataset, it) }
         if (data.nextDay.isNotEmpty()) {
-            Spacer(GlanceModifier.height(8.dp))
-            Box(GlanceModifier.fillMaxWidth().height(1.dp).background(border)) {}
-            Spacer(GlanceModifier.height(8.dp))
-            Text(data.nextDayLabel.orEmpty(), style = style(13.sp, muted, bold = true))
-            Spacer(GlanceModifier.height(4.dp))
-            data.nextDay.take(2).forEach { Detailed(dataset, it) }
+            // a Glance column shows at most 10 children, so the next day gets its own
+            Column {
+                Spacer(GlanceModifier.height(8.dp))
+                Box(GlanceModifier.fillMaxWidth().height(1.dp).background(border)) {}
+                Spacer(GlanceModifier.height(8.dp))
+                Text(data.nextDayLabel.orEmpty(), style = style(13.sp, muted, bold = true))
+                Spacer(GlanceModifier.height(4.dp))
+                data.nextDay.take(2).forEach { Detailed(dataset, it) }
+            }
         }
     }
 }

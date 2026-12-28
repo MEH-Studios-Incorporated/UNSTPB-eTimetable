@@ -80,6 +80,15 @@ class LocalStoreTest {
         store.pruneChangeNotes(Instant.fromEpochSeconds(200))
         assertEquals(listOf(removed), store.changeNotes())
 
+        val profile = Profile(enrollment = Enrollment.National("1541E", null))
+        store.saveProfile(profile, dirty = false)
+        store.saveDataset(SampleData.dataset, "\"v1\"", Instant.fromEpochSeconds(100), listOf(note))
+        store.saveProfile(profile.copy(phone = "0712345678"), dirty = false)
+        assertEquals(listOf(note), store.changeNotes())
+        store.saveProfile(profile.copy(enrollment = Enrollment.National("1542E", null)), dirty = false)
+        assertEquals(emptyList(), store.changeNotes(), "another group's changes")
+
+        store.saveDataset(SampleData.dataset, "\"v1\"", Instant.fromEpochSeconds(100), listOf(note))
         store.clearAccount()
         assertEquals(emptyList(), store.changeNotes())
         assertEquals(SampleData.dataset, store.dataset()?.dataset)

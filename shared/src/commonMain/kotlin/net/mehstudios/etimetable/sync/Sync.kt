@@ -89,15 +89,12 @@ class Sync(private val api: ApiClient, private val store: LocalStore, private va
     /**
      * Sends a profile changed offline, otherwise takes the server's copy.
      * A change the server refuses (a clash with a changed timetable) stays
-     * local and marked, and the error is thrown for the app to show.
+     * local and marked, and the error is thrown for the app to show. What the
+     * student changes while the server is asked stays too.
      */
     suspend fun syncProfile(token: String) {
         val local = store.profile()
-        if (local != null && local.dirty) {
-            val saved = api.saveProfile(token, local.profile)
-            store.saveProfile(saved, dirty = false)
-        } else {
-            store.saveProfile(api.profile(token), dirty = false)
-        }
+        val answer = if (local != null && local.dirty) api.saveProfile(token, local.profile) else api.profile(token)
+        if (store.profile() == local) store.saveProfile(answer, dirty = false)
     }
 }

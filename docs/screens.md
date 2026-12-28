@@ -121,7 +121,7 @@ Every choice can be changed later from the profile. Nothing is checked.
   group's own slot can be removed too ("Scoate"); it then reads "Grupa ta,
   scoasă" with "Adaugă înapoi". One weekly slot of each kind always stays:
   the last one has no "Scoate" and says "Ultima rămasă". A single visit can
-  always be removed.
+  always be removed, and so can a class the group does not have.
 
 ## Professors
 

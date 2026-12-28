@@ -80,10 +80,12 @@ class StudentTimetable(
     /**
      * Whether [activity] can leave the timetable for good: another slot of the same subject
      * and kind (another group's lab, say) stays every week, so the student never ends up
-     * without one. A single visit can always go.
+     * without one of their group's. A single visit can always go, and so can a class their
+     * group does not have.
      */
-    fun canRemove(activity: Activity): Boolean = recurring.any {
-        it.id != activity.id && it.subjectId == activity.subjectId && it.type == activity.type
+    fun canRemove(activity: Activity): Boolean {
+        fun sameKind(other: Activity) = other.subjectId == activity.subjectId && other.type == activity.type
+        return recurring.any { it.id != activity.id && sameKind(it) } || groupSlots.none(::sameKind)
     }
 
     /**

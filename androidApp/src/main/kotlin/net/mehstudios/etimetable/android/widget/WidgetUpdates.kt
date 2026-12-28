@@ -14,6 +14,8 @@ import androidx.work.WorkerParameters
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
@@ -44,6 +46,9 @@ object WidgetUpdates {
     private const val WORK = "widget"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Goes up with every update, for the widgets Glance still keeps composed. */
+    internal val changes = MutableStateFlow(0)
+
     fun refresh(context: Context) {
         scope.launch { update(context.applicationContext) }
     }
@@ -51,6 +56,7 @@ object WidgetUpdates {
     internal suspend fun update(context: Context) {
         val widgets = GlanceAppWidgetManager(context).getGlanceIds(TimetableWidget::class.java)
         if (widgets.isEmpty()) return cancel(context)
+        changes.update { it + 1 }
         TimetableWidget().updateAll(context)
         val next = withContext(Dispatchers.IO) { WidgetData.load(context).refreshIn }
         WorkManager.getInstance(context).enqueueUniqueWork(

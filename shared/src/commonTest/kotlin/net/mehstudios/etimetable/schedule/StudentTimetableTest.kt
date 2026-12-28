@@ -6,6 +6,7 @@ package net.mehstudios.etimetable.schedule
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import net.mehstudios.etimetable.SampleData
+import net.mehstudios.etimetable.model.ActivityType
 import net.mehstudios.etimetable.model.Enrollment
 import net.mehstudios.etimetable.model.ExtraSlot
 import net.mehstudios.etimetable.model.Profile
@@ -134,6 +135,14 @@ class StudentTimetableTest {
                 group,
                 listOf(ExtraSlot("calit-l-1542B", LocalDate(2026, 10, 30))),
             ).canRemove(lab("calit-l-1541A")),
+        )
+
+        // a kind of class the group does not have may always go
+        val project = lab("calit-l-1542B").copy(id = "calit-p", type = ActivityType.PROJECT)
+        val more = SampleData.dataset.copy(activities = SampleData.dataset.activities + project)
+        assertTrue(
+            StudentTimetable(more, Profile(enrollment = group, extraSlots = listOf(ExtraSlot(project.id))))
+                .canRemove(project),
         )
 
         val dropped = StudentTimetable(

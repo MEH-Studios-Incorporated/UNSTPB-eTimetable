@@ -72,7 +72,7 @@ To recover a lab, or to attend another group's class:
 
 Once you have two weekly slots of the same kind, you can remove your
 group's one ("Remove"). One always stays ("The last one"). "Add back" puts
-a removed one back.
+a removed one back. A class your group does not have can always be removed.
 
 ## Professors
 

@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,6 +88,7 @@ import net.mehstudios.etimetable.android.ui.components.dayInitials
 import net.mehstudios.etimetable.android.ui.components.dayName
 import net.mehstudios.etimetable.android.ui.components.label
 import net.mehstudios.etimetable.android.ui.components.longLabel
+import net.mehstudios.etimetable.android.ui.components.shortDate
 import net.mehstudios.etimetable.android.ui.components.subjectColor
 import net.mehstudios.etimetable.android.ui.components.subjectName
 import net.mehstudios.etimetable.android.ui.components.subjectShortName
@@ -150,16 +152,31 @@ fun TimetableScreen(
 
     // every weekday of the semester (and today), so the pager can swipe through them
     val pagerDays = remember(dataset, now.date) { weekdays(dataset, timetable, now.date) }
-    val pagerState = rememberPagerState(initialPage = pageOf(pagerDays, selected)) { pagerDays.size }
-    LaunchedEffect(pagerState.settledPage) {
+    // other days (new semester dates, a first Saturday class) start the pager again on the day shown
+    val pagerState = key(pagerDays) {
+        rememberPagerState(initialPage = pageOf(pagerDays, selected)) { pagerDays.size }
+    }
+    LaunchedEffect(pagerState, pagerState.settledPage) {
         val day = pagerDays[pagerState.settledPage]
         if (day != selected) selectedText = day.toString()
     }
 
     fun select(date: LocalDate) {
-        selectedText = date.toString()
         val page = pageOf(pagerDays, date)
-        if (page != pagerState.currentPage) scope.launch { pagerState.animateScrollToPage(page) }
+        selectedText = pagerDays[page].toString()
+        // the week view has no pager on screen, where an animation would wait and run later, out of order
+        if (mode == Mode.WEEK) {
+            pagerState.requestScrollToPage(page)
+        } else if (page != pagerState.currentPage) {
+            scope.launch { pagerState.animateScrollToPage(page) }
+        }
+    }
+
+    // left on today, the timetable moves on to the new day at midnight
+    var todayText by rememberSaveable { mutableStateOf(now.date.toString()) }
+    LaunchedEffect(now.date) {
+        if (pageOf(pagerDays, selected) == pageOf(pagerDays, LocalDate.parse(todayText))) select(now.date)
+        todayText = now.date.toString()
     }
 
     val monday = selected.mondayOfWeek()
@@ -186,10 +203,16 @@ fun TimetableScreen(
                 ) { Text(it, style = MaterialTheme.typography.headlineSmall) }
                 // the week arrows sit by the dates they change, leaving the row below room for "Today"
                 if (mode == Mode.WEEK) {
-                    IconButton(onClick = { select(selected.minus(7, DateTimeUnit.DAY)) }) {
+                    IconButton(
+                        onClick = { select(selected.minus(7, DateTimeUnit.DAY)) },
+                        enabled = monday > pagerDays.first(),
+                    ) {
                         Icon(EtIcons.ChevronLeft, contentDescription = stringResource(R.string.previous_week))
                     }
-                    IconButton(onClick = { select(selected.plus(7, DateTimeUnit.DAY)) }) {
+                    IconButton(
+                        onClick = { select(selected.plus(7, DateTimeUnit.DAY)) },
+                        enabled = monday < pagerDays.last().mondayOfWeek(),
+                    ) {
                         Icon(EtIcons.ChevronRight, contentDescription = stringResource(R.string.next_week))
                     }
                 }
@@ -223,7 +246,7 @@ fun TimetableScreen(
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (selected != now.date) {
+            if (pageOf(pagerDays, selected) != pageOf(pagerDays, now.date)) {
                 OutlinedButton(
                     shape = ButtonShape,
                     onClick = { select(now.date) },
@@ -340,7 +363,7 @@ fun TimetableScreen(
 private fun weekdays(dataset: Dataset, timetable: StudentTimetable, today: LocalDate): List<LocalDate> {
     val saturday = timetable.recurring.any { it.slot.isoDay == 6 }
     val first = minOf(dataset.semester.firstDay, today).mondayOfWeek()
-    val last = maxOf(dataset.semester.lastDay, today)
+    val last = maxOf(dataset.semester.lastDay, today).mondayOfWeek().plus(6, DateTimeUnit.DAY)
     return generateSequence(first) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= last }
         .filter { it.dayOfWeek.isoDayNumber <= if (saturday) 6 else 5 }.toList()
 }
@@ -361,6 +384,7 @@ private fun DayStrip(
             val isSelected = day == selected
             val count = timetable.on(day).size
             Surface(
+                selected = isSelected,
                 onClick = { select(day) },
                 shape = RoundedCornerShape(8.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface,
@@ -527,7 +551,7 @@ private fun NextLine(dataset: Dataset, next: Occurrence, now: LocalDateTime, onC
             ) {
                 activity.slot.start.toString()
             } else {
-                "${next.date.dayName()}, ${activity.slot.start}"
+                "${next.date.dayLabel(now.date)}, ${activity.slot.start}"
             },
             style = TimeStyle,
         )
@@ -539,7 +563,7 @@ private fun NextClass(dataset: Dataset, next: Occurrence, now: LocalDateTime, on
     val heading = if (next.date == now.date) {
         stringResource(R.string.next_in_minutes, minutesBetween(now.time, next.start.time))
     } else {
-        stringResource(R.string.next_on, "${next.date.dayName()}, ${next.activity.slot.start}")
+        stringResource(R.string.next_on, "${next.date.dayLabel(now.date)}, ${next.activity.slot.start}")
     }
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick)
@@ -578,6 +602,10 @@ private fun NextClass(dataset: Dataset, next: Occurrence, now: LocalDateTime, on
         )
     }
 }
+
+/** "Luni" within the coming week, "Luni, 28 sept." further off. */
+private fun LocalDate.dayLabel(today: LocalDate): String =
+    if (this < today.plus(7, DateTimeUnit.DAY)) dayName() else "${dayName()}, ${shortDate()}"
 
 private fun minutesBetween(from: LocalTime, to: LocalTime): Int = (to.toSecondOfDay() - from.toSecondOfDay()) / 60
 
@@ -702,6 +730,8 @@ private fun HourLabels(hours: HourRange, hourHeight: Dp, modifier: Modifier, sho
             Text(
                 if (short) text else "$text:00",
                 style = TimeStyle.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                autoSize = HourSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(
                     Alignment.TopEnd,

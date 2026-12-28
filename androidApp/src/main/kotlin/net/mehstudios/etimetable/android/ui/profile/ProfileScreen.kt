@@ -70,6 +70,7 @@ import net.mehstudios.etimetable.android.ui.components.longLabel
 import net.mehstudios.etimetable.android.ui.components.message
 import net.mehstudios.etimetable.android.ui.components.pickedLanguage
 import net.mehstudios.etimetable.android.ui.components.rememberLanguageSwitch
+import net.mehstudios.etimetable.android.ui.components.tryOpen
 import net.mehstudios.etimetable.android.ui.signin.invertInDark
 import net.mehstudios.etimetable.android.ui.theme.ButtonShape
 import net.mehstudios.etimetable.android.ui.theme.LocalDarkTheme
@@ -448,11 +449,11 @@ private fun AboutPage(openLicenses: () -> Unit, onBack: () -> Unit) {
             )
             MenuGroup(null) {
                 MenuRow(stringResource(R.string.report_problem), first = true, subtitle = SUPPORT_EMAIL) {
-                    uri.openUri("mailto:$SUPPORT_EMAIL?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
+                    uri.tryOpen("mailto:$SUPPORT_EMAIL?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
                 }
                 MenuRow(stringResource(R.string.licenses), onClick = openLicenses)
                 MenuRow(stringResource(R.string.faima_site), value = "faima.upb.ro") {
-                    uri.openUri(FAIMA_SITE)
+                    uri.tryOpen(FAIMA_SITE)
                 }
             }
 
