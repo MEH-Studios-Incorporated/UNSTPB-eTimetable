@@ -411,6 +411,11 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- Searching subjects and announcements on Android ignores diacritics, as
+  the professors' search already did: "calitatii" finds "calității".
+- Android: TalkBack reads the name of every switch, checkbox and option,
+  says which one is chosen, and names the form fields and the pictures
+  opened full screen. The words "Remember me" can be tapped too.
 - A tap on an announcement's notification while an event was open on
   Android left the event in front.
 - Text typed into a form while a slow server was still answering vanished

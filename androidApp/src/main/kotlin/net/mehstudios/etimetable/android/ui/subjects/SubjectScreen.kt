@@ -5,7 +5,6 @@ package net.mehstudios.etimetable.android.ui.subjects
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -133,9 +134,8 @@ fun SubjectScreen(
                 modifier = Modifier.padding(start = 42.dp, end = 16.dp, top = 2.dp),
             )
             Row(
-                Modifier.fillMaxWidth().clickable {
-                    fitsOnly = !fitsOnly
-                }.padding(start = 16.dp, end = 4.dp, top = 8.dp),
+                Modifier.fillMaxWidth().toggleable(fitsOnly, role = Role.Checkbox) { fitsOnly = it }
+                    .padding(start = 16.dp, end = 4.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -146,7 +146,7 @@ fun SubjectScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Checkbox(checked = fitsOnly, onCheckedChange = { fitsOnly = it })
+                Checkbox(checked = fitsOnly, onCheckedChange = null, modifier = Modifier.padding(12.dp))
             }
             result?.message()?.let {
                 Text(

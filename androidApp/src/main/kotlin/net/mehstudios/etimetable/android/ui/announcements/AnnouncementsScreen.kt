@@ -55,6 +55,7 @@ import net.mehstudios.etimetable.android.ui.components.PostInteractionCallbacks
 import net.mehstudios.etimetable.android.ui.components.PostMetaBadges
 import net.mehstudios.etimetable.android.ui.components.RefreshBox
 import net.mehstudios.etimetable.android.ui.components.SectionHeading
+import net.mehstudios.etimetable.android.ui.components.fold
 import net.mehstudios.etimetable.android.ui.components.longLabel
 import net.mehstudios.etimetable.android.ui.components.markdownPreview
 import net.mehstudios.etimetable.android.ui.components.reducedMotion
@@ -76,8 +77,8 @@ fun AnnouncementsScreen(
     var unreadOnly by rememberSaveable { mutableStateOf(false) }
     val visible = announcements.filter {
         (!unreadOnly || !it.read) &&
-            (it.announcement.title + " " + markdownPreview(it.announcement.body) + " " + it.announcement.author)
-                .contains(query.trim(), ignoreCase = true)
+            fold(it.announcement.title + " " + markdownPreview(it.announcement.body) + " " + it.announcement.author)
+                .contains(fold(query))
     }
     val (pinned, rest) = visible.partition { it.announcement.pinned }
     // the store keeps them newest first, so the days come out in order

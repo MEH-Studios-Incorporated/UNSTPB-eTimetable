@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.DateTimeUnit
@@ -51,13 +53,14 @@ import net.mehstudios.etimetable.android.ui.components.EtIcons
 import net.mehstudios.etimetable.android.ui.components.LinkText
 import net.mehstudios.etimetable.android.ui.components.PageBar
 import net.mehstudios.etimetable.android.ui.components.dayName
+import net.mehstudios.etimetable.android.ui.components.fold
 import net.mehstudios.etimetable.android.ui.components.label
 import net.mehstudios.etimetable.android.ui.components.longLabel
 import net.mehstudios.etimetable.android.ui.components.shortDate
 import net.mehstudios.etimetable.android.ui.components.subjectColor
 import net.mehstudios.etimetable.android.ui.components.subjectName
-import net.mehstudios.etimetable.android.ui.components.weekdayName
 import net.mehstudios.etimetable.android.ui.components.tryOpen
+import net.mehstudios.etimetable.android.ui.components.weekdayName
 import net.mehstudios.etimetable.android.ui.onboarding.audienceText
 import net.mehstudios.etimetable.android.ui.theme.TimeStyle
 import net.mehstudios.etimetable.model.Dataset
@@ -68,7 +71,6 @@ import net.mehstudios.etimetable.schedule.TeachingCalendar
 import net.mehstudios.etimetable.schedule.mondayOfWeek
 import net.mehstudios.etimetable.schedule.professorDay
 import net.mehstudios.etimetable.schedule.professorStatus
-import java.text.Normalizer
 
 @Composable
 fun ProfessorsScreen(
@@ -107,9 +109,13 @@ fun ProfessorsScreen(
             label = { Text(stringResource(R.string.prof_search)) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().toggleable(activeOnly, role = Role.Switch) { activeOnly = it }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(stringResource(R.string.prof_active_only), modifier = Modifier.weight(1f))
-            Switch(checked = activeOnly, onCheckedChange = { activeOnly = it })
+            Switch(checked = activeOnly, onCheckedChange = null)
         }
         if (professors.isEmpty()) Text(stringResource(R.string.prof_search_empty), modifier = Modifier.padding(16.dp))
         LazyColumn(Modifier.weight(1f)) {
@@ -128,9 +134,6 @@ fun ProfessorsScreen(
         }
     }
 }
-
-private fun fold(text: String): String = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}"), "")
 
 /** Where a professor is now, their office hours and what they teach this week. */
 @Composable

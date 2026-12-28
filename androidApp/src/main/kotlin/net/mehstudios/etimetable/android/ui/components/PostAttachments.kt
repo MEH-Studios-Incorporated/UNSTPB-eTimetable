@@ -24,6 +24,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -50,6 +51,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -224,7 +227,8 @@ internal fun FullscreenGalleryDialog(images: List<PostImage>, initialIndex: Int,
                 ) {
                     AsyncImage(
                         model = ImageRequest.Builder(context).data(imageUrl(img.path)).build(),
-                        contentDescription = img.caption,
+                        contentDescription = img.caption
+                            ?: stringResource(R.string.gallery_photo_desc, index + 1, images.size),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
@@ -322,7 +326,11 @@ private fun PollCard(
                             .clip(RoundedCornerShape(6.dp))
                             .then(
                                 if (poll.allowMultiple) {
-                                    Modifier.clickable(enabled = !isClosed && !submitting) {
+                                    Modifier.toggleable(
+                                        checked,
+                                        enabled = !isClosed && !submitting,
+                                        role = Role.Checkbox,
+                                    ) {
                                         selected = if (checked) selected - opt.id else selected + opt.id
                                         savedNote = false
                                     }
@@ -663,7 +671,7 @@ private fun FormQuestion(field: FormField, value: List<String>, enabled: Boolean
                     onValueChange = { next -> onChange(if (next.isEmpty()) emptyList() else listOf(next)) },
                     singleLine = true,
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = field.label },
                 )
             }
             FormFieldKinds.LONG_TEXT -> {
@@ -673,7 +681,7 @@ private fun FormQuestion(field: FormField, value: List<String>, enabled: Boolean
                     minLines = 3,
                     maxLines = 6,
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = field.label },
                 )
             }
             FormFieldKinds.SINGLE_CHOICE -> {
@@ -710,7 +718,7 @@ private fun FormQuestion(field: FormField, value: List<String>, enabled: Boolean
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable(enabled = enabled) {
+                                .toggleable(checked, enabled = enabled, role = Role.Checkbox) {
                                     val next = if (checked) chosen - option else chosen + option
                                     onChange(field.options.filter { it in next })
                                 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.mehstudios.etimetable.android.R
@@ -65,6 +67,7 @@ import net.mehstudios.etimetable.android.ui.components.label
 import net.mehstudios.etimetable.android.ui.components.message
 import net.mehstudios.etimetable.android.ui.components.subjectColor
 import net.mehstudios.etimetable.android.ui.components.subjectName
+import net.mehstudios.etimetable.android.ui.subjects.matches
 import net.mehstudios.etimetable.android.ui.theme.ButtonShape
 import net.mehstudios.etimetable.model.Activity
 import net.mehstudios.etimetable.model.Dataset
@@ -184,6 +187,7 @@ private fun Choice(selected: Boolean, onClick: () -> Unit, label: @Composable ()
 @Composable
 private fun ModeCard(title: String, hint: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(
+        selected = selected,
         onClick = onClick,
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(
@@ -301,10 +305,7 @@ private fun ErasmusPicker(dataset: Dataset, current: Enrollment.Erasmus?, busy: 
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     val language = appLanguage()
 
-    val subjects = dataset.subjects.filter {
-        query.isBlank() ||
-            listOf(it.name.ro, it.name.en, it.code).any { name -> name.contains(query.trim(), ignoreCase = true) }
-    }
+    val subjects = dataset.subjects.filter { it.matches(query) }
 
     fun toggle(activity: Activity) {
         if (activity.id in picked) {
@@ -411,13 +412,12 @@ private fun ErasmusPicker(dataset: Dataset, current: Enrollment.Erasmus?, busy: 
 @Composable
 private fun SlotRow(dataset: Dataset, activity: Activity, selected: Boolean, clash: String?, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(
-            onClick = onClick,
-        ).padding(start = 36.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().toggleable(selected, role = Role.Checkbox) { onClick() }
+            .padding(start = 36.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Checkbox(checked = selected, onCheckedChange = { onClick() })
+        Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(12.dp))
         Column(Modifier.weight(1f).padding(top = 12.dp)) {
             Text("${activity.type.label()} · ${slotText(activity)}", style = MaterialTheme.typography.bodyLarge)
             val details = listOfNotNull(
