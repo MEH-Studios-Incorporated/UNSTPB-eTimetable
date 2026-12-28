@@ -157,11 +157,13 @@ class AppRepository(
                 part(SyncPart.PROFILE) {
                     try {
                         sync.syncProfile(token)
+                        // signed out while the server answered: nothing of that student stays
+                        if (session.token() != token) store.clearAccount()
                     } catch (e: ResponseException) {
                         // a server error is a failed part, not a refusal
                         if (e.response.status.value >= 500) throw e
                         // a refused offline change stays marked as unsent; the session may also have ended
-                        if (e.response.status.value == 401) signOutLocally()
+                        if (e.response.status.value == 401 && session.token() == token) signOutLocally()
                         log("Profile sync refused", e)
                     }
                 }
