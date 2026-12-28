@@ -229,8 +229,6 @@ class AdminAccounts(
      */
     suspend fun login(email: String, password: String, client: Client = Client(null, null)): LoginResult {
         val clean = email.trim()
-        val locked = db.transaction { c -> lockedFor(c, clean) }
-        if (locked != null) return LoginResult.Locked(locked)
         val row = db.transaction { c ->
             c.query(
                 "SELECT id, password_hash, disabled_at IS NOT NULL, totp_enabled_at IS NOT NULL FROM admin WHERE lower(email) = lower(?)",
@@ -238,23 +236,23 @@ class AdminAccounts(
             ) { r -> LoginRow(r.getObject(1, UUID::class.java), r.getString(2), r.getBoolean(3), r.getBoolean(4)) }
                 .singleOrNull()
         }
+        val attempt = when (val started = startAttempt(clean, row?.id, client)) {
+            is Attempt.Locked -> return LoginResult.Locked(started.minutes)
+            is Attempt.Started -> started.id
+        }
         // the hash is checked even for an unknown email, so timing does not tell which emails exist
         val passwordOk = Passwords.verify(password, row?.hash ?: DUMMY_HASH) && row != null
-        db.transaction { c ->
-            c.update(
-                "INSERT INTO admin_login_attempt (email, admin_id, ip, user_agent, ok) VALUES (?, ?, ?, ?, ?)",
-                clean,
-                row?.id,
-                client.ip,
-                client.userAgent?.take(300),
-                passwordOk && row?.disabled == false,
-            )
-            c.update("DELETE FROM admin_login_attempt WHERE at < now() - interval '180 days'")
-        }
-        if (!passwordOk || row == null) return LoginResult.Wrong
+        if (!passwordOk) return LoginResult.Wrong
         if (row.disabled) return LoginResult.Disabled
         val token = newToken()
         db.transaction { c ->
+            if (row.twoStep) {
+                // not a sign-in yet: counting it as one would forget the wrong codes before it
+                c.update("DELETE FROM admin_login_attempt WHERE id = ?", attempt)
+            } else {
+                c.update("UPDATE admin_login_attempt SET ok = true WHERE id = ?", attempt)
+            }
+            c.update("DELETE FROM admin_login_attempt WHERE at < now() - interval '180 days'")
             // the second step has 10 minutes; a verified session gets the full length
             val length = if (row.twoStep) 10.minutes else sessionLength
             c.update(
@@ -275,6 +273,28 @@ class AdminAccounts(
     }
 
     private class LoginRow(val id: UUID, val hash: String, val disabled: Boolean, val twoStep: Boolean)
+
+    private sealed interface Attempt {
+        data class Started(val id: Long) : Attempt
+        data class Locked(val minutes: Int) : Attempt
+    }
+
+    /**
+     * Notes an attempt for [email] as failed before its password or code is checked, one at a
+     * time per email, so attempts sent together cannot all pass the limit. The caller marks it
+     * as ok once the check passes.
+     */
+    private suspend fun startAttempt(email: String, adminId: UUID?, client: Client): Attempt = db.transaction { c ->
+        c.query("SELECT pg_advisory_xact_lock(hashtext(lower(?)))", email) { }
+        lockedFor(c, email)?.let { return@transaction Attempt.Locked(it) }
+        c.query(
+            "INSERT INTO admin_login_attempt (email, admin_id, ip, user_agent, ok) VALUES (?, ?, ?, ?, false) RETURNING id",
+            email,
+            adminId,
+            client.ip,
+            client.userAgent?.take(300),
+        ) { Attempt.Started(it.getLong(1)) }.single()
+    }
 
     /**
      * Minutes left of a lock on [email], or null. Locks are per account: behind the
@@ -344,27 +364,20 @@ class AdminAccounts(
         val email = db.transaction { c ->
             c.query("SELECT email FROM admin WHERE id = ?", adminId) { it.getString(1) }.single()
         }
-        val locked = db.transaction { c -> lockedFor(c, email) }
-        if (locked != null) return LoginResult.Locked(locked)
-        val ok = checkCode(adminId, code)
-        db.transaction { c ->
-            c.update(
-                "INSERT INTO admin_login_attempt (email, admin_id, ip, user_agent, ok) VALUES (?, ?, ?, ?, ?)",
-                email,
-                adminId,
-                client.ip,
-                client.userAgent?.take(300),
-                ok,
-            )
-            if (ok) {
-                c.update(
-                    "UPDATE admin_session SET verified = true, expires_at = now() + make_interval(secs => ?) WHERE token_hash = ?",
-                    sessionLength.inWholeSeconds.toDouble(),
-                    sha256(token),
-                )
-            }
+        val attempt = when (val started = startAttempt(email, adminId, client)) {
+            is Attempt.Locked -> return LoginResult.Locked(started.minutes)
+            is Attempt.Started -> started.id
         }
-        return if (ok) LoginResult.Ok(token, needsCode = false) else LoginResult.Wrong
+        if (!checkCode(adminId, code)) return LoginResult.Wrong
+        db.transaction { c ->
+            c.update("UPDATE admin_login_attempt SET ok = true WHERE id = ?", attempt)
+            c.update(
+                "UPDATE admin_session SET verified = true, expires_at = now() + make_interval(secs => ?) WHERE token_hash = ?",
+                sessionLength.inWholeSeconds.toDouble(),
+                sha256(token),
+            )
+        }
+        return LoginResult.Ok(token, needsCode = false)
     }
 
     /** True for a current app code or an unused recovery code, which is then used up. */
@@ -594,11 +607,11 @@ class AdminAccounts(
     }
 
     private fun requireAnotherAdmin(c: Connection, id: UUID, message: String) {
-        val others = c.query(
-            "SELECT count(*) FROM admin WHERE role = 'admin' AND disabled_at IS NULL AND id <> ?",
-            id,
-        ) { it.getInt(1) }.single()
-        if (others == 0) throw AdminFormError(message)
+        // locked, so two administrators demoting each other at once cannot both pass
+        val active = c.query(
+            "SELECT id FROM admin WHERE role = 'admin' AND disabled_at IS NULL ORDER BY id FOR UPDATE",
+        ) { it.getObject(1, UUID::class.java) }
+        if (active.none { it != id }) throw AdminFormError(message)
     }
 
     /** A new secret for the setup page; two-step sign-in starts only once a code matches it. */
@@ -606,13 +619,21 @@ class AdminAccounts(
 
     /**
      * Turns on two-step sign-in when [code] matches [secret], and returns ten recovery codes
-     * to show once. Other sessions end, since they were opened without the second step.
+     * to show once. Other sessions end, since they were opened without the second step. While it
+     * is on, only the same [secret] is accepted (the form sent twice): changing it starts with
+     * [disableTotp], which asks for the password.
      */
     suspend fun enableTotp(id: UUID, secret: ByteArray, code: String, keepSession: UUID?): List<String> {
         val step = Totp.verify(secret, code, clock.now().epochSeconds, usedStep = null)
             ?: throw AdminFormError("Codul nu se potrivește. Verifică ora telefonului și încearcă din nou.")
         val codes = List(10) { recoveryCode() }
         db.transaction { c ->
+            val current = c.query("SELECT totp_secret FROM admin WHERE id = ? FOR UPDATE", id) {
+                it.getBytes(1)
+            }.single()
+            if (current != null && !current.contentEquals(secret)) {
+                throw AdminFormError("Autentificarea în doi pași este deja pornită.")
+            }
             c.update(
                 "UPDATE admin SET totp_secret = ?, totp_enabled_at = now(), totp_last_step = ? WHERE id = ?",
                 secret,

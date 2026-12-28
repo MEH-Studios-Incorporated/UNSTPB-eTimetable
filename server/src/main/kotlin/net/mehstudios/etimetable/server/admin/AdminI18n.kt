@@ -122,6 +122,7 @@ internal fun translateAdminError(message: String, lang: AdminLang): String {
             "The code does not match. Check your phone clock and try again."
         message == "Pornește întâi autentificarea în doi pași pentru contul tău, din Contul meu." ->
             "Enable two-step sign-in on your own account first under My account."
+        message == "Autentificarea în doi pași este deja pornită." -> "Two-step sign-in is already on."
         message == "Autentificarea în doi pași este obligatorie pentru toate conturile." ->
             "Two-step sign-in is required for all accounts."
         message == "Parola poate avea cel mult 200 de caractere." ->

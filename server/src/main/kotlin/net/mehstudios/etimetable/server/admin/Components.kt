@@ -5,6 +5,7 @@ package net.mehstudios.etimetable.server.admin
 
 import io.ktor.http.Parameters
 import io.ktor.http.encodeURLParameter
+import kotlinx.html.FORM
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.a
@@ -16,13 +17,13 @@ import kotlinx.html.id
 import kotlinx.html.label
 import kotlinx.html.nav
 import kotlinx.html.noScript
+import kotlinx.html.onSubmit
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.select
 import kotlinx.html.span
 import kotlinx.html.strong
 import kotlinx.html.unsafe
-import kotlinx.serialization.json.JsonPrimitive
 import net.mehstudios.etimetable.api.AppJson
 
 /** The rows-per-page choices every dashboard table offers. */
@@ -43,9 +44,6 @@ internal fun Parameters.paging(total: Int, defaultSize: Int = PAGE_SIZES.first()
     size = this["size"]?.toIntOrNull()?.takeIf { it in PAGE_SIZES } ?: defaultSize,
     total = total,
 )
-
-/** An onsubmit that asks [text] first; quoted as JSON, because codes and emails can hold a quote. */
-internal fun confirmScript(text: String): String = "return confirm(${JsonPrimitive(text)})"
 
 /** Marks a form with the [item] it shows, for [requireUnchanged]. */
 internal inline fun <reified T> FlowContent.shownItem(item: T) =
@@ -174,6 +172,12 @@ internal fun pageNumbers(paging: Paging): List<Int?> {
         out += n
     }
     return out
+}
+
+/** Asks [text] before the form is sent. The text is data, never script: it can hold a student's email. */
+internal fun FORM.askFirst(text: String) {
+    attributes["data-confirm"] = text
+    onSubmit = "return confirm(this.dataset.confirm)"
 }
 
 /** What a table shows instead of rows: a short title and what to do next. */

@@ -1796,7 +1796,7 @@ private fun Route.studentRoutes(services: Services) {
                             tbody {
                                 students.forEach { s ->
                                     tr {
-                                        td {
+                                        td("student") {
                                             +s.profile.fullName.ifBlank { lang.t("(fără nume)", "(no name)") }
                                             div("hint") { +s.email }
                                         }
@@ -1852,7 +1852,7 @@ private fun Route.studentRoutes(services: Services) {
                                                 method = FormMethod.post,
                                                 classes = "inline",
                                             ) {
-                                                onSubmit = confirmScript(
+                                                askFirst(
                                                     lang.t(
                                                         "Ștergi contul ${s.email}? Nu se poate anula.",
                                                         "Delete account ${s.email}? This cannot be undone.",
@@ -1875,13 +1875,10 @@ private fun Route.studentRoutes(services: Services) {
         val lang = admin.lang
         val id = runCatching { UUID.fromString(call.parameters["student"]) }.getOrNull()
             ?: return@action call.respond(HttpStatusCode.NotFound)
+        val email = services.accounts.email(id) ?: return@action call.respond(HttpStatusCode.NotFound)
         val result = try {
             services.accounts.setPassword(id, call.receiveParameters()["password"].orEmpty())
-            services.audit.record(
-                admin,
-                AuditCategory.STUDENTS,
-                "a dat o parolă nouă contului ${services.accounts.email(id) ?: id}",
-            )
+            services.audit.record(admin, AuditCategory.STUDENTS, "a dat o parolă nouă contului $email")
             msg(
                 lang.t(
                     "Parola a fost schimbată; studentul se conectează din nou cu ea.",
@@ -1903,11 +1900,8 @@ private fun Route.studentRoutes(services: Services) {
         val lang = admin.lang
         val id = runCatching { UUID.fromString(call.parameters["student"]) }.getOrNull()
             ?: return@action call.respond(HttpStatusCode.NotFound)
-        services.audit.record(
-            admin,
-            AuditCategory.STUDENTS,
-            "a șters contul de student ${services.accounts.email(id) ?: id}",
-        )
+        val email = services.accounts.email(id) ?: return@action call.respond(HttpStatusCode.NotFound)
+        services.audit.record(admin, AuditCategory.STUDENTS, "a șters contul de student $email")
         services.accounts.delete(id)
         call.respondRedirect("/admin/students?${msg(lang.t("Contul a fost șters.", "Account deleted."))}")
     }
