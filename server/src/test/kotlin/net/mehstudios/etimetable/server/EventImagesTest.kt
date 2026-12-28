@@ -82,4 +82,13 @@ class EventImagesTest {
         // a JPEG header followed by nothing usable
         assertFailsWith<ImageRejected> { EventImages.process(byteArrayOf(-1, -40, -1, 0, 1, 2, 3)) }
     }
+
+    @Test
+    fun aDamagedExifBlockIsIgnored() {
+        val jpeg = withOrientation(picture(400, 200), 6)
+        // the IFD's offset, 4 bytes into the TIFF header, now points before the file
+        val tiff = String(jpeg, Charsets.ISO_8859_1).indexOf("Exif") + 6
+        for (i in 4..7) jpeg[tiff + i] = if (i == 7) 0 else -1
+        assertEquals(400, EventImages.process(jpeg).width)
+    }
 }
