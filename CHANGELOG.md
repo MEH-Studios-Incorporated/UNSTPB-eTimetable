@@ -411,6 +411,10 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- The preview of a change to several classes in Gestionare orar warns about
+  new clashes of groups too, not only of rooms and professors, and names
+  the classes instead of their codes. The search and filters stay set after
+  saving or cancelling.
 - Importing the timetable no longer loses what the file has no column for.
   Downloading the timetable and importing it back, which the guide
   recommends, reported no changes but erased the names and addresses of

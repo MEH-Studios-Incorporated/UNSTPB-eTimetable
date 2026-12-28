@@ -412,7 +412,7 @@ de rânduri; căutarea cuprinde toate paginile. Bifează activitățile de
 modificat de pe pagina deschisă (căsuța din capul tabelului le bifează pe
 toate de pe pagină), alege sala sau profesorul și, opțional, deplasarea
 în minute. **Previzualizează modificările** arată noile ore și suprapunerile
-noi. Numai **Confirmă și salvează** le publică. Dacă alt editor a modificat
+noi, de sală, de profesor sau de grupe. Numai **Confirmă și salvează** le publică. Dacă alt editor a modificat
 orarul între timp, reîncarcă pagina și verifică selecția. Linkul fiecărei
 activități deschide editorul complet.
 

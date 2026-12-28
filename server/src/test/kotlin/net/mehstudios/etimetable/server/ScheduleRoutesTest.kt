@@ -12,7 +12,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.parameters
 import io.ktor.server.testing.testApplication
+import kotlinx.datetime.LocalTime
+import net.mehstudios.etimetable.server.admin.AdminLang
 import net.mehstudios.etimetable.server.admin.applyScheduleChange
+import net.mehstudios.etimetable.server.admin.newClashes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -137,6 +140,34 @@ class ScheduleRoutesTest {
         val incomplete = dataset.activities.filter { it.roomId == null || it.professorId == null }
         assertTrue(incomplete.isNotEmpty() && incomplete.size < dataset.activities.size)
         assertEquals(incomplete.toSet(), listedAll("incomplete=on").toSet())
+    }
+
+    @Test
+    fun thePreviewNamesNewClashesOfGroupsToo() {
+        val sample = sampleDataset()
+        val first = sample.activities.first()
+        // two classes of the same students, one after the other, sharing neither room nor professor
+        val before = sample.copy(
+            activities = listOf(
+                first.copy(id = "a", roomId = null, professorId = null),
+                first.copy(
+                    id = "b",
+                    roomId = null,
+                    professorId = null,
+                    slot = first.slot.copy(start = first.slot.end, end = LocalTime(23, 0)),
+                ),
+            ),
+        )
+        val after = applyScheduleChange(
+            before,
+            parameters {
+                append("activity", "a")
+                append("shift", "30")
+            },
+        )
+        val warning = newClashes(before, after, setOf("a"), AdminLang.RO).single()
+        assertTrue("se suprapune cu" in warning && "aceleași grupe" in warning, warning)
+        assertEquals(emptyList(), newClashes(after, after, setOf("a"), AdminLang.RO))
     }
 
     @Test
