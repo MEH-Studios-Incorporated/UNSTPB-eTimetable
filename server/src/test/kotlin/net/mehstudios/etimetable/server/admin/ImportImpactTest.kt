@@ -103,12 +103,12 @@ class ImportImpactTest {
     @Test
     fun aRowIsReplacedWithoutTouchingTheRestOfTheFile() {
         val text = "id,day,note\na,luni,\"two\nlines\"\n\nb,marti,x\r\nc,joi,y"
-        val replaced = Csv.replaceRow(text, 2, listOf("b", "vineri", "with, comma"))
+        val replaced = Csv.replaceRow(text, 3, listOf("b", "vineri", "with, comma"))
         assertEquals("id,day,note\na,luni,\"two\nlines\"\n\nb,vineri,\"with, comma\"\r\nc,joi,y", replaced)
-        assertEquals(listOf("b", "vineri", "with, comma"), Csv.parse(replaced)[2])
+        assertEquals(listOf("b", "vineri", "with, comma"), Csv.parse(replaced)[3])
         assertEquals(
             "id,day,note\na,luni,\"two\nlines\"\n\nb,marti,x\r\nc,mi",
-            Csv.replaceRow(text, 3, listOf("c", "mi")),
+            Csv.replaceRow(text, 4, listOf("c", "mi")),
         )
 
         // a spreadsheet's file: byte order mark and semicolons stay

@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import net.mehstudios.etimetable.model.Activity
 import net.mehstudios.etimetable.model.Dataset
 import net.mehstudios.etimetable.server.timetable.ColumnMatch
+import net.mehstudios.etimetable.server.timetable.Csv.isBlankRow
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
 
 enum class ChangeKind(val key: String, val label: String, private val enLabel: String) {
@@ -123,10 +124,19 @@ private fun audienceText(dataset: Dataset, a: Activity, lang: AdminLang): String
 }
 
 /** A file read with a column mapping and compared with the semester it would replace. */
-class ImportCheck(val result: TimetableSheet.ImportResult, val diff: TimetableDiff, val rowCount: Int) {
+class ImportCheck(
+    val result: TimetableSheet.ImportResult,
+    val diff: TimetableDiff,
+    val rowCount: Int,
+    /** Professors whose name, email or office hours change, or who go; the class list does not show those. */
+    val professorChanges: Int = 0,
+) {
     val errors get() = result.rowErrors
     val canSave get() = result.dataset != null
 }
+
+/** The rows under the header that hold something. */
+internal fun rowCount(rows: List<List<String>>): Int = rows.drop(1).count { !it.isBlankRow() }
 
 fun checkImport(
     existing: Dataset,
@@ -134,11 +144,13 @@ fun checkImport(
     mapping: Map<String, Int>,
     lang: AdminLang = AdminLang.RO,
 ): ImportCheck {
-    val result = TimetableSheet.import(ColumnMatch.apply(rows, mapping), existing.semester)
+    val result = TimetableSheet.import(ColumnMatch.apply(rows, mapping), existing.semester, existing)
     val unreadable = result.rowErrors.mapNotNull { it.activityId }.toSet()
     val diff = result.partial?.let { diffTimetables(existing, it, result.lines, unreadable, lang) }
         ?: TimetableDiff(emptyList(), 0)
-    return ImportCheck(result, diff, (rows.size - 1).coerceAtLeast(0))
+    val professorsAfter = result.partial?.professorsById
+    val professorChanges = existing.professors.count { professorsAfter != null && professorsAfter[it.id] != it }
+    return ImportCheck(result, diff, rowCount(rows), professorChanges)
 }
 
 /** The audit sentence's counts: "3 adăugate, 1 modificată, 0 eliminate". */

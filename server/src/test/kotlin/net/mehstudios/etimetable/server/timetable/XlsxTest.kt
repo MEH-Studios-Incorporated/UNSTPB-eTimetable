@@ -90,6 +90,7 @@ class XlsxTest {
         assertEquals(
             listOf(
                 listOf("Microeconomie", "", "Luni ", "", "", "", ""),
+                List(7) { "" },
                 listOf("09:00", "14:00", "2026-11-10", "1521", "2.5", "BN 030", "TRUE"),
             ),
             Xlsx.firstSheet(bytes),

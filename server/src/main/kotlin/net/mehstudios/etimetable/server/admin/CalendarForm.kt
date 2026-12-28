@@ -70,6 +70,15 @@ object CalendarForm {
             val names = rest.split('|').map { it.trim() }
             val ro = names[0]
             val en = names.getOrElse(1) { ro }
+            // "2027-05-01 2027-05-32 Paște": the second word was meant as the last day
+            if (Regex("^\\d+[-./]\\d+[-./]\\d+").containsMatchIn(ro)) {
+                throw AdminFormError(
+                    lang.t(
+                        "Vacanța \"$line\" are o dată de sfârșit greșită; datele se scriu 2027-01-31.",
+                        "Break \"$line\" has a wrong end date; write dates as 2027-01-31.",
+                    ),
+                )
+            }
             if (ro.isEmpty()) {
                 throw AdminFormError(lang.t("Vacanța \"$line\" nu are nume.", "Break \"$line\" has no name."))
             }

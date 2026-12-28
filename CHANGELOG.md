@@ -411,6 +411,36 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- Two people editing the timetable at the same time no longer erase each
+  other's changes: the second save is refused and says so. A class, a
+  professor or a calendar opened before someone else saved it asks before
+  replacing the newer data.
+- Clearing "Deschisă studenților Erasmus" on a class is kept when the form
+  comes back with a clash or an error; it used to be ticked again.
+- Office hours in certain weeks ("Joi 14:00-16:00 EC210 săptămânile 1-7, 9")
+  are read as weeks; the numbers used to become a new room.
+- A mistake in a semester's calendar shows the form again with everything
+  typed, and a break with a wrong end date is refused instead of being
+  saved as a single day.
+- The preview of a change to several classes in Gestionare orar warns about
+  new clashes of groups too, not only of rooms and professors, and names
+  the classes instead of their codes. The search and filters stay set after
+  saving or cancelling.
+- Importing the timetable no longer loses what the file has no column for.
+  Downloading the timetable and importing it back, which the guide
+  recommends, reported no changes but erased the names and addresses of
+  buildings, professors' offices, professors and groups without classes
+  and changed subject codes, and gave a renamed group a new identity, so
+  its students lost their timetable. A class held for several series kept
+  only the first one.
+- A CSV saved by Excel as plain "CSV" (Windows-1250) keeps its diacritics
+  instead of being imported with broken letters. An old .xls, a PDF, a
+  picture or a file over 5 MB gets a message instead of an error page.
+- Import errors name the right row when the file has blank rows, and say
+  plainly when a class ends before it starts. The preview also says when a
+  professor's name, email or office hours change. The downloaded CSV marks
+  texts that start with `=`, `+`, `-` or `@`, so Excel does not run them as
+  formulas.
 - After a wrong password or two-step code, the dashboard's sign-in and
   `/sterge-contul` showed the browser's own error page instead of the
   message.

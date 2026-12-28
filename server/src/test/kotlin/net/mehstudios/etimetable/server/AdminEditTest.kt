@@ -23,6 +23,9 @@ import io.ktor.http.parameters
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import net.mehstudios.etimetable.api.AppJson
 import net.mehstudios.etimetable.api.LoginRequest
 import net.mehstudios.etimetable.api.SessionResponse
@@ -123,6 +126,101 @@ class AdminEditTest {
         assertEquals(WeekRule.Odd, lab.slot.weeks)
         assertTrue(lab.openToErasmus)
         assertTrue(before != browser.get("/api/v1/dataset").headers["ETag"])
+    }
+
+    @Test
+    fun editsMadeAtTheSameTimeAreSavedOrRefusedNeverLost() = withSemester { _, browser ->
+        val answers = coroutineScope {
+            (1..12).map { n ->
+                async {
+                    browser.submitForm(
+                        "$semester/groups",
+                        parameters {
+                            append("code", "9${n}X")
+                            append("series", "e4")
+                        },
+                    ).status
+                }
+            }.awaitAll()
+        }
+        val saved = answers.count { it == HttpStatusCode.Found }
+        assertEquals(12, saved + answers.count { it == HttpStatusCode.Conflict }, "$answers")
+        assertEquals(saved, browser.dataset().groups.count { it.code.endsWith("X") })
+    }
+
+    @Test
+    fun aFormOpenedBeforeAnotherEditDoesNotUndoIt() = withSemester { _, browser ->
+        fun shown(page: String) = Regex("name=\"shown\" value=\"([^\"]*)\"").find(page)!!.groupValues[1]
+        val opened = shown(browser.get("$semester/activities/calit-l-1541A").bodyAsText())
+        browser.saveActivity("calit-l-1541A") {
+            append("shown", opened)
+            set("room", "EC210")
+        }
+        val stale = browser.saveActivity("calit-l-1541A") {
+            append("shown", opened)
+            set("weeks", "impare")
+        }
+        assertEquals(HttpStatusCode.UnprocessableEntity, stale.status)
+        assertEquals("ec210", browser.dataset().activitiesById.getValue("calit-l-1541A").roomId)
+        // the form that came back can replace it, now that the editor was told
+        val current = shown(stale.bodyAsText())
+        val again = browser.saveActivity("calit-l-1541A") { append("shown", current) }
+        assertEquals(HttpStatusCode.Found, again.status)
+    }
+
+    @Test
+    fun aClearedErasmusBoxStaysClearedWhenTheFormComesBack() = withSemester { services, browser ->
+        val open = services.datasets.current()!!.dataset.activities.first { it.openToErasmus }
+        val back = browser.saveActivity(open.id) { set("weeks", "99") }
+        assertEquals(HttpStatusCode.UnprocessableEntity, back.status)
+        val box = Regex("<input[^>]*name=\"erasmus\"[^>]*>").find(back.bodyAsText())!!.value
+        assertTrue("checked" !in box, box)
+    }
+
+    @Test
+    fun officeHoursKeepTheirWeekNumbers() = withSemester { _, browser ->
+        suspend fun save(hours: String) = browser.submitForm(
+            "$semester/professors/marinescu",
+            parameters {
+                append("name", "Ioana Marinescu")
+                append("office_hours", hours)
+            },
+        )
+        val rooms = browser.dataset().rooms.size
+        save("Joi 14:00-16:00 1-7, 9\nJoi 16:00-18:00 EC210 săptămânile 5\nVineri 10:00-12:00 EC210 impare")
+        val saved = browser.dataset()
+        val hours = saved.professorsById.getValue("marinescu").officeHours
+        assertEquals(
+            listOf(WeekRule.Only((1..7).toSet() + 9), WeekRule.Only(setOf(5)), WeekRule.Odd),
+            hours.map { it.slot.weeks },
+        )
+        assertEquals(listOf(null, "EC210", "EC210"), hours.map { saved.roomsById[it.roomId]?.code })
+        assertTrue(saved.rooms.size <= rooms + 1, "no room is called after the weeks")
+
+        // saving the page as it is shown changes nothing
+        val page = browser.get("$semester/professors/marinescu").bodyAsText()
+        val shown = Regex("<textarea[^>]*>(.*?)</textarea>", RegexOption.DOT_MATCHES_ALL).find(page)!!.groupValues[1]
+        save(shown.trim())
+        assertEquals(hours, browser.dataset().professorsById.getValue("marinescu").officeHours)
+    }
+
+    @Test
+    fun aWrongCalendarComesBackWithWhatWasTyped() = withSemester { services, browser ->
+        val before = services.datasets.current()!!.dataset.semester
+        val answer = browser.submitForm(
+            "$semester/calendar",
+            parameters {
+                append("name_ro", "Nume nou")
+                append("first_day", "2026-09-28")
+                append("last_day", "2027-01-17")
+                append("breaks", "2027-05-01 2027-05-32 Zile libere")
+            },
+        )
+        assertEquals(HttpStatusCode.UnprocessableEntity, answer.status)
+        val page = answer.bodyAsText()
+        assertTrue("dată de sfârșit greșită" in page, page)
+        assertTrue("Nume nou" in page && "2027-05-32 Zile libere</textarea>" in page)
+        assertEquals(before, services.datasets.current()!!.dataset.semester)
     }
 
     @Test

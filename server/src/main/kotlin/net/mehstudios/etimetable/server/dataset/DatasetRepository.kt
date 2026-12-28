@@ -31,6 +31,9 @@ class DatasetSnapshot(val semesterId: String, val version: Long, val dataset: Da
 /** A row of the dashboard's semester list. */
 data class SemesterSummary(val semester: Semester, val isCurrent: Boolean, val activityCount: Int)
 
+/** The semester was saved by someone else after it was read, so nothing was stored. */
+class StaleTimetable : IllegalStateException("Orarul a fost modificat. Reîncarcă pagina și verifică selecția.")
+
 class DatasetRepository(private val db: DataSource) {
     @Volatile
     private var cache: DatasetSnapshot? = null
@@ -50,7 +53,7 @@ class DatasetRepository(private val db: DataSource) {
         if (expectedVersion != null) {
             val version = c.query("SELECT version FROM semester WHERE id = ? FOR UPDATE", semesterId) { it.getLong(1) }
                 .singleOrNull()
-            check(version == expectedVersion) { "Orarul a fost modificat. Reîncarcă pagina și verifică selecția." }
+            if (version != expectedVersion) throw StaleTimetable()
         }
         c.update(
             """

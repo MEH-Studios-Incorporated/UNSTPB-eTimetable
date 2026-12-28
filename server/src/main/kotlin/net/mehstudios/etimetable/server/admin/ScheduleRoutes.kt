@@ -16,6 +16,7 @@ import kotlinx.html.*
 import net.mehstudios.etimetable.model.Activity
 import net.mehstudios.etimetable.model.Audience
 import net.mehstudios.etimetable.model.Dataset
+import net.mehstudios.etimetable.schedule.TeachingCalendar
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
 
@@ -183,7 +184,9 @@ internal fun Route.scheduleRoutes(services: Services) {
                     }
                 }
                 if (activities.isNotEmpty()) {
-                    form(action = path, method = FormMethod.post) {
+                    // the address keeps the filters, so they are still set after the change
+                    val here = linkTo(path, call.request.queryParameters, emptyMap())
+                    form(action = here, method = FormMethod.post) {
                         this.id = "schedule-bulk"
                         hiddenInput(name = "version") { value = version.toString() }
                         p("hint") {
@@ -283,6 +286,8 @@ internal fun Route.scheduleRoutes(services: Services) {
         val id = call.parameters["id"].orEmpty()
         val dataset = services.datasets.dataset(id) ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
+        val back =
+            linkTo("/admin/semesters/${id.encodeURLParameter()}/schedule", call.request.queryParameters, emptyMap())
         try {
             val version = requireNotNull(form["version"]?.toLongOrNull()) {
                 lang.t("Lipsește versiunea orarului.", "Timetable version is missing.")
@@ -302,15 +307,11 @@ internal fun Route.scheduleRoutes(services: Services) {
                     AuditCategory.TIMETABLE,
                     "a modificat $changed ${plural(changed, "activitate", "activități")} din Gestionare orar",
                 )
-                return@action call.respondRedirect(
-                    "/admin/semesters/${id.encodeURLParameter()}/schedule?msg=${
-                        lang.t("Modificările au fost salvate.", "Changes saved.").encodeURLParameter()
-                    }",
-                )
+                val saved = lang.t("Modificările au fost salvate.", "Changes saved.").encodeURLParameter()
+                return@action call.respondRedirect(withParam(back, "msg=$saved"))
             }
             val selected = form.getAll("activity").orEmpty().toSet()
-            val existingWarnings = TimetableSheet.doubleBookings(dataset).toSet()
-            val warnings = TimetableSheet.doubleBookings(next).filterNot { it in existingWarnings }
+            val warnings = newClashes(dataset, next, selected, lang)
             call.respondHtml {
                 adminPage(lang.t("Verifică modificările", "Review changes"), admin, Section.SCHEDULE) {
                     p {
@@ -392,21 +393,36 @@ internal fun Route.scheduleRoutes(services: Services) {
                         }
                         hiddenInput(name = "confirm") { value = "yes" }
                         button { +lang.t("Confirmă și salvează", "Confirm and save") }
-                        a(href = "/admin/semesters/${id.encodeURLParameter()}/schedule", classes = "btn secondary") {
-                            +lang.t("Renunță", "Cancel")
-                        }
+                        +" "
+                        a(href = back, classes = "btn secondary") { +lang.t("Renunță", "Cancel") }
                     }
                 }
             }
         } catch (e: IllegalArgumentException) {
-            call.respondRedirect(
-                "/admin/semesters/${id.encodeURLParameter()}/schedule?err=${e.message.orEmpty().encodeURLParameter()}",
-            )
+            call.respondRedirect(withParam(back, "err=${e.message.orEmpty().encodeURLParameter()}"))
         } catch (e: IllegalStateException) {
-            call.respondRedirect(
-                "/admin/semesters/${id.encodeURLParameter()}/schedule?err=${e.message.orEmpty().encodeURLParameter()}",
-            )
+            call.respondRedirect(withParam(back, "err=${e.message.orEmpty().encodeURLParameter()}"))
         }
+    }
+}
+
+/** What the classes in [changed] clash with in [after] and did not in [before], one line for each pair. */
+internal fun newClashes(before: Dataset, after: Dataset, changed: Set<String>, lang: AdminLang): List<String> {
+    val calendar = TeachingCalendar(after.semester)
+    val seen = mutableSetOf<Set<String>>()
+    return changed.flatMap { id ->
+        val old = clashesOf(before, calendar, before.activitiesById.getValue(id), lang)
+            .associate { (other, shared) -> other.id to shared }
+        val activity = after.activitiesById.getValue(id)
+        clashesOf(after, calendar, activity, lang)
+            .filter { (other, shared) -> old[other.id] != shared && seen.add(setOf(id, other.id)) }
+            .map { (other, shared) ->
+                val names = listOf(activity, other).map { activityLabel(after, it, lang) }
+                lang.t(
+                    "${names[0]} se suprapune cu ${names[1]} ($shared)",
+                    "${names[0]} overlaps with ${names[1]} ($shared)",
+                )
+            }
     }
 }
 

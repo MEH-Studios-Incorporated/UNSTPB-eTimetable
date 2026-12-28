@@ -236,8 +236,13 @@ Cu `dry_run=true` primește doar diferențele și erorile; fără el, orarul se
 
 Orarul se poate corecta direct în panou, fără să mai treci prin fișier.
 Fiecare salvare ajunge în aplicații la următoarea sincronizare. Un import
-ulterior înlocuiește tot semestrul, inclusiv aceste modificări, așa că
+ulterior înlocuiește activitățile semestrului, inclusiv cele modificate aici, așa că
 descarcă orarul actual înainte de a-l modifica în Excel.
+
+Dacă altcineva a salvat între timp aceeași activitate, același profesor sau
+calendarul, panoul nu salvează peste: arată ce ai scris și cere să salvezi din
+nou. Dacă două modificări ajung în același moment, a doua primește pagina
+"Nu s-a salvat nimic" și se reia.
 
 - **Materii.** Lista se caută după nume sau cod și se filtrează după
   specializare și an. Pe pagina unei materii se schimbă numele (în română și
@@ -260,6 +265,7 @@ descarcă orarul actual înainte de a-l modifica în Excel.
   ```
   Miercuri 14:00-16:00 EC210 impare
   Vineri 10:00-12:00
+  Joi 14:00-16:00 EC210 săptămânile 1-7, 9
   ```
 
   Un profesor fără activități se poate șterge; unul nou se adaugă de pe
@@ -299,11 +305,15 @@ aceeași sală). Activitățile cu suprapuneri au un chenar roșu în săptămâ
 
 Un tabel (Excel, LibreOffice sau Google Sheets) salvat ca CSV, cu un rând pe
 activitate. Cel mai simplu este să descarci orarul actual din pagina
-semestrului ("Descarcă orarul actual"), să îl modifici și să îl imporți
+semestrului (**Descarcă orarul (CSV)**), să îl modifici și să îl imporți
 înapoi. Un exemplu complet este în
 [`examples/orar-exemplu.csv`](../examples/orar-exemplu.csv).
 
-Importul înlocuiește tot orarul semestrului. Dacă un rând are o greșeală, nu
+Importul înlocuiește tot orarul semestrului, dar păstrează ce nu are coloană
+în fișier: numele și adresele corpurilor, birourile profesorilor, codurile
+materiilor schimbate în panou, grupele redenumite cu studenții lor, precum și
+grupele, semigrupele și profesorii care nu au nicio activitate. Un fișier
+descărcat și importat înapoi neschimbat nu modifică nimic. Dacă un rând are o greșeală, nu
 se salvează nimic și previzualizarea spune ce rând și ce anume. O sală sau un
 profesor în două locuri în același timp apar ca avertismente; orarul se
 salvează oricum.
@@ -316,7 +326,7 @@ Din pagina semestrului ("Importă orarul") sau de la adresa
 1. **Încarcă.** Alegi fișierul CSV sau Excel (`.xlsx`). Din Excel se citește
    prima foaie; orele și datele formatate ca ore și date se citesc cum se
    văd (09:00, 2026-11-10). Fișierele `.xls` vechi trebuie salvate întâi ca
-   `.xlsx` sau "CSV UTF-8".
+   `.xlsx` sau "CSV UTF-8". Fișierul poate avea cel mult 5 MB.
 2. **Coloane.** Panoul caută coloanele de mai jos după numele din primul
    rând al fișierului, fără să țină cont de litere mari și diacritice; merg
    și nume românești ca `zi`, `ora început`, `sală`, `materie`, `grupe`.
@@ -327,7 +337,9 @@ Din pagina semestrului ("Importă orarul") sau de la adresa
    cel din fișier: câte activități se adaugă, se modifică și se elimină
    (cifrele sunt și filtre), apoi lista lor, cu valoarea veche tăiată și
    cea nouă evidențiată. Rândurile cu erori apar în aceeași listă, cu
-   numărul lor din fișier. Nimic nu se salvează încă.
+   numărul lor din fișier. Dacă la vreun profesor se schimbă doar emailul
+   sau consultațiile, sub "Înainte să confirmi" scrie la câți. Nimic nu se
+   salvează încă.
 
    Sub listă, **Pe orarul grupei** arată săptămâna unei grupe după import,
    pe aceeași grilă ca în Gestionare orar. Lista de grupe le cuprinde doar
@@ -375,7 +387,7 @@ s-au adăugat, modificat și eliminat.
 | `programme_name` | Numele specializării (o dată ajunge) | `Inginerie economică ...` |
 | `year` | Anul de studiu | `4` |
 | `series` | Seria | `E` |
-| `audience` | Grupele sau semigrupele, separate prin spațiu. Gol pentru toată seria. | `1541E/A` sau `1541E 1542E` |
+| `audience` | Grupele sau semigrupele, separate prin spațiu. Gol pentru toată seria; pentru mai multe serii, codurile lor. | `1541E/A`, `1541E 1542E` sau `iedeee-4-e iedeee-4-f` |
 | `subject_code` | Codul materiei, același la curs, seminar și laborator | `CALIT` |
 | `subject_ro`, `subject_en` | Numele materiei în română și engleză (o dată ajunge) | `Managementul calității` |
 | `type` | `curs`, `seminar`, `laborator`, `proiect` sau `consultații` | `laborator` |
@@ -394,7 +406,10 @@ La import, spațiile dintre corp și număr se scot singure: `BN 212 b` devine
 `BN212b`, iar `a 139 Polizu` devine `A139 Polizu`.
 
 Excel în română salvează CSV cu punct și virgulă; serverul acceptă și virgulă.
-Diacriticele se păstrează dacă fișierul este salvat ca "CSV UTF-8".
+Diacriticele se păstrează dacă fișierul este salvat ca "CSV UTF-8" sau ca CSV
+obișnuit din Excel în română. În fișierul descărcat, un text care începe cu
+`=`, `+`, `-` sau `@` are un apostrof în față, ca Excel să nu îl ia drept
+formulă; la import apostroful se scoate.
 
 ## Gestionare orar în browser
 
@@ -404,7 +419,7 @@ de rânduri; căutarea cuprinde toate paginile. Bifează activitățile de
 modificat de pe pagina deschisă (căsuța din capul tabelului le bifează pe
 toate de pe pagină), alege sala sau profesorul și, opțional, deplasarea
 în minute. **Previzualizează modificările** arată noile ore și suprapunerile
-noi. Numai **Confirmă și salvează** le publică. Dacă alt editor a modificat
+noi, de sală, de profesor sau de grupe. Numai **Confirmă și salvează** le publică. Dacă alt editor a modificat
 orarul între timp, reîncarcă pagina și verifică selecția. Linkul fiecărei
 activități deschide editorul complet.
 
