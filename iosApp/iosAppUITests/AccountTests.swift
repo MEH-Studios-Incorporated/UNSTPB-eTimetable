@@ -39,6 +39,12 @@ final class AccountTests: AppTestCase {
         XCTAssertFalse(clash.isSelected)
         see("1 oră aleasă")
         shoot("erasmus-clash")
+        // without the course nothing clashes any more
+        starting("Curs · Mi 08:00-10:00").tap()
+        see("0 ore alese")
+        XCTAssertFalse(clash.label.contains("Se suprapune"), clash.label)
+        starting("Curs · Mi 08:00-10:00").tap()
+        see("1 oră aleasă")
         app.buttons["Salvează"].tap()
         see("Miercuri, 28 octombrie", timeout: 15)
         XCTAssertTrue(app.buttons["class-micro-c"].firstMatch.waitForExistence(timeout: 5))

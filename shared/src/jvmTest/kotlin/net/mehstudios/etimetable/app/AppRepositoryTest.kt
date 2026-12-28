@@ -36,6 +36,10 @@ class AppRepositoryTest {
     private var serverProfile = Profile(firstName = "Ana", lastName = "Pop")
     private val loggedOut = mutableListOf<String?>()
 
+    /** Runs once, after the server has read the profile and before its answer reaches the phone. */
+    private var beforeProfileArrives: (suspend () -> Unit)? = null
+    private var sessionExpired = false
+
     private val api = ApiClient(
         MockEngine { request ->
             if (!online) throw IOException("offline")
@@ -58,7 +62,18 @@ class AppRepositoryTest {
                         }
                         serverProfile = AppJson.decodeFromString(request.body.toByteArray().decodeToString())
                     }
-                    respond(AppJson.encodeToString(serverProfile), headers = json)
+                    val answer = AppJson.encodeToString(serverProfile)
+                    if (request.method == HttpMethod.Get) {
+                        beforeProfileArrives?.let {
+                            beforeProfileArrives = null
+                            it()
+                        }
+                    }
+                    if (sessionExpired) {
+                        respond("""{"code":"unauthorized"}""", HttpStatusCode.Unauthorized, json)
+                    } else {
+                        respond(answer, headers = json)
+                    }
                 }
                 "/api/v1/dataset" -> respond(AppJson.encodeToString(SampleData.dataset), headers = json)
                 "/api/v1/announcements", "/api/v1/events" -> respond("[]", headers = json)
@@ -150,6 +165,50 @@ class AppRepositoryTest {
         repository.refresh()
         assertEquals(listOf<String?>("Bearer t1"), loggedOut)
         assertNull(session.ended)
+    }
+
+    @Test
+    fun aChangeSavedDuringASyncStays() = runTest {
+        val repository = repository()
+        repository.signIn("ana@test.ro", "right", remember = true)
+        val changed = repository.state.value.profile!!.copy(enrollment = Enrollment.National("g1"))
+        beforeProfileArrives = { assertEquals(ActionResult.Done, repository.saveProfile(changed)) }
+        repository.refresh()
+        assertEquals(changed, repository.state.value.profile)
+    }
+
+    @Test
+    fun signingOutDuringASyncLeavesNothingOfTheStudent() = runTest {
+        val repository = repository()
+        repository.signIn("ana@test.ro", "right", remember = true)
+        store.saveProfile(serverProfile, dirty = false)
+        beforeProfileArrives = { repository.signOut() }
+        repository.refresh()
+        assertFalse(repository.state.value.signedIn)
+        assertNull(repository.state.value.profile)
+        assertNull(store.profile())
+    }
+
+    @Test
+    fun signingOutDuringTheFirstSyncLeavesNothingOfTheStudent() = runTest {
+        val repository = repository()
+        beforeProfileArrives = { repository.signOut() }
+        repository.signIn("ana@test.ro", "right", remember = true)
+        assertNull(repository.state.value.profile)
+        assertNull(store.profile())
+    }
+
+    @Test
+    fun theOldSessionEndingDoesNotEndTheNextStudents() = runTest {
+        val repository = repository()
+        repository.signIn("ana@test.ro", "right", remember = true)
+        beforeProfileArrives = {
+            repository.signOut()
+            session.save("t2", "dan@test.ro", remember = true)
+            sessionExpired = true
+        }
+        repository.refresh()
+        assertEquals("t2", session.token)
     }
 }
 

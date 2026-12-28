@@ -125,6 +125,7 @@ private extension Announcement {
 struct AnnouncementView: View {
     let id: String
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let stored = model.state.announcements.first { $0.announcement.id == id }
@@ -146,6 +147,8 @@ struct AnnouncementView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(text("page_announcement"))
+        // deleted by the faculty while it was open
+        .onChange(of: stored == nil) { _, gone in if gone { dismiss() } }
         // again when an edit from the faculty makes it unread while it is open
         .task(id: stored?.read) {
             if stored?.read == false { try? await model.repository.markRead(announcementId: id) }

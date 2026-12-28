@@ -12,6 +12,7 @@ struct RemoteImage: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
+    @State private var loadedPath: String?
 
     /// Room for the pictures of a semester; the default cache drops them after a few.
     static func makeRoomInCache() {
@@ -32,11 +33,12 @@ struct RemoteImage: View {
     }
 
     private func load() async {
-        guard image == nil, let url = URL(string: model.imageAddress(path)),
+        guard loadedPath != path, let url = URL(string: model.imageAddress(path)),
             let (data, response) = try? await URLSession.shared.data(from: url),
             (response as? HTTPURLResponse)?.statusCode == 200,
             let loaded = await UIImage(data: data)?.byPreparingForDisplay()
         else { return }
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { image = loaded }
+        loadedPath = path
     }
 }

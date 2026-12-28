@@ -111,9 +111,11 @@ struct PollCard: View {
     private func result(_ state: PollState, _ optionId: String) -> some View {
         let count = state.counts[optionId]?.intValue ?? 0
         let share = state.totalVotes == 0 ? 0 : min(Double(count) / Double(state.totalVotes), 1)
+        // in whole numbers: 0.29 * 100 is 28.999...
+        let percent = state.totalVotes == 0 ? 0 : count * 100 / Int(state.totalVotes)
         return HStack(spacing: 8) {
             ProgressView(value: share).tint(.etPrimary)
-            Text("\(count) (\(Int(share * 100))%)").font(.etCaption)
+            Text("\(count) (\(percent)%)").font(.etCaption)
                 .foregroundStyle(Color.etTextMuted)
         }
         .padding(.leading, 34)
@@ -190,7 +192,8 @@ struct FormCard: View {
             await saveDraft()
         }
         .onDisappear {
-            if loaded, !submitted, !closed { Task { await saveDraft() } }
+            // signing out has just cleared the drafts; the next student must not find this one
+            if loaded, !submitted, !closed, model.state.signedIn { Task { await saveDraft() } }
         }
     }
 

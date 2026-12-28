@@ -22,9 +22,8 @@ final class PushTests: AppTestCase {
 
         let title = "Laboratorul de Managementul calității se mută"
         XCUIDevice.shared.press(.home)
-        try deliver(announcement: title, in: folder)
-        let banner = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title))
-            .firstMatch
+        try deliver(title, id: id(of: title), in: folder)
+        let banner = banner(title, on: home)
         XCTAssertTrue(banner.waitForExistence(timeout: 20))
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "push-banner"
@@ -37,12 +36,30 @@ final class PushTests: AppTestCase {
         // Back goes to the list of announcements
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.tabBars.buttons["Anunțuri"].isSelected)
+
+        // one the faculty has deleted since: the list, not an empty page
+        tab("Orar")
+        XCUIDevice.shared.press(.home)
+        try deliver("Anunț șters", id: "deleted", in: folder)
+        let deleted = self.banner("Anunț șters", on: home)
+        XCTAssertTrue(deleted.waitForExistence(timeout: 20))
+        deleted.tap()
+        see("Fixate", timeout: 15)
+        XCTAssertFalse(app.navigationBars["Anunț"].exists)
+        shoot("push-deleted")
     }
 
-    /// What the server sends (`ApnsSender`), for an announcement it has.
-    private func deliver(announcement title: String, in folder: String) throws {
+    private func banner(_ title: String, on home: XCUIApplication) -> XCUIElement {
+        home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+    }
+
+    private func id(of title: String) throws -> String {
         let list = try Data(contentsOf: URL(string: "http://127.0.0.1:8080/api/v1/announcements")!)
-        let id = try XCTUnwrap(Self.id(of: title, in: JSONSerialization.jsonObject(with: list)))
+        return try XCTUnwrap(Self.id(of: title, in: JSONSerialization.jsonObject(with: list)))
+    }
+
+    /// What the server sends (`ApnsSender`).
+    private func deliver(_ title: String, id: String, in folder: String) throws {
         let message: [String: Any] = [
             "aps": ["alert": ["title": title, "body": "Începând cu 4 noiembrie."], "content-available": 1],
             "kind": "announcement",

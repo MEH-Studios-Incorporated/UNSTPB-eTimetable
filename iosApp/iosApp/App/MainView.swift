@@ -23,15 +23,24 @@ enum Tab: Hashable { case timetable, subjects, professors, announcements, events
 /// The tab shown and the pages opened over each.
 @MainActor
 final class Navigation: ObservableObject {
-    @Published var tab = Tab.timetable
-    @Published var pages: [Tab: [Page]] = [:]
+    @Published var tab = Tab.timetable { didSet { if tab != oldValue { pending = nil } } }
+    @Published var pages: [Tab: [Page]] = [:] {
+        didSet { if pages[tab, default: []] != oldValue[tab, default: []] { pending = nil } }
+    }
+    /// A tapped notification's post, until it is on the phone; any page opened meanwhile wins.
+    @Published private(set) var pending: Page?
 
     func open(_ page: Page) { pages[tab, default: []].append(page) }
 
-    /// Over its own list, so Back goes there.
-    func openFromNotification(_ page: Page) {
+    /// Over its own list, so Back goes there; only the list while the post is not `onPhone`.
+    func openFromNotification(_ page: Page, onPhone: Bool) {
         if case .event = page { tab = .events } else { tab = .announcements }
-        pages[tab] = [page]
+        pages[tab] = onPhone ? [page] : []
+        pending = onPhone ? nil : page
+    }
+
+    func openPending() {
+        if let pending { pages[tab] = [pending] }
     }
 
     func reset() {
@@ -86,13 +95,24 @@ struct MainView: View {
             }
             .onChange(of: model.tapped, initial: true) { _, page in
                 guard let page else { return }
-                navigation.openFromNotification(page)
+                navigation.openFromNotification(page, onPhone: isOnPhone(page))
                 model.tapped = nil
+            }
+            .onChange(of: isOnPhone(navigation.pending)) { _, arrived in
+                if arrived { navigation.openPending() }
             }
             .environment(
                 \.changeNotes,
                 ChangeNotesKt.shownAt(state.changes, at: now, dataset: dataset, calendar: timetable.calendar)
             )
+        }
+    }
+
+    private func isOnPhone(_ post: Page?) -> Bool {
+        switch post {
+        case .announcement(let id): return model.state.announcements.contains { $0.announcement.id == id }
+        case .event(let id): return model.state.events.contains { $0.id == id }
+        default: return false
         }
     }
 
@@ -173,7 +193,8 @@ private struct NoticeBars: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color)
+            // the clock above it stays on the page's colour, where it can be read
+            .background(color, ignoresSafeAreaEdges: .horizontal)
     }
 
     private var message: String? {
