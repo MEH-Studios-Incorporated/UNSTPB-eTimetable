@@ -730,6 +730,8 @@ private fun HourLabels(hours: HourRange, hourHeight: Dp, modifier: Modifier, sho
             Text(
                 if (short) text else "$text:00",
                 style = TimeStyle.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                autoSize = HourSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(
                     Alignment.TopEnd,

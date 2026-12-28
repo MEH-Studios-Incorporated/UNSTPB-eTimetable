@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,7 +97,8 @@ fun WeekBadge(calendar: TeachingCalendar, today: LocalDate) {
     if (week == null && calendar.breakOn(day) == null) return
     val shape = RoundedCornerShape(10.dp)
     Row(
-        Modifier.height(44.dp).clip(shape).border(1.dp, MaterialTheme.colorScheme.outline, shape)
+        Modifier.height(IntrinsicSize.Min).heightIn(min = 44.dp).clip(shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
             .background(MaterialTheme.colorScheme.surface).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {

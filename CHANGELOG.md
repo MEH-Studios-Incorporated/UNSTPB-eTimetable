@@ -411,6 +411,9 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- With a large font size on the phone, the hours beside the Android
+  timetable broke in two, the week badge cut off "odd" or "even", and
+  the tab names lost their last letters.
 - A slot added on Android without a connection was lost when the next
   change met a server error. It now stays marked as unsent and goes out
   with the next sync.

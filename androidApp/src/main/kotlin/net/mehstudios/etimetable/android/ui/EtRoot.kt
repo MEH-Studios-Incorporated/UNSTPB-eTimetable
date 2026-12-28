@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -922,5 +923,7 @@ private fun initials(state: AppState): String {
 @Composable
 private fun TabLabel(text: String) {
     val size = MaterialTheme.typography.labelMedium.fontSize
-    Text(text, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size))
+    // sp grows with the phone's font size, and so would the smallest size
+    val least = (10 / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp
+    Text(text, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = least, maxFontSize = size))
 }

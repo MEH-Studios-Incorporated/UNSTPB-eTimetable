@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import net.mehstudios.etimetable.android.R
 import net.mehstudios.etimetable.android.ui.components.BrandBar
@@ -138,6 +139,8 @@ private fun SubjectRow(dataset: Dataset, subject: Subject, mine: Boolean, onClic
                 stringResource(R.string.subject_in_timetable),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(0.6f),
             )
         }
         Icon(
