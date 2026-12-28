@@ -241,7 +241,7 @@ class AdminAccounts(
             is Attempt.Started -> started.id
         }
         // the hash is checked even for an unknown email, so timing does not tell which emails exist
-        val passwordOk = Passwords.verify(password, row?.hash ?: DUMMY_HASH) && row != null
+        val passwordOk = Passwords.queued { verify(password, row?.hash ?: DUMMY_HASH) } && row != null
         if (!passwordOk) return LoginResult.Wrong
         if (row.disabled) return LoginResult.Disabled
         val token = newToken()

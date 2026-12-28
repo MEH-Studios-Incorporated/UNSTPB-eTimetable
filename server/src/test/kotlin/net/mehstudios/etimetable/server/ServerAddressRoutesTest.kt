@@ -10,12 +10,14 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.testApplication
 import net.mehstudios.etimetable.api.AppJson
+import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.api.Health
 import net.mehstudios.etimetable.api.LoginRequest
 import java.util.UUID
@@ -109,6 +111,20 @@ class ServerAddressRoutesTest {
         // a client that writes its own X-Forwarded-For only adds entries before the proxy's
         val statuses = (1..11).map { client.wrongLogin("6.6.6.$it, 10.0.0.1") }
         assertEquals(HttpStatusCode.TooManyRequests, statuses.last())
+    }
+
+    @Test
+    fun aLectureHallBehindOneAddressCanSignIn() = withModule { _, client ->
+        suspend fun signIn(email: String) = client.post("/api/v1/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest(email, "parola gresita"))
+        }
+        val students = (1..40).map { signIn("s$it@stud.faima.test").status }
+        assertEquals(setOf(HttpStatusCode.Unauthorized), students.toSet())
+        repeat(10) { signIn("ana@stud.faima.test") }
+        val refused = signIn(" ANA@stud.faima.test")
+        assertEquals(HttpStatusCode.TooManyRequests, refused.status)
+        assertTrue(ErrorCodes.TOO_MANY_REQUESTS in refused.bodyAsText())
     }
 
     @Test

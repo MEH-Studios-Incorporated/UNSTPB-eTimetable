@@ -243,7 +243,7 @@ formats, with Wednesday 28 October 2026 in week 5, as on the mockups.
 | `GET /api/v1/events` | Events that end less than 60 days ago, earliest first. `ETag` for caching. |
 | `GET /api/v1/images/<hash>.jpg` | A post picture, `Cache-Control: public, max-age=31536000, immutable`. |
 | `POST /api/v1/auth/signup`, `/login`, `/logout` | Session token. |
-| `POST /api/v1/auth/password-reset/request`, `/confirm` | Optional SMTP 6-digit password reset. `/request` answers `204` whether or not the email has an account, `503` when SMTP is off, and shares the sign-in limit of 10 a minute. `/confirm` answers `422` with `invalid_reset_code` or `weak_password`. |
+| `POST /api/v1/auth/password-reset/request`, `/confirm` | Optional SMTP 6-digit password reset. `/request` answers `204` whether or not the email has an account, `503` when SMTP is off, and shares the sign-in limits: 10 a minute for one account from one address, 300 a minute per address, then `429` with `too_many_requests`. `/confirm` answers `422` with `invalid_reset_code` or `weak_password`. |
 | `GET`, `PUT /api/v1/me` | The student's profile. Erasmus picks are checked for overlaps. `PUT` answers with the profile as stored: classes an import removed since the last save are dropped from it, and an old group that an import removed is kept until the student picks another. |
 | `DELETE /api/v1/me` | Deletes the account and everything stored for it, including reports, poll votes and form responses. |
 | `GET /api/v1/polls/{pollId}`, `PUT /vote` | Current poll state (counts empty unless `showResults` is true) and vote save/change while open (`410` once closed). |

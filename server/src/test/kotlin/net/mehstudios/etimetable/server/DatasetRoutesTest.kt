@@ -6,12 +6,15 @@ package net.mehstudios.etimetable.server
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import net.mehstudios.etimetable.api.ApiError
 import net.mehstudios.etimetable.api.ErrorCodes
 import net.mehstudios.etimetable.api.Health
 import net.mehstudios.etimetable.model.Dataset
+import java.util.zip.GZIPInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -50,6 +53,17 @@ class DatasetRoutesTest {
         assertEquals(HttpStatusCode.OK, after.status)
         assertNotEquals(etag, after.headers[HttpHeaders.ETag])
         assertEquals(changed, after.body<Dataset>())
+    }
+
+    @Test
+    fun theDatasetIsCompressedOnceForPhonesThatAskForIt() = withServer { services, client ->
+        services.datasets.replace(sampleDataset(), makeCurrent = true)
+        val plain = client.get("/api/v1/dataset")
+        val packed = client.get("/api/v1/dataset") { header(HttpHeaders.AcceptEncoding, "gzip") }
+        assertEquals(null, plain.headers[HttpHeaders.ContentEncoding])
+        assertEquals("gzip", packed.headers[HttpHeaders.ContentEncoding])
+        val unpacked = GZIPInputStream(packed.bodyAsBytes().inputStream()).readBytes().decodeToString()
+        assertEquals(plain.bodyAsText(), unpacked)
     }
 
     @Test

@@ -506,3 +506,9 @@ Each section is also the text of the matching GitHub release.
 - Room codes are written the same everywhere, without a space after the
   building ("BN212b", "L201 Polizu"), also when an admin imports them with
   spaces.
+- Only 10 students a minute could sign up or sign in from one address, and
+  a whole campus Wi-Fi can share one. An address now has 300 tries a
+  minute, and one account 10 from the same address.
+- When many students signed up together, the server stopped answering
+  everyone else until it was done, and with little memory some phones got
+  an error instead of the timetable.

@@ -19,12 +19,20 @@ import net.mehstudios.etimetable.model.Subject
 import net.mehstudios.etimetable.server.db.query
 import net.mehstudios.etimetable.server.db.transaction
 import net.mehstudios.etimetable.server.db.update
+import java.io.ByteArrayOutputStream
 import java.sql.Connection
+import java.util.zip.GZIPOutputStream
 import javax.sql.DataSource
 
-/** The current semester's dataset as served, with the JSON encoded once per version. */
+/**
+ * The current semester's dataset as served, encoded and compressed once per version: a faculty's
+ * timetable is about 0.7 MB, too much to build again for every phone that syncs.
+ */
 class DatasetSnapshot(val semesterId: String, val version: Long, val dataset: Dataset) {
-    val json: String by lazy { AppJson.encodeToString(dataset) }
+    val json: ByteArray by lazy { AppJson.encodeToString(dataset).encodeToByteArray() }
+    val gzip: ByteArray by lazy {
+        ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(json) } }.toByteArray()
+    }
     val etag: String get() = "\"$semesterId-$version\""
 }
 
