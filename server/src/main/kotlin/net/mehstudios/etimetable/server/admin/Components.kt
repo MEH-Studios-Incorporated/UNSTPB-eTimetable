@@ -22,6 +22,8 @@ import kotlinx.html.select
 import kotlinx.html.span
 import kotlinx.html.strong
 import kotlinx.html.unsafe
+import kotlinx.serialization.json.JsonPrimitive
+import net.mehstudios.etimetable.api.AppJson
 
 /** The rows-per-page choices every dashboard table offers. */
 internal val PAGE_SIZES = listOf(10, 25, 50)
@@ -41,6 +43,30 @@ internal fun Parameters.paging(total: Int, defaultSize: Int = PAGE_SIZES.first()
     size = this["size"]?.toIntOrNull()?.takeIf { it in PAGE_SIZES } ?: defaultSize,
     total = total,
 )
+
+/** An onsubmit that asks [text] first; quoted as JSON, because codes and emails can hold a quote. */
+internal fun confirmScript(text: String): String = "return confirm(${JsonPrimitive(text)})"
+
+/** Marks a form with the [item] it shows, for [requireUnchanged]. */
+internal inline fun <reified T> FlowContent.shownItem(item: T) =
+    hiddenInput(name = "shown") { value = AppJson.encodeToString(item).hashCode().toString() }
+
+/**
+ * Refuses a [form] opened before someone else saved [item]: it holds every field, so it would put
+ * the old ones back. It comes back marked with the item as it is now, so a second save goes through.
+ */
+internal inline fun <reified T> requireUnchanged(form: Parameters, item: T, lang: AdminLang) {
+    val shown = form["shown"] ?: return
+    if (shown == AppJson.encodeToString(item).hashCode().toString()) return
+    throw AdminFormError(
+        lang.t(
+            "Altcineva a salvat aici alte date după ce ai deschis pagina. Mai jos este ce ai scris tu; " +
+                "salvează din nou ca să înlocuiești datele celuilalt sau redeschide pagina ca să le vezi.",
+            "Someone else saved other data here after you opened the page. Below is what you entered; " +
+                "save again to replace theirs, or reopen the page to see it.",
+        ),
+    )
+}
 
 /** [path] with the current filters in [query], replacing or dropping [changes] (null drops). */
 internal fun linkTo(path: String, query: Parameters, changes: Map<String, String?>): String {

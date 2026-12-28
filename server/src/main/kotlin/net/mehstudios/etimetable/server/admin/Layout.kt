@@ -599,6 +599,13 @@ suspend fun io.ktor.server.application.ApplicationCall.respondAdminError(status:
                 "Pagina este doar pentru administratori, sau formularul a venit de pe alt site.",
                 "This page is for admins only, or the form was submitted from another site.",
             )
+        409 -> lang.t("Nu s-a salvat nimic", "Nothing was saved") to
+            lang.t(
+                "Altcineva a modificat orarul în același moment. Întoarce-te la pagina dinainte, " +
+                    "reîncarc-o și încearcă din nou.",
+                "Someone else changed the timetable at the same moment. Go back to the previous page, " +
+                    "reload it and try again.",
+            )
         400 -> lang.t("Cererea nu a putut fi citită", "Could not read request") to
             lang.t("Reîncarcă pagina și încearcă din nou.", "Reload the page and try again.")
         else ->

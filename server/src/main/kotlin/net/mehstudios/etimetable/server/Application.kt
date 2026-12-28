@@ -54,6 +54,7 @@ import net.mehstudios.etimetable.server.agent.agentRoutes
 import net.mehstudios.etimetable.server.agent.respondTokenMissing
 import net.mehstudios.etimetable.server.announcements.AnnouncementRepository
 import net.mehstudios.etimetable.server.dataset.DatasetRepository
+import net.mehstudios.etimetable.server.dataset.StaleTimetable
 import net.mehstudios.etimetable.server.db.createDataSource
 import net.mehstudios.etimetable.server.db.migrate
 import net.mehstudios.etimetable.server.events.EventRepository
@@ -273,6 +274,7 @@ fun Application.module(
             }
             call.respond(HttpStatusCode.BadRequest, ApiError(ErrorCodes.BAD_REQUEST, e.message.orEmpty()))
         }
+        exception<StaleTimetable> { call, _ -> call.respondAdminError(HttpStatusCode.Conflict) }
         exception<Throwable> { call, e ->
             call.application.environment.log.error("Unhandled error on ${call.request.path()}", e)
             if (call.request.path().startsWith("/admin")) {

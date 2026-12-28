@@ -235,8 +235,13 @@ Cu `dry_run=true` primește doar diferențele și erorile; fără el, orarul se
 
 Orarul se poate corecta direct în panou, fără să mai treci prin fișier.
 Fiecare salvare ajunge în aplicații la următoarea sincronizare. Un import
-ulterior înlocuiește tot semestrul, inclusiv aceste modificări, așa că
+ulterior înlocuiește activitățile semestrului, inclusiv cele modificate aici, așa că
 descarcă orarul actual înainte de a-l modifica în Excel.
+
+Dacă altcineva a salvat între timp aceeași activitate, același profesor sau
+calendarul, panoul nu salvează peste: arată ce ai scris și cere să salvezi din
+nou. Dacă două modificări ajung în același moment, a doua primește pagina
+"Nu s-a salvat nimic" și se reia.
 
 - **Materii.** Lista se caută după nume sau cod și se filtrează după
   specializare și an. Pe pagina unei materii se schimbă numele (în română și
@@ -259,6 +264,7 @@ descarcă orarul actual înainte de a-l modifica în Excel.
   ```
   Miercuri 14:00-16:00 EC210 impare
   Vineri 10:00-12:00
+  Joi 14:00-16:00 EC210 săptămânile 1-7, 9
   ```
 
   Un profesor fără activități se poate șterge; unul nou se adaugă de pe

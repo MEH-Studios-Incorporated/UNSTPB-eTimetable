@@ -12,6 +12,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingContext
+import io.ktor.util.AttributeKey
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.html.*
 import net.mehstudios.etimetable.model.Activity
@@ -27,6 +28,7 @@ import net.mehstudios.etimetable.model.OfficeHour
 import net.mehstudios.etimetable.model.Professor
 import net.mehstudios.etimetable.model.Room
 import net.mehstudios.etimetable.model.Subject
+import net.mehstudios.etimetable.model.WeekRule
 import net.mehstudios.etimetable.model.WeeklySlot
 import net.mehstudios.etimetable.schedule.FacultyTimeZone
 import net.mehstudios.etimetable.schedule.TeachingCalendar
@@ -68,10 +70,19 @@ fun Route.editRoutes(services: Services) {
 
 private fun Dataset.base() = "/admin/semesters/${semester.id}"
 
-private suspend fun RoutingContext.semesterOrNull(services: Services): Dataset? =
-    services.datasets.dataset(call.parameters["id"].orEmpty())
+/** The version [semesterOrNull] read, which [save] expects to still be the stored one. */
+private val VersionRead = AttributeKey<Long>("VersionRead")
 
-private suspend fun Services.save(dataset: Dataset) = datasets.replace(dataset, makeCurrent = false)
+private suspend fun RoutingContext.semesterOrNull(services: Services): Dataset? {
+    val id = call.parameters["id"].orEmpty()
+    // the version first: an edit saved between the two reads must look newer, not be overwritten
+    call.attributes.put(VersionRead, services.datasets.version(id) ?: return null)
+    return services.datasets.dataset(id)
+}
+
+/** Throws StaleTimetable, answered with a page that says so, when another edit was saved meanwhile. */
+private suspend fun RoutingContext.save(services: Services, dataset: Dataset) =
+    services.datasets.replace(dataset, makeCurrent = false, expectedVersion = call.attributes[VersionRead])
 
 private fun RoutingContext.message() = call.parameters["msg"] to call.parameters["err"]
 
@@ -103,7 +114,7 @@ private fun Route.groupRoutes(services: Services) {
             else -> null
         }
         if (problem != null) return@action call.respondRedirect("${dataset.base()}?${err(problem)}#groups")
-        services.save(dataset.copy(groups = dataset.groups + Group(code, series!!.id, code)))
+        save(services, dataset.copy(groups = dataset.groups + Group(code, series!!.id, code)))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a adăugat grupa $code")
         call.respondRedirect(
             "${dataset.base()}/groups/${code.encodeURLParameter()}?${msg(
@@ -134,7 +145,7 @@ private fun Route.groupRoutes(services: Services) {
             else -> null
         }
         if (problem != null) return@action call.respondRedirect("$page?${err(problem)}")
-        services.save(dataset.copy(halfGroups = dataset.halfGroups + HalfGroup(id, group.id, suffix)))
+        save(services, dataset.copy(halfGroups = dataset.halfGroups + HalfGroup(id, group.id, suffix)))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a adăugat semigrupa ${group.code}/$suffix")
         call.respondRedirect("$page?${msg(lang.t("Semigrupa a fost adăugată.", "Half-group added."))}")
     }
@@ -157,7 +168,20 @@ private fun Route.groupRoutes(services: Services) {
             else -> null
         }
         if (problem != null) return@action call.respondRedirect("$page?${err(problem)}")
-        services.save(dataset.copy(groups = dataset.groups.map { if (it.id == group.id) it.copy(code = code) else it }))
+        save(
+            services,
+            dataset.copy(
+                groups = dataset.groups.map {
+                    if (it.id ==
+                        group.id
+                    ) {
+                        it.copy(code = code)
+                    } else {
+                        it
+                    }
+                },
+            ),
+        )
         services.audit.record(admin, AuditCategory.TIMETABLE, "a redenumit grupa ${group.code} în $code")
         call.respondRedirect("$page?${msg(lang.t("Grupa se numește acum $code.", "Group renamed to $code."))}")
     }
@@ -170,7 +194,8 @@ private fun Route.groupRoutes(services: Services) {
         val halves = dataset.halfGroups.filter { it.groupId == group.id }.mapTo(mutableSetOf()) { it.id }
         val page = "${dataset.base()}/groups/${group.id.encodeURLParameter()}"
         inUse(services, dataset, group.id, halves, lang)?.let { return@action call.respondRedirect("$page?${err(it)}") }
-        services.save(
+        save(
+            services,
             dataset.copy(
                 groups = dataset.groups.filterNot { it.id == group.id },
                 halfGroups = dataset.halfGroups.filterNot { it.id in halves },
@@ -197,7 +222,7 @@ private fun Route.groupRoutes(services: Services) {
         inUse(services, dataset, null, setOf(half.id), lang)?.let {
             return@action call.respondRedirect("$page?${err(it)}")
         }
-        services.save(dataset.copy(halfGroups = dataset.halfGroups.filterNot { it.id == half.id }))
+        save(services, dataset.copy(halfGroups = dataset.halfGroups.filterNot { it.id == half.id }))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a șters semigrupa ${group.code}/${half.suffix}")
         call.respondRedirect(
             "$page?${msg(
@@ -436,7 +461,8 @@ private fun Route.subjectRoutes(services: Services) {
                 "$back?${err(lang.t("Numele și codul sunt obligatorii.", "Name and code are required."))}",
             )
         }
-        services.save(
+        save(
+            services,
             dataset.copy(
                 subjects = dataset.subjects.map {
                     if (it.id ==
@@ -473,7 +499,7 @@ private fun Route.subjectRoutes(services: Services) {
                 it
             }
         }
-        services.save(dataset.copy(activities = activities))
+        save(services, dataset.copy(activities = activities))
         services.audit.record(
             admin,
             AuditCategory.TIMETABLE,
@@ -599,7 +625,7 @@ private fun Route.professorRoutes(services: Services) {
         }.first { it !in dataset.professorsById }
         val professor =
             Professor(id, form["title"].orEmpty().trim(), name, form["email"].orEmpty().trim().ifEmpty { null })
-        services.save(dataset.copy(professors = dataset.professors + professor))
+        save(services, dataset.copy(professors = dataset.professors + professor))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a adăugat profesorul $name")
         call.respondRedirect(
             "$list/${id.encodeURLParameter()}?${msg(lang.t("Profesorul a fost adăugat.", "Professor added."))}",
@@ -622,6 +648,7 @@ private fun Route.professorRoutes(services: Services) {
         val name = form["name"].orEmpty().trim()
         try {
             if (name.isEmpty()) throw AdminFormError(lang.t("Numele este obligatoriu.", "Name is required."))
+            requireUnchanged(form, professor, lang)
             var next = dataset
             val officeRoom = form["office"].orEmpty().let { text ->
                 next.withRoom(text).also { next = it.first }.second
@@ -635,7 +662,7 @@ private fun Route.professorRoutes(services: Services) {
                     throw AdminFormError(
                         lang.t(
                             "Consultații, rândul ${i + 1}: ${e.message}",
-                            "Office hours, line ${i + 1}: ${e.message}",
+                            "Office hours, line ${i + 1}: ${translateAdminError(e.message.orEmpty(), lang)}",
                         ),
                     )
                 }
@@ -647,7 +674,7 @@ private fun Route.professorRoutes(services: Services) {
                 officeRoomId = officeRoom,
                 officeHours = hours,
             )
-            services.save(next.copy(professors = next.professors.map { if (it.id == professor.id) changed else it }))
+            save(services, next.copy(professors = next.professors.map { if (it.id == professor.id) changed else it }))
             services.audit.record(admin, AuditCategory.TIMETABLE, "a modificat profesorul ${changed.name}")
             call.respondRedirect(
                 "${dataset.base()}/professors/${professor.id.encodeURLParameter()}?${
@@ -673,7 +700,7 @@ private fun Route.professorRoutes(services: Services) {
                 }",
             )
         }
-        services.save(dataset.copy(professors = dataset.professors.filterNot { it.id == id }))
+        save(services, dataset.copy(professors = dataset.professors.filterNot { it.id == id }))
         services.audit.record(
             admin,
             AuditCategory.TIMETABLE,
@@ -696,6 +723,7 @@ private fun HTML.professorPage(admin: Admin, dataset: Dataset, professor: Profes
         notice(form["msg"])
         notice(form["err"] ?: error, error = true)
         form(action = path, method = FormMethod.post, classes = "card") {
+            shownItem(professor)
             div("cols") {
                 style = "gap: 0 16px"
                 field("title", lang.t("Titlu", "Title")) {
@@ -738,10 +766,10 @@ private fun HTML.professorPage(admin: Admin, dataset: Dataset, professor: Profes
                 }
                 p("hint") {
                     +lang.t(
-                        "Câte una pe rând: ziua, orele, sala și, dacă e cazul, pare sau impare. " +
-                            "De exemplu: Miercuri 14:00-16:00 EC210 impare",
-                        "One per line: day, hours, room and, if applicable, even or odd. " +
-                            "For example: Wednesday 14:00-16:00 EC210 odd",
+                        "Câte una pe rând: ziua, orele, sala și, dacă e cazul, săptămânile. De exemplu: " +
+                            "Miercuri 14:00-16:00 EC210 impare sau Joi 10:00-12:00 EC210 săptămânile 1-7, 9",
+                        "One per line: day, hours, room and, if applicable, the weeks. For example: " +
+                            "Wednesday 14:00-16:00 EC210 odd or Thursday 10:00-12:00 EC210 weeks 1-7, 9",
                     )
                 }
             }
@@ -787,7 +815,12 @@ private fun officeHourText(dataset: Dataset, hour: OfficeHour, lang: AdminLang =
     dayName(hour.slot.isoDay, lang),
     "${hour.slot.start}-${hour.slot.end}",
     dataset.roomsById[hour.roomId]?.code,
-    weeksInputText(hour.slot.weeks, lang).takeIf { it != lang.t("toate", "all") },
+    when (hour.slot.weeks) {
+        WeekRule.All -> null
+        // a bare "5" after the room would read as part of the room
+        is WeekRule.Only -> "${lang.t("săptămânile", "weeks")} ${weeksInputText(hour.slot.weeks, lang)}"
+        else -> weeksInputText(hour.slot.weeks, lang)
+    },
 ).joinToString(" ")
 
 private fun parseOfficeHour(
@@ -814,15 +847,31 @@ private fun parseOfficeHour(
     require(start < end) {
         lang.t("ora de sfârșit este înaintea celei de început", "end time is before start time")
     }
-    var rest = words.drop(2)
-    val weeks = rest.lastOrNull()?.let { last ->
-        runCatching { TimetableSheet.parseWeeks(last) }.getOrNull()?.takeIf { TimetableSheet.fold(last) in WEEK_WORDS }
-    }
-    if (weeks != null) rest = rest.dropLast(1)
-    val (withRoom, roomId) = dataset.withRoom(rest.joinToString(" "))
-    return OfficeHour(WeeklySlot(day, start, end, weeks ?: net.mehstudios.etimetable.model.WeekRule.All), roomId) to
+    val rest = words.drop(2)
+    val at = weeksStart(rest)
+    val weeks = TimetableSheet.parseWeeks(
+        rest.drop(at).filterNot { WEEKS_LABEL.matches(TimetableSheet.fold(it)) }.joinToString(" "),
+    )
+    val (withRoom, roomId) = dataset.withRoom(rest.take(at).joinToString(" ").trimEnd(','))
+    return OfficeHour(WeeklySlot(day, start, end, weeks), roomId) to
         withRoom
 }
+
+/**
+ * Where the weeks start in [words], what follows the hours of an office-hours line: "impare",
+ * "săptămânile 5" or numbers with a comma or a hyphen, "1-7, 9". Anything else is the room.
+ */
+private fun weeksStart(words: List<String>): Int {
+    val label = words.indexOfFirst { WEEKS_LABEL.matches(TimetableSheet.fold(it)) }
+    if (label >= 0) return label
+    if (words.lastOrNull()?.let { TimetableSheet.fold(it) in WEEK_WORDS } == true) return words.size - 1
+    var at = words.size
+    while (at > 0 && WEEK_NUMBERS.matches(words[at - 1]) && (at == words.size || words[at - 1].endsWith(','))) at--
+    return if (words.drop(at).any { ',' in it || '-' in it }) at else words.size
+}
+
+private val WEEKS_LABEL = Regex("sapt(amana|amani|amanile)?\\.?|weeks?")
+private val WEEK_NUMBERS = Regex("\\d{1,2}(-\\d{1,2})?(,\\d{1,2}(-\\d{1,2})?)*,?")
 
 private val WEEK_WORDS = setOf("pare", "impare", "par", "impar", "toate", "odd", "even", "all")
 
@@ -843,7 +892,7 @@ private fun Route.activityRoutes(services: Services) {
         try {
             val (activity, next) = activityFrom(dataset, "a-" + UUID.randomUUID().toString().take(8), form, lang)
             checkClashes(next.copy(activities = next.activities + activity), activity, form, lang)
-            services.save(next.copy(activities = next.activities + activity))
+            save(services, next.copy(activities = next.activities + activity))
             services.audit.record(
                 admin,
                 AuditCategory.TIMETABLE,
@@ -874,10 +923,11 @@ private fun Route.activityRoutes(services: Services) {
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
         try {
+            requireUnchanged(form, old, lang)
             val (activity, next) = activityFrom(dataset, old.id, form, lang)
             val changed = next.copy(activities = next.activities.map { if (it.id == old.id) activity else it })
             checkClashes(changed, activity, form, lang)
-            services.save(changed)
+            save(services, changed)
             services.audit.record(
                 admin,
                 AuditCategory.TIMETABLE,
@@ -901,7 +951,7 @@ private fun Route.activityRoutes(services: Services) {
         val old = dataset.activitiesById[call.parameters["activity"].orEmpty()]
             ?: return@action call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
-        services.save(dataset.copy(activities = dataset.activities.filterNot { it.id == old.id }))
+        save(services, dataset.copy(activities = dataset.activities.filterNot { it.id == old.id }))
         services.audit.record(admin, AuditCategory.TIMETABLE, "a șters activitatea ${activityLabel(dataset, old)}")
         call.respondRedirect(
             withParam(backFor(dataset, form, old), msg(lang.t("Activitatea a fost ștearsă.", "Activity deleted."))),
@@ -970,7 +1020,10 @@ private fun activityFrom(
         WeeklySlot(day, start, end, TimetableSheet.parseWeeks(form["weeks"].orEmpty()))
     } catch (e: IllegalArgumentException) {
         throw AdminFormError(
-            lang.t("Ziua, orele sau săptămânile: ${e.message}", "Day, hours, or weeks: ${e.message}"),
+            lang.t(
+                "Ziua, orele sau săptămânile: ${e.message}",
+                "Day, hours, or weeks: ${translateAdminError(e.message.orEmpty(), lang)}",
+            ),
         )
     }
     val professorId = form["professor"].orEmpty().ifEmpty { null }
@@ -997,16 +1050,17 @@ private fun Dataset.parseAudience(text: String, lang: AdminLang = AdminLang.RO):
     val groups = mutableSetOf<String>()
     val halves = mutableSetOf<String>()
     tokens.forEach { token ->
+        // codes before ids: a renamed group keeps an id that a newer group may have as its code
         (
-            find(token, halfGroupsById.keys) ?: this.halfGroups.firstOrNull { h ->
+            this.halfGroups.firstOrNull { h ->
                 val g = groupsById[h.groupId]
                 g != null && "${g.code}/${h.suffix}".equals(token, ignoreCase = true)
-            }?.id
+            }?.id ?: find(token, halfGroupsById.keys)
             )?.let {
             halves += it
             return@forEach
         }
-        (find(token, groupsById.keys) ?: this.groups.firstOrNull { it.code.equals(token, ignoreCase = true) }?.id)
+        (this.groups.firstOrNull { it.code.equals(token, ignoreCase = true) }?.id ?: find(token, groupsById.keys))
             ?.let {
                 groups += it
                 return@forEach
@@ -1099,6 +1153,7 @@ internal fun FlowContent.activityForm(
     }
     form(action = action, method = FormMethod.post, classes = "card") {
         if (back != null) hiddenInput(name = "back") { value = back }
+        if (activity != null) shownItem(activity)
         div("cols") {
             style = "gap: 0 16px"
             field("subject", lang.t("Materia", "Subject")) {
@@ -1235,9 +1290,8 @@ internal fun FlowContent.activityForm(
         }
         label("check") {
             checkBoxInput(name = "erasmus") {
-                checked =
-                    (form["erasmus"] == "on") ||
-                    (form["erasmus"] == null && activity?.openToErasmus == true)
+                // a sent form has a type; without "erasmus" it means the box was cleared
+                checked = if (form["type"] != null) form["erasmus"] == "on" else activity?.openToErasmus == true
             }
             +lang.t("Deschisă studenților Erasmus", "Open to Erasmus students")
         }
@@ -1590,7 +1644,8 @@ private fun Route.roomRoutes(services: Services) {
                 "$list&${err(lang.t("Numele corpului este obligatoriu.", "Building name is required."))}",
             )
         }
-        services.save(
+        save(
+            services,
             dataset.copy(
                 buildings = dataset.buildings.map {
                     if (it.id ==
@@ -1624,6 +1679,8 @@ private fun Route.roomRoutes(services: Services) {
                     +" · ${dataset.buildingsById[room.buildingId]?.name ?: room.buildingId}"
                 },
             ) {
+                notice(call.parameters["msg"])
+                notice(call.parameters["err"], error = true)
                 p("hint") {
                     +lang.t(
                         "Golurile din săptămână sunt orele în care sala e liberă după orar.",
@@ -1795,12 +1852,12 @@ private fun Route.studentRoutes(services: Services) {
                                                 method = FormMethod.post,
                                                 classes = "inline",
                                             ) {
-                                                onSubmit = "return confirm('${
+                                                onSubmit = confirmScript(
                                                     lang.t(
                                                         "Ștergi contul ${s.email}? Nu se poate anula.",
                                                         "Delete account ${s.email}? This cannot be undone.",
-                                                    )
-                                                }')"
+                                                    ),
+                                                )
                                                 button(classes = "danger") { +lang.t("Șterge", "Delete") }
                                             }
                                         }

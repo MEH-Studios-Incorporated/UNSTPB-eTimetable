@@ -411,6 +411,17 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- Two people editing the timetable at the same time no longer erase each
+  other's changes: the second save is refused and says so. A class, a
+  professor or a calendar opened before someone else saved it asks before
+  replacing the newer data.
+- Clearing "Deschisă studenților Erasmus" on a class is kept when the form
+  comes back with a clash or an error; it used to be ticked again.
+- Office hours in certain weeks ("Joi 14:00-16:00 EC210 săptămânile 1-7, 9")
+  are read as weeks; the numbers used to become a new room.
+- A mistake in a semester's calendar shows the form again with everything
+  typed, and a break with a wrong end date is refused instead of being
+  saved as a single day.
 - The preview of a change to several classes in Gestionare orar warns about
   new clashes of groups too, not only of rooms and professors, and names
   the classes instead of their codes. The search and filters stay set after
