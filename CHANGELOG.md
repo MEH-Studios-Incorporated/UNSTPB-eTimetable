@@ -411,6 +411,9 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- After a wrong password or two-step code, the dashboard's sign-in and
+  `/sterge-contul` showed the browser's own error page instead of the
+  message.
 - An update on Windows could stop halfway and put the old version back
   when the server process ended on its own while the installer was
   stopping it ("Cannot find a process with the process identifier").

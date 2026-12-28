@@ -4,12 +4,15 @@
 package net.mehstudios.etimetable.server
 
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.auth.HttpAuthHeader
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
+import io.ktor.server.auth.AuthenticationFailedCause
 import io.ktor.server.auth.bearer
+import io.ktor.server.auth.parseAuthorizationHeader
 import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
@@ -284,11 +287,8 @@ fun Application.module(
         status(HttpStatusCode.NotFound, HttpStatusCode.Forbidden) { call, status ->
             if (call.request.path().startsWith("/admin")) call.respondAdminError(status)
         }
-        // the bearer provider's 401 has no body; an agent gets told where a token comes from
-        status(HttpStatusCode.Unauthorized) { call, _ ->
-            val path = call.request.path()
-            if (path == "/mcp" || path.startsWith("/api/admin/v1/")) call.respondTokenMissing()
-        }
+        // no handler for 401 here: Ktor repeats Content-Encoding on a compressed page whose handler
+        // does not answer, and browsers then show an error instead of "wrong password"
     }
     install(RateLimit) {
         // Per client address; behind a reverse proxy that needs ETT_BEHIND_PROXY (docs/deploy.md),
@@ -317,8 +317,26 @@ fun Application.module(
         bearer(STUDENT_AUTH) {
             authenticate { credential -> services.accounts.studentFor(credential.token)?.let(::StudentPrincipal) }
         }
-        bearer(AGENT_AUTH) {
-            authenticate { credential -> services.apiTokens.authenticate(credential.token)?.let(::TokenPrincipal) }
+        // not bearer(): its 401 has no body, and an agent gets told where a token comes from
+        provider(AGENT_AUTH) {
+            authenticate { context ->
+                val header = context.call.request.parseAuthorizationHeader() as? HttpAuthHeader.Single
+                val secret = header?.takeIf { it.authScheme.equals("Bearer", ignoreCase = true) }?.blob
+                val token = secret?.let { services.apiTokens.authenticate(it) }
+                if (token != null) {
+                    context.principal(TokenPrincipal(token))
+                } else {
+                    val cause = if (secret == null) {
+                        AuthenticationFailedCause.NoCredentials
+                    } else {
+                        AuthenticationFailedCause.InvalidCredentials
+                    }
+                    context.challenge(AGENT_AUTH, cause) { challenge, call ->
+                        call.respondTokenMissing()
+                        challenge.complete()
+                    }
+                }
+            }
         }
     }
     install(Sessions) {

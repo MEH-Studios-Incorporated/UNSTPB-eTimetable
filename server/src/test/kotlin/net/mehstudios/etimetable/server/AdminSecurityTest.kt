@@ -271,6 +271,18 @@ class AdminSecurityTest {
     }
 
     @Test
+    fun aWrongPasswordPageIsReadableWhenCompressed() = withDashboard { _ ->
+        listOf("/admin/login", "/sterge-contul").forEach { path ->
+            val refused = browser().submitForm(path, parameters { append("email", "nimeni@faima.test") }) {
+                header(HttpHeaders.AcceptEncoding, "gzip")
+            }
+            assertEquals(HttpStatusCode.Unauthorized, refused.status)
+            // twice, and browsers cannot decode the page
+            assertEquals(listOf("gzip"), refused.headers.getAll(HttpHeaders.ContentEncoding), path)
+        }
+    }
+
+    @Test
     fun totpMatchesTheRfcTestVector() {
         // RFC 6238 appendix B, SHA-1, T = 59 s: 94287082, of which an app shows the last six digits
         val secret = "12345678901234567890".toByteArray()
