@@ -69,7 +69,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -370,11 +373,15 @@ private fun MainScreen(
     val shownEvent = eventId?.let { id -> state.events.firstOrNull { it.id == id } }
     val place = Place(tab, showProfile, shownAnnouncement, professorId, subjectId, shownEvent?.id)
     // changes once a minute, on the minute, so "1 h 36 rămase" and the time line keep up
-    val now by produceState(Clock.System.facultyNow()) {
-        while (true) {
-            val at = Clock.System.facultyNow()
-            delay(60_000L - (at.second * 1000L + at.nanosecond / 1_000_000))
-            value = Clock.System.facultyNow()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(Clock.System.facultyNow(), lifecycle) {
+        // a delay stands still while the phone sleeps, so coming back to the app reads the clock again
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val at = Clock.System.facultyNow()
+                value = at
+                delay(60_000L - (at.second * 1000L + at.nanosecond / 1_000_000))
+            }
         }
     }
     val timetable = remember(dataset, profile) { StudentTimetable(dataset, profile) }
@@ -721,6 +728,9 @@ private fun MainScreen(
                             else -> fadeIn(tween(200)) togetherWith fadeOut(tween(150))
                         }
                     },
+                    // the saved state of a page is kept under this key: an enum's hash, and so a
+                    // Place's, is another one after Android has ended the app in the background
+                    contentKey = { it.toString() },
                     label = "place",
                     modifier = Modifier.fillMaxSize().padding(padding),
                 ) { target ->

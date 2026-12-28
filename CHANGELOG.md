@@ -411,6 +411,19 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- The Android timetable stayed on yesterday when the app was still in
+  memory the next morning, and for up to a minute after the phone woke it
+  showed the time from before. It now moves on with the day and reads the
+  clock whenever the app comes back.
+- When Android ended the app in the background, it reopened on the first
+  view instead of the day, the open class or the typed problem report.
+- In the Android week view, the arrows went past the end of the semester
+  into empty weeks, and after going back and forth the day view could
+  open on another week. A class added on a Saturday no longer moves the
+  day shown.
+- On a Saturday or Sunday the "Today" button showed on the coming Monday,
+  where it did nothing. The next class more than a week away now has its
+  date, not only its weekday.
 - A class added for the whole semester from a subject the student's group
   does not have could never be taken out again: the app called it "The
   last one". It can be removed now; only the last class of a kind the
