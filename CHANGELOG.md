@@ -411,6 +411,21 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- Importing the timetable no longer loses what the file has no column for.
+  Downloading the timetable and importing it back, which the guide
+  recommends, reported no changes but erased the names and addresses of
+  buildings, professors' offices, professors and groups without classes
+  and changed subject codes, and gave a renamed group a new identity, so
+  its students lost their timetable. A class held for several series kept
+  only the first one.
+- A CSV saved by Excel as plain "CSV" (Windows-1250) keeps its diacritics
+  instead of being imported with broken letters. An old .xls, a PDF, a
+  picture or a file over 5 MB gets a message instead of an error page.
+- Import errors name the right row when the file has blank rows, and say
+  plainly when a class ends before it starts. The preview also says when a
+  professor's name, email or office hours change. The downloaded CSV marks
+  texts that start with `=`, `+`, `-` or `@`, so Excel does not run them as
+  formulas.
 - An update on Windows could stop halfway and put the old version back
   when the server process ended on its own while the installer was
   stopping it ("Cannot find a process with the process identifier").

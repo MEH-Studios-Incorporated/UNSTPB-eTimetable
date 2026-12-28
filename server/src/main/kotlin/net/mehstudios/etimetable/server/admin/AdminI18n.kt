@@ -130,6 +130,19 @@ internal fun translateAdminError(message: String, lang: AdminLang): String {
             "The password cannot contain the email address."
         message == "Parola are prea puține caractere diferite." ->
             "The password has too few distinct characters."
+        message == "Fișierul Excel nu are nicio foaie de calcul." -> "The Excel file has no worksheet."
+        message == "Fișierul Excel are prea multe părți." -> "The Excel file has too many parts."
+        message == "Fișierul Excel este prea mare după dezarhivare." -> "The Excel file is too large once unpacked."
+        message == "Fișierul nu este un Excel (.xlsx) valid." || message == "Fișierul Excel nu este valid." ->
+            "This is not a valid Excel (.xlsx) file."
+        message.startsWith("Fișierul nu este un CSV sau un Excel (.xlsx).") ->
+            "The file is not a CSV or Excel (.xlsx) file. Save an old .xls file as .xlsx or \"CSV UTF-8\" first."
+        message.startsWith("Foaia are mai mult de ") -> message.replace("Foaia are mai mult de", "The sheet has over")
+            .replace("de rânduri", "rows").replace("de coloane", "columns")
+        message.startsWith("zi necunoscută ") -> message.replace("zi necunoscută", "unknown day")
+        message.startsWith("oră greșită ") ->
+            message.replace("oră greșită", "wrong time").replace("de exemplu", "for example")
+        message.startsWith("săptămâni greșite ") -> message.replace("săptămâni greșite", "wrong weeks")
         message.startsWith("Există deja un cont cu adresa ") ->
             "An account with ${message.removePrefix(
                 "Există deja un cont cu adresa ",

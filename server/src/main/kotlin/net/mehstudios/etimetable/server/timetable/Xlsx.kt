@@ -5,6 +5,9 @@ package net.mehstudios.etimetable.server.timetable
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import javax.xml.stream.XMLInputFactory
@@ -23,7 +26,24 @@ class SheetFileError(message: String) : RuntimeException(message)
  * workbook (.xlsx) written out as CSV, so the rest of the import reads one format.
  */
 object SheetFile {
-    fun text(bytes: ByteArray): String = if (Xlsx.isXlsx(bytes)) Xlsx.firstSheetAsCsv(bytes) else bytes.decodeToString()
+    fun text(bytes: ByteArray): String {
+        if (Xlsx.isXlsx(bytes)) return Xlsx.firstSheetAsCsv(bytes)
+        // no text file has a zero byte; an old .xls, a PDF or a picture does
+        if (bytes.any { it == 0.toByte() }) {
+            throw SheetFileError(
+                "Fișierul nu este un CSV sau un Excel (.xlsx). Un fișier .xls vechi se salvează întâi ca .xlsx " +
+                    "sau \"CSV UTF-8\".",
+            )
+        }
+        return try {
+            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (_: CharacterCodingException) {
+            // what Excel in Romanian writes when the file is saved as plain "CSV"
+            // it has only the cedilla forms of ș and ț, and the names would differ from those in the app
+            String(bytes, Charset.forName("windows-1250"))
+                .replace('ş', 'ș').replace('ţ', 'ț').replace('Ş', 'Ș').replace('Ţ', 'Ț')
+        }
+    }
 }
 
 /**
@@ -213,8 +233,8 @@ object Xlsx {
         }
         if (rows.isEmpty()) return emptyList()
         val width = rows.values.maxOf { it.keys.max() } + 1
-        // rows in sheet order without gaps: an empty row in the sheet is not a timetable row
-        return rows.values.map { cells -> List(width) { cells[it].orEmpty() } }
+        // an empty row in the sheet stays empty here, so the rows after it keep their numbers
+        return (rows.firstKey()..rows.lastKey()).map { row -> List(width) { rows[row]?.get(it).orEmpty() } }
     }
 
     private fun cellText(value: String?, type: String?, kind: Char?, strings: List<String>): String {

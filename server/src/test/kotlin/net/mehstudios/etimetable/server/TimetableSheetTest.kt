@@ -6,14 +6,39 @@ package net.mehstudios.etimetable.server
 import net.mehstudios.etimetable.model.ActivityType
 import net.mehstudios.etimetable.model.WeekRule
 import net.mehstudios.etimetable.server.timetable.Csv
+import net.mehstudios.etimetable.server.timetable.SheetFile
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TimetableSheetTest {
+    @Test
+    fun aCsvSavedByRomanianExcelKeepsItsLetters() {
+        val text = "Știință și învățământ, sâmbătă"
+        assertEquals(text, SheetFile.text(text.toByteArray()))
+        // Windows-1250 has only the cedilla forms of these letters
+        val old = text.replace('Ș', 'Ş').replace('ș', 'ş').replace('ț', 'ţ')
+        assertEquals(text, SheetFile.text(old.toByteArray(charset("windows-1250"))))
+    }
+
+    @Test
+    fun errorsNameTheRowOfTheFileWhenRowsAreBlank() {
+        val csv = TimetableSheet.export(sampleDataset()).trimEnd().lines().toMutableList()
+        csv.add(1, ";;;")
+        csv[4] = csv[4].replace(Regex(";(curs|seminar|laborator|proiect);"), ";atelier;")
+        val result = TimetableSheet.import(csv.joinToString("\r\n"), sampleDataset().semester)
+        assertEquals(listOf(5), result.rowErrors.map { it.line })
+    }
+
+    @Test
+    fun aHugeWeekRangeIsRefusedNotListed() {
+        assertFailsWith<IllegalArgumentException> { TimetableSheet.parseWeeks("1-2000000000") }
+    }
+
     private val sample = sampleDataset()
 
     @Test

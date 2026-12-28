@@ -18,12 +18,12 @@ import net.mehstudios.etimetable.model.Programme
 import net.mehstudios.etimetable.model.Room
 import net.mehstudios.etimetable.model.Semester
 import net.mehstudios.etimetable.model.Series
-import net.mehstudios.etimetable.model.StudyLevel
 import net.mehstudios.etimetable.model.Subject
 import net.mehstudios.etimetable.model.WeekRule
 import net.mehstudios.etimetable.model.WeeklySlot
 import net.mehstudios.etimetable.schedule.TeachingCalendar
 import net.mehstudios.etimetable.schedule.overlaps
+import net.mehstudios.etimetable.server.timetable.Csv.isBlankRow
 import java.text.Normalizer
 
 /**
@@ -87,8 +87,11 @@ object TimetableSheet {
 
     fun import(text: String, semester: Semester): ImportResult = import(Csv.parse(text), semester)
 
-    /** [rows] as [Csv.parse] gives them, the header first. */
-    fun import(rows: List<List<String>>, semester: Semester): ImportResult {
+    /**
+     * [rows] as [Csv.parse] gives them, the header first. What [existing] (the semester's timetable
+     * now) knows and the sheet has no column for is kept, see [Kept].
+     */
+    fun import(rows: List<List<String>>, semester: Semester, existing: Dataset? = null): ImportResult {
         if (rows.isEmpty()) return ImportResult(null, listOf(RowError(null, "Fișierul este gol.")), emptyList())
         val header = rows.first().map { fold(it) }
         val missing = COLUMNS.filter { it !in OPTIONAL && it !in header }
@@ -97,6 +100,7 @@ object TimetableSheet {
             return ImportResult(null, listOf(RowError(null, message)), emptyList())
         }
 
+        val seriesInFile = seriesInFile(header, rows.drop(1))
         val errors = mutableListOf<RowError>()
         val lines = mutableMapOf<String, Int>()
         val programmes = linkedMapOf<String, Programme>()
@@ -108,39 +112,43 @@ object TimetableSheet {
         val buildings = linkedMapOf<String, Building>()
         val rooms = linkedMapOf<String, Room>()
         val activities = linkedMapOf<String, Activity>()
+        val kept = Kept(existing ?: Dataset(semester))
+        // groups whose series a row of their own settled; see seriesOfGroup below
+        val settled = mutableSetOf<String>()
 
         for ((index, cells) in rows.drop(1).withIndex()) {
+            if (cells.isBlankRow()) continue
             val line = index + 2
-            fun cell(name: String) = header.indexOf(name).let { if (it < 0) "" else cells.getOrElse(it) { "" }.trim() }
+            fun cell(name: String) =
+                header.indexOf(name).let { if (it < 0) "" else unguarded(cells.getOrElse(it) { "" }.trim()) }
             fun fail(message: String) {
                 errors += RowError(line, message, cell("id").ifEmpty { null })
             }
 
             val type = fold(cell("type"))
             val slot = try {
-                WeeklySlot(
-                    parseDay(cell("day")),
-                    parseTime(cell("start")),
-                    parseTime(cell("end")),
-                    parseWeeks(cell("weeks")),
-                )
+                val day = parseDay(cell("day"))
+                val start = parseTime(cell("start"))
+                val end = parseTime(cell("end"))
+                require(start < end) { "ora de sfârșit ($end) nu este după cea de început ($start)" }
+                WeeklySlot(day, start, end, parseWeeks(cell("weeks")))
             } catch (e: IllegalArgumentException) {
                 fail(e.message ?: "zi, oră sau săptămâni greșite")
                 continue
             }
 
             val professorId = cell("professor").takeIf { it.isNotEmpty() }?.let { full ->
-                val (title, name) = splitTitle(full)
-                val id = slug(name)
-                val existing = professors[id]
-                val email = cell("professor_email").ifEmpty { existing?.email }
-                professors[id] = (existing ?: Professor(id, title, name)).copy(email = email?.ifEmpty { null })
-                id
+                val now = kept.professor(full)
+                val seen = professors[now.id] ?: now
+                professors[now.id] = seen.copy(email = cell("professor_email").ifEmpty { seen.email })
+                now.id
             }
             val roomId = cell("room").takeIf { it.isNotEmpty() }?.let { text ->
                 val (code, buildingCode) = roomCode(text)
-                buildings.getOrPut(slug(buildingCode)) { Building(slug(buildingCode), buildingCode, buildingCode) }
-                rooms.getOrPut(slug(code)) { Room(slug(code), slug(buildingCode), code) }.id
+                val building = kept.building(buildingCode)
+                buildings.getOrPut(building.id) { building }
+                val room = kept.room(code, building.id)
+                rooms.getOrPut(room.id) { room }.id
             }
 
             if (type == OFFICE_HOURS) {
@@ -167,44 +175,86 @@ object TimetableSheet {
                 continue
             }
 
-            val programmeId = slug(programmeCode)
-            val programmeName = cell("programme_name").ifEmpty { programmes[programmeId]?.name?.ro ?: programmeCode }
-            programmes[programmeId] =
-                Programme(
-                    programmeId,
-                    programmeCode,
-                    LocalizedText(programmeName, programmeName),
-                    StudyLevel.BACHELOR,
-                    "ro",
-                )
-            val seriesId = "$programmeId-$year-${slug(seriesName)}"
-            series.getOrPut(seriesId) { Series(seriesId, programmeId, year, seriesName) }
+            val oldProgramme = kept.programme(programmeCode)
+            val programmeId = oldProgramme.id
+            val programmeName =
+                cell("programme_name").ifEmpty { (programmes[programmeId] ?: oldProgramme).name.ro }
+            programmes[programmeId] = if (programmeName == oldProgramme.name.ro) {
+                oldProgramme
+            } else {
+                oldProgramme.copy(name = LocalizedText(programmeName, programmeName))
+            }
+            val rowSeries = kept.series(programmeId, year, seriesName, seriesKey(programmeCode, year, seriesName))
+            val seriesId = rowSeries.id
+            series.getOrPut(seriesId) { rowSeries }
 
-            val subjectRo = cell("subject_ro").ifEmpty { subjects[subjectCode]?.name?.ro ?: subjectCode }
-            val subjectEn = cell("subject_en").ifEmpty { subjects[subjectCode]?.name?.en ?: subjectRo }
-            subjects[subjectCode] =
-                Subject(subjectCode, subjectCode, LocalizedText(subjectRo, subjectEn), programmeId, year)
+            val oldSubject = kept.subject(subjectCode, programmeId, year)
+            val subjectId = oldSubject.id
+            val seenSubject = subjects[subjectId] ?: oldSubject
+            val subjectRo = cell("subject_ro").ifEmpty { seenSubject.name.ro }
+            val subjectEn = cell("subject_en").ifEmpty {
+                if (subjectRo == seenSubject.name.ro) seenSubject.name.en else subjectRo
+            }
+            subjects[subjectId] = oldSubject.copy(
+                name = LocalizedText(subjectRo, subjectEn),
+                programmeId = programmeId,
+                year = year,
+            )
 
+            fun keepSeries(old: Series) {
+                kept.programmeOf(old)?.let { programmes.getOrPut(it.id) { it } }
+                series.getOrPut(old.id) { old }
+            }
             val codes = cell("audience").split(' ', '+').map { it.trim() }.filter { it.isNotEmpty() && it != "*" }
+            val (seriesCodes, groupCodes) = codes.partition { it in seriesInFile || kept.seriesByKey(it) != null }
+            // A row for groups of several series names only one of them, so there a group stays in
+            // the series it has; any other row says which series its groups are in.
+            val rowGroups = groupCodes.map { it.substringBefore('/') }.distinct()
+            val oldSeries = rowGroups.mapNotNull { kept.seriesOfGroup(it) }.distinct()
+            val mixed = oldSeries.size > 1 || (seriesCodes.isNotEmpty() && oldSeries.isNotEmpty())
             val audience = if (codes.isEmpty()) {
                 Audience(seriesIds = setOf(seriesId))
             } else {
+                val wholeSeries = seriesCodes.mapTo(mutableSetOf()) { code ->
+                    val found = kept.seriesByKey(code)?.also(::keepSeries) ?: seriesInFile.getValue(code).let {
+                        val programme = kept.programme(it.programmeCode)
+                        programmes.getOrPut(programme.id) { programme }
+                        kept.series(programme.id, it.year, it.name, code).also { s -> series.getOrPut(s.id) { s } }
+                    }
+                    found.id
+                }
                 val whole = mutableSetOf<String>()
                 val halves = mutableSetOf<String>()
-                for (code in codes) {
+                for (code in groupCodes) {
                     val groupCode = code.substringBefore('/')
-                    groups.getOrPut(groupCode) { Group(groupCode, seriesId, groupCode) }
+                    val old = kept.seriesOfGroup(groupCode)
+                    val group = kept.group(groupCode, if (mixed && old != null) old.id else seriesId)
+                    if (mixed) {
+                        old?.let(::keepSeries)
+                        groups.getOrPut(group.id) { group }
+                    } else if (settled.add(group.id)) {
+                        groups[group.id] = group
+                    }
                     if ('/' in code) {
-                        halfGroups.getOrPut(code) { HalfGroup(code, groupCode, code.substringAfter('/')) }
-                        halves += code
+                        val half = kept.halfGroup(code, group.id)
+                        halfGroups.getOrPut(half.id) { half }
+                        halves += half.id
                     } else {
-                        whole += groupCode
+                        whole += group.id
                     }
                 }
-                Audience(groupIds = whole, halfGroupIds = halves)
+                Audience(wholeSeries, whole, halves)
             }
 
-            val audienceKey = if (codes.isEmpty()) seriesId else codes.sorted().joinToString("+")
+            val audienceKey = if (codes.isEmpty()) {
+                seriesKey(
+                    programmeCode,
+                    year,
+                    seriesName,
+                )
+            } else {
+                codes.sorted().joinToString("+")
+            }
             val id = cell("id").ifEmpty {
                 slug(
                     "$subjectCode-${TYPE_NAMES.getValue(
@@ -220,7 +270,7 @@ object TimetableSheet {
             activities[id] =
                 Activity(
                     id,
-                    subjectCode,
+                    subjectId,
                     activityType,
                     slot,
                     professorId,
@@ -228,6 +278,14 @@ object TimetableSheet {
                     audience,
                     openToErasmus = isYes(cell("erasmus")),
                 )
+        }
+
+        kept.groupsWithoutClasses().filter { it.seriesId in series }.forEach { groups.getOrPut(it.id) { it } }
+        kept.halvesWithoutClasses().filter { it.groupId in groups }.forEach { halfGroups.getOrPut(it.id) { it } }
+        kept.professorsWithoutClasses().forEach { professors.getOrPut(it.id) { it } }
+        professors.values.mapNotNull { kept.officeOf(it) }.forEach { (room, building) ->
+            rooms.getOrPut(room.id) { room }
+            if (building != null) buildings.getOrPut(building.id) { building }
         }
 
         val dataset = Dataset(
@@ -254,19 +312,19 @@ object TimetableSheet {
         val halfCodes = dataset.halfGroups.associate { it.id to "${groupCodes[it.groupId] ?: it.groupId}/${it.suffix}" }
         for (a in dataset.activities) {
             val subject = dataset.subjectsById[a.subjectId]
-            val seriesId = a.audience.seriesIds.firstOrNull()
+            val seriesId = a.audience.seriesIds.minOrNull()
                 ?: (a.audience.groupIds + a.audience.halfGroupIds.mapNotNull { dataset.halfGroupsById[it]?.groupId })
                     .firstNotNullOfOrNull { dataset.groupsById[it]?.seriesId }
             val series = seriesById[seriesId]
             val programme = programmesById[series?.programmeId ?: subject?.programmeId]
-            val audience = if (a.audience.seriesIds.isNotEmpty()) {
+            val groups = a.audience.groupIds.map { groupCodes[it] ?: it } +
+                a.audience.halfGroupIds.map { halfCodes[it] ?: it }
+            val audience = if (a.audience.seriesIds.size == 1 && groups.isEmpty()) {
                 ""
             } else {
-                (
-                    a.audience.groupIds.map {
-                        groupCodes[it] ?: it
-                    } + a.audience.halfGroupIds.map { halfCodes[it] ?: it }
-                    ).sorted().joinToString(" ")
+                val whole = a.audience.seriesIds.mapNotNull { seriesById[it] }
+                    .map { seriesKey(programmesById[it.programmeId]?.code ?: it.programmeId, it.year, it.name) }
+                (whole.sorted() + groups.sorted()).joinToString(" ")
             }
             rows += listOf(
                 a.id,
@@ -290,15 +348,40 @@ object TimetableSheet {
                     weeksText(
                         o.slot.weeks,
                     ),
-                    p.displayName, p.email.orEmpty(), dataset.roomsById[o.roomId]?.code.orEmpty(), "",
+                    p.displayName.trim(), p.email.orEmpty(), dataset.roomsById[o.roomId]?.code.orEmpty(), "",
                 )
             }
         }
-        return Csv.write(rows)
+        return Csv.write(rows.map { row -> row.map(::guarded) })
+    }
+
+    /** A cell that starts like a formula gets an apostrophe, so Excel shows it; [unguarded] takes it off again. */
+    private fun guarded(cell: String) = if (cell.isNotEmpty() && cell[0] in FORMULA_STARTS) "'$cell" else cell
+
+    private fun unguarded(cell: String) =
+        if (cell.length > 1 && cell[0] == '\'' && cell[1] in FORMULA_STARTS) cell.drop(1) else cell
+
+    private const val FORMULA_STARTS = "=+-@"
+
+    private class SeriesInFile(val programmeCode: String, val year: Int, val name: String)
+
+    /** How a series is written among an activity's groups: "iedeee-4-e". */
+    internal fun seriesKey(programmeCode: String, year: Int, name: String) =
+        "${slug(programmeCode)}-$year-${slug(name)}"
+
+    private fun seriesInFile(header: List<String>, rows: List<List<String>>): Map<String, SeriesInFile> {
+        val (programme, year, name) = listOf("programme", "year", "series").map(header::indexOf)
+        return rows.mapNotNull { cells ->
+            fun cell(i: Int) = cells.getOrElse(i) { "" }.trim()
+            val number = cell(year).toIntOrNull() ?: return@mapNotNull null
+            if (cell(programme).isEmpty() || cell(name).isEmpty()) return@mapNotNull null
+            seriesKey(cell(programme), number, cell(name)) to
+                SeriesInFile(cell(programme).uppercase(), number, cell(name))
+        }.toMap()
     }
 
     /** A room or a professor in two places at once. Imported anyway; admins decide. */
-    fun doubleBookings(dataset: Dataset): List<String> {
+    fun doubleBookings(dataset: Dataset, english: Boolean = false): List<String> {
         val calendar = TeachingCalendar(dataset.semester)
         val warnings = mutableListOf<String>()
         val list = dataset.activities
@@ -310,21 +393,25 @@ object TimetableSheet {
                 val sameProfessor = a.professorId != null && a.professorId == b.professorId
                 if ((sameRoom || sameProfessor) && calendar.overlaps(a.slot, b.slot)) {
                     val what = if (sameRoom) {
-                        "sala ${dataset.roomsById[a.roomId]?.code}"
+                        "${if (english) "room" else "sala"} ${dataset.roomsById[a.roomId]?.code}"
                     } else {
-                        "profesorul ${professorText(
+                        "${if (english) "professor" else "profesorul"} ${professorText(
                             dataset,
                             a.professorId,
                         )}"
                     }
-                    warnings += "$what are două activități în același timp: ${a.id} și ${b.id}"
+                    warnings += if (english) {
+                        "$what has two activities at the same time: ${a.id} and ${b.id}"
+                    } else {
+                        "$what are două activități în același timp: ${a.id} și ${b.id}"
+                    }
                 }
             }
         }
         return warnings
     }
 
-    private fun professorText(dataset: Dataset, id: String?) = dataset.professorsById[id]?.displayName.orEmpty()
+    private fun professorText(dataset: Dataset, id: String?) = dataset.professorsById[id]?.displayName.orEmpty().trim()
 
     internal fun weeksText(rule: WeekRule) = when (rule) {
         WeekRule.All -> "toate"
@@ -363,9 +450,11 @@ object TimetableSheet {
                         it.toIntOrNull()
                             ?: throw IllegalArgumentException("săptămâni greșite \"$text\"")
                     }
+                    // checked before the range is listed: "1-70000000" would fill the memory
+                    require(range.size <= 2 && range.all { it in 1..20 }) { "săptămâni greșite \"$text\"" }
                     if (range.size == 2) (range[0]..range[1]).toList() else range
                 }
-                require(weeks.isNotEmpty() && weeks.all { it in 1..20 }) { "săptămâni greșite \"$text\"" }
+                require(weeks.isNotEmpty()) { "săptămâni greșite \"$text\"" }
                 WeekRule.Only(weeks.toSet())
             }
         }

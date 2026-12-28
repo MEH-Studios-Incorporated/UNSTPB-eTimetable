@@ -12,6 +12,11 @@ object Csv {
     // the UTF-8 byte order mark, written as a code so editors cannot drop it
     private val BOM = Char(0xFEFF).toString()
 
+    /**
+     * The rows from the first one with text to the last. Blank rows between them are kept, so a
+     * row's place in the list is its number in the spreadsheet.
+     * shortcut: blank rows above the header are not counted, add them if files start that way.
+     */
     fun parse(text: String): List<List<String>> = records(text).map { it.cells }
 
     /** A row of the file and where it sits in the text, from its first character to its line break. */
@@ -19,11 +24,11 @@ object Csv {
 
     /** The separator [parse] uses for [text]: the one the header row uses most. */
     fun separator(text: String): Char {
-        val firstLine = text.removePrefix(BOM).substringBefore('\n')
+        val firstLine = text.removePrefix(BOM).lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
         return if (firstLine.count { it == ';' } > firstLine.count { it == ',' }) ';' else ','
     }
 
-    /** The rows [parse] gives, with their place in [text]; blank rows are skipped as there. */
+    /** The rows [parse] gives, with their place in [text]. */
     fun records(text: String): List<Record> {
         val offset = if (text.startsWith(BOM)) BOM.length else 0
         val body = text.substring(offset)
@@ -52,7 +57,7 @@ object Csv {
                     if (ch == '\r' && body.getOrNull(i + 1) == '\n') i++
                     row += field.toString()
                     field.clear()
-                    if (row.any { it.isNotBlank() }) rows += Record(row, start + offset, end + offset)
+                    rows += Record(row, start + offset, end + offset)
                     row = mutableListOf()
                     start = i + 1
                 }
@@ -61,9 +66,11 @@ object Csv {
             i++
         }
         row += field.toString()
-        if (row.any { it.isNotBlank() }) rows += Record(row, start + offset, body.length + offset)
-        return rows
+        rows += Record(row, start + offset, body.length + offset)
+        return rows.dropWhile { it.cells.isBlankRow() }.dropLastWhile { it.cells.isBlankRow() }
     }
+
+    fun List<String>.isBlankRow() = all { it.isBlank() }
 
     /**
      * [text] with its row number [index] (as [parse] counts them) replaced by [cells], in

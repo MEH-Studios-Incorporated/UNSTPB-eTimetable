@@ -9,6 +9,7 @@ import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
 import io.ktor.http.encodeURLParameter
 import io.ktor.server.html.respondHtml
+import io.ktor.server.request.contentLength
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
@@ -22,6 +23,7 @@ import net.mehstudios.etimetable.schedule.TeachingCalendar
 import net.mehstudios.etimetable.server.Services
 import net.mehstudios.etimetable.server.timetable.ColumnMatch
 import net.mehstudios.etimetable.server.timetable.Csv
+import net.mehstudios.etimetable.server.timetable.Csv.isBlankRow
 import net.mehstudios.etimetable.server.timetable.SheetFile
 import net.mehstudios.etimetable.server.timetable.SheetFileError
 import net.mehstudios.etimetable.server.timetable.TimetableSheet
@@ -65,6 +67,11 @@ internal fun Route.importRoutes(services: Services) {
         services.datasets.dataset(semesterId) ?: return@action call.respond(HttpStatusCode.NotFound)
         var bytes: ByteArray? = null
         var fileName = "orar.csv"
+        // checked here because a part over Ktor's limit fails the whole call
+        if ((call.request.contentLength() ?: 0) > MAX_SHEET_BYTES) {
+            val err = lang.t("Fișierul depășește 5 MB.", "The file is larger than 5 MB.").encodeURLParameter()
+            return@action call.respondRedirect("/admin/semesters/$semesterId/import?err=$err")
+        }
         call.receiveMultipart(formFieldLimit = MAX_SHEET_BYTES.toLong()).forEachPart { part ->
             if (part is PartData.FileItem && part.name == "sheet") {
                 bytes = part.provider().toByteArray()
@@ -75,7 +82,7 @@ internal fun Route.importRoutes(services: Services) {
         val text = try {
             SheetFile.text(bytes ?: ByteArray(0))
         } catch (e: SheetFileError) {
-            val err = e.message.orEmpty().encodeURLParameter()
+            val err = translateAdminError(e.message.orEmpty(), lang).encodeURLParameter()
             return@action call.respondRedirect("/admin/semesters/$semesterId/import?err=$err")
         }
         val rows = Csv.parse(text)
@@ -419,7 +426,7 @@ private fun HTML.wizardPage(
     val lang = admin.lang
     val semester = dataset.semester
     val base = "/admin/semesters/${semester.id}/import/${draft.id}"
-    val count = (rows.size - 1).coerceAtLeast(0)
+    val count = rowCount(rows)
     adminPage(
         lang.t("Import orar", "Import timetable"),
         admin,
@@ -504,7 +511,8 @@ private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>
     val header = rows.firstOrNull().orEmpty()
     val missing = ColumnMatch.missing(draft.mapping)
     val action = "/admin/semesters/${draft.semesterId}/import/${draft.id}/columns"
-    if (missing.isEmpty()) {
+    val twice = draft.mapping.values.toSet().size < draft.mapping.size
+    if (missing.isEmpty() && !twice) {
         div("notice ready") {
             span {
                 +lang.t(
@@ -519,12 +527,12 @@ private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>
                 button { +lang.t("Continuă la previzualizare", "Continue to preview") }
             }
         }
-    } else {
+    } else if (missing.isNotEmpty()) {
         notice(
             lang.t(
                 "Nu am găsit ${plural(missing.size, "coloana obligatorie", "coloanele obligatorii")}: " +
                     "${missing.joinToString(", ") { columnDescription(it, lang) }}. " +
-                    "Alege-le din lista coloanelor din fișier.",
+                    "${if (missing.size == 1) "Alege-o" else "Alege-le"} din lista coloanelor din fișier.",
                 "Missing required ${plural(
                     missing.size,
                     "coloana obligatorie",
@@ -622,7 +630,7 @@ private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>
     }
     h2 {
         +lang.t("Primele rânduri", "First rows")
-        span("count") { +minOf(SAMPLE_ROWS, rows.size - 1).coerceAtLeast(0).toString() }
+        span("count") { +minOf(SAMPLE_ROWS, rowCount(rows)).toString() }
     }
     val names = draft.mapping.entries.associate { (column, index) -> index to column }
     tableCard {
@@ -641,7 +649,7 @@ private fun FlowContent.columnsStep(draft: ImportDraft, rows: List<List<String>>
                 }
             }
             tbody {
-                rows.drop(1).take(SAMPLE_ROWS).forEachIndexed { r, row ->
+                rows.drop(1).filterNot { it.isBlankRow() }.take(SAMPLE_ROWS).forEachIndexed { r, row ->
                     tr {
                         td("num tnum") { +(r + 2).toString() }
                         header.indices.forEach { i -> td { +row.getOrElse(i) { "" } } }
@@ -730,14 +738,18 @@ private fun FlowContent.previewStep(
                 if (shown.isEmpty()) {
                     emptyState(
                         if (filter == "all") {
-                            lang.t("Fișierul nu schimbă nimic", "File introduces no changes")
+                            if (check.professorChanges == 0) {
+                                lang.t("Fișierul nu schimbă nimic", "File introduces no changes")
+                            } else {
+                                lang.t("Nicio activitate nu se schimbă", "No activity changes")
+                            }
                         } else {
                             lang.t("Nimic în această categorie", "Nothing in this category")
                         },
                         if (filter == "all") {
                             lang.t(
-                                "Orarul importat este la fel cu cel de acum.",
-                                "Imported timetable matches the current one.",
+                                "Activitățile din fișier sunt la fel cu cele de acum.",
+                                "The activities in the file match the current ones.",
                             )
                         } else {
                             null
@@ -834,8 +846,35 @@ private fun FlowContent.previewStep(
                                 )
                                 details {
                                     summary { +lang.t("Vezi lista", "View list") }
-                                    ul("problems") { check.result.warnings.forEach { li { +it } } }
+                                    ul("problems") {
+                                        check.result.dataset?.let { TimetableSheet.doubleBookings(it, lang.isEn) }
+                                            ?.forEach { li { +it } }
+                                    }
                                 }
+                            }
+                        }
+                    }
+                    val professors = check.professorChanges
+                    if (professors > 0) {
+                        li {
+                            span("mark")
+                            div {
+                                +lang.t(
+                                    "La $professors ${plural(
+                                        professors,
+                                        "profesor",
+                                        "profesori",
+                                    )} se schimbă numele, " +
+                                        "emailul sau consultațiile, ori profesorul nu mai este în fișier.",
+                                    "$professors ${plural(
+                                        professors,
+                                        "profesor",
+                                        "profesori",
+                                        "professor has",
+                                        "professors have",
+                                        lang,
+                                    )} a new name, email or office hours, or are no longer in the file.",
+                                )
                             }
                         }
                     }

@@ -103,6 +103,25 @@ class ImportWizardTest {
     }
 
     @Test
+    fun filesThatAreNotATimetableAreRefusedWithAMessage() = withDashboard { _, browser ->
+        suspend fun upload(bytes: ByteArray) = browser.submitFormWithBinaryData(
+            "/admin/semesters/2026-1/import",
+            formData {
+                append(
+                    "sheet",
+                    bytes,
+                    Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"orar.xls\"") },
+                )
+            },
+        )
+        // the first bytes of an old .xls, then a file over the limit
+        val xls = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 0, 0)
+        assertTrue("xlsx" in upload(xls).headers[HttpHeaders.Location].orEmpty())
+        val big = upload(ByteArray(6 * 1024 * 1024) { 'a'.code.toByte() })
+        assertTrue("5%20MB" in big.headers[HttpHeaders.Location].orEmpty(), "${big.status}")
+    }
+
+    @Test
     fun anExcelFileGoesThroughTheSameWizard() = withDashboard { _, browser ->
         val rows = Csv.parse(editedSheet())
         val upload = browser.submitFormWithBinaryData(
