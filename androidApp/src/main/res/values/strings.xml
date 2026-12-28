@@ -54,6 +54,7 @@
     </plurals>
     <string name="error_no_connection">No connection to the server. Try again when you are online.</string>
     <string name="error_generic">Something went wrong. Try again.</string>
+    <string name="error_too_many_requests">Too many tries. Wait a minute, then try again.</string>
 
     <string name="onb_title">How do you study at FAIMA?</string>
     <string name="onb_national">In a group</string>

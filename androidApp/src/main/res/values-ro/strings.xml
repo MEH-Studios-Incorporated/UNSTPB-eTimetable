@@ -52,6 +52,7 @@
     </plurals>
     <string name="error_no_connection">Nu ne putem conecta la server. Încearcă din nou când ai internet.</string>
     <string name="error_generic">Ceva nu a mers. Încearcă din nou.</string>
+    <string name="error_too_many_requests">Prea multe încercări. Așteaptă un minut, apoi încearcă din nou.</string>
 
     <string name="onb_title">Cum studiezi la FAIMA?</string>
     <string name="onb_national">Într-o grupă</string>

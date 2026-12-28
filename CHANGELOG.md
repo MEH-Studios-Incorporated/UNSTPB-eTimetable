@@ -411,6 +411,9 @@ Each section is also the text of the matching GitHub release.
 
 ### Fixed
 
+- After too many sign-in tries the Android app says so and asks to wait a
+  minute, once the server names the reason, instead of "Something went
+  wrong".
 - A change saved while the app was syncing (another group, a slot added)
   could disappear from the phone until the next sync, although the server
   had it. Signing out during a sync could leave that student's name and
