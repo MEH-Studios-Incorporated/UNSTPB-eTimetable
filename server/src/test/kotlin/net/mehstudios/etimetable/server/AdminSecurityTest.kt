@@ -15,7 +15,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.parameters
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import net.mehstudios.etimetable.server.admin.AdminRole
+import net.mehstudios.etimetable.server.admin.LoginResult
 import net.mehstudios.etimetable.server.admin.Totp
 import net.mehstudios.etimetable.server.admin.formatIpAddress
 import kotlin.test.Test
@@ -268,6 +272,68 @@ class AdminSecurityTest {
         assertTrue(
             "a cerut autentificarea în doi pași pentru toate conturile" in admin.get("/admin/audit").bodyAsText(),
         )
+    }
+
+    @Test
+    fun wrongCodesLockEvenWhenThePasswordIsEnteredAgain() = withDashboard { services ->
+        val admin = services.admins.list().single()
+        val secret = services.admins.newTotpSecret()
+        val step = Totp.step(Clock.System.now().epochSeconds)
+        services.admins.enableTotp(admin.id, secret, Totp.code(secret, step), keepSession = null)
+        val wrong = (0..9).map { "00000$it" }.first { code -> (-2L..2L).none { Totp.code(secret, step + it) == code } }
+        val browser = browser()
+        repeat(5) {
+            assertEquals("/admin/login/code", browser.login().location(), "sign-in $it")
+            val refused = browser.submitForm("/admin/login/code", parameters { append("code", wrong) })
+            assertEquals(HttpStatusCode.Unauthorized, refused.status)
+        }
+        assertEquals(HttpStatusCode.TooManyRequests, browser.login().status)
+    }
+
+    @Test
+    fun guessesSentTogetherStopAtFive() = withDashboard { services ->
+        val results = coroutineScope {
+            List(20) { async { services.admins.login("admin@faima.test", "gresit-$it") } }.awaitAll()
+        }
+        assertEquals(5, results.count { it == LoginResult.Wrong })
+    }
+
+    @Test
+    fun twoStepIsNotReplacedWithoutThePassword() = withDashboard { services ->
+        val browser = browser()
+        browser.login()
+        val admin = services.admins.list().single()
+        val secret = services.admins.newTotpSecret()
+        val step = Totp.step(Clock.System.now().epochSeconds)
+        services.admins.enableTotp(admin.id, secret, Totp.code(secret, step), keepSession = null)
+        assertEquals("/admin/account", browser.get("/admin/account/two-step").location())
+        suspend fun enable(with: ByteArray) = browser.submitForm(
+            "/admin/account/two-step",
+            parameters {
+                append("secret", Totp.base32(with))
+                append("code", Totp.code(with, Totp.step(Clock.System.now().epochSeconds)))
+            },
+        )
+        val replaced = enable(services.admins.newTotpSecret())
+        assertEquals(HttpStatusCode.UnprocessableEntity, replaced.status)
+        assertTrue("deja pornită" in replaced.bodyAsText())
+        // the setup form sent twice still ends on the recovery codes
+        assertEquals(HttpStatusCode.OK, enable(secret).status)
+    }
+
+    @Test
+    fun twoAdministratorsDemotingEachOtherLeaveOne() = withDashboard { services ->
+        val first = services.admins.list().single().id
+        val second = services.admins.create("al-doilea@faima.test", "parola-de-test", AdminRole.ADMIN).id
+        repeat(10) {
+            coroutineScope {
+                listOf(first, second).map { id ->
+                    async { runCatching { services.admins.setRole(id, AdminRole.EDITOR) } }
+                }.awaitAll()
+            }
+            assertEquals(1, services.admins.list().count { it.role == AdminRole.ADMIN })
+            listOf(first, second).forEach { services.admins.setRole(it, AdminRole.ADMIN) }
+        }
     }
 
     @Test

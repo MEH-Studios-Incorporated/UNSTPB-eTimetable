@@ -416,6 +416,11 @@ Each section is also the text of the matching GitHub release.
   message.
 - A student could sign up with an email address that ran script in the
   dashboard when an administrator pressed Delete next to it.
+- Someone who knew a dashboard password could keep guessing two-step
+  codes: signing in again forgot the wrong ones. Five wrong passwords or
+  codes now lock the account however they are sent.
+- Two-step sign-in that is on cannot be moved to another phone without
+  turning it off first, which asks for the password.
 - An update on Windows could stop halfway and put the old version back
   when the server process ended on its own while the installer was
   stopping it ("Cannot find a process with the process identifier").

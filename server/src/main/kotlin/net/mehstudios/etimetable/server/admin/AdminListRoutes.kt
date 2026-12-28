@@ -82,7 +82,14 @@ internal fun Route.adminListRoutes(services: Services) {
                         }
                     }
                 }
-                twoStepPolicy(policyOn, selfHasTwoStep, accounts.count { !it.disabled && !it.twoStep }, lang)
+                twoStepPolicy(
+                    policyOn,
+                    selfHasTwoStep,
+                    accounts.count {
+                        !it.disabled && !it.twoStep && !it.isSupport
+                    },
+                    lang,
+                )
                 h2 {
                     id = "new"
                     +lang.t("Cont nou", "New account")
