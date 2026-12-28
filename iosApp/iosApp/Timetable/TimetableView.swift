@@ -43,9 +43,12 @@ struct TimetableView: View {
             switch span {
             case .day:
                 DayStrip(days: week, selected: selected, timetable: timetable) { day in
-                    withAnimation(.easeInOut(duration: 0.25)) { picked = day }
+                    withAnimation(.easeInOut(duration: 0.25)) { picked = day == today ? nil : day }
                 }
-                Pager(pages: days, selection: Binding(get: { selected }, set: { picked = $0 })) { dayPage($0) }
+                Pager(
+                    pages: days,
+                    selection: Binding(get: { selected }, set: { picked = $0 == today ? nil : $0 })
+                ) { dayPage($0) }
             case .week:
                 Pager(
                     pages: days.filter { $0 == $0.mondayOfWeek() },

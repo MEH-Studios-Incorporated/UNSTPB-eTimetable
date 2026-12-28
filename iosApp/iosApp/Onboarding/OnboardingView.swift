@@ -305,7 +305,11 @@ private struct ErasmusPicker: View {
 
     private func toggle(_ activity: Activity) {
         clashes[activity.id] = nil
-        if picked.remove(activity.id) != nil { return }
+        if picked.remove(activity.id) != nil {
+            // the refusals may have been because of this one
+            clashes = [:]
+            return
+        }
         let timetable = StudentTimetable(
             dataset: dataset,
             profile: Profile.empty.with(enrollment: EnrollmentErasmus(activityIds: picked)),

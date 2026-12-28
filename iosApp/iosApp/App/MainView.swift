@@ -193,7 +193,8 @@ private struct NoticeBars: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color)
+            // the clock above it stays on the page's colour, where it can be read
+            .background(color, ignoresSafeAreaEdges: .horizontal)
     }
 
     private var message: String? {

@@ -4,6 +4,7 @@
 import Foundation
 import Security
 import Shared
+import UIKit
 
 /// The student's session in the keychain, on this phone only (not in iCloud or backups).
 final class KeychainSession: SessionStore, @unchecked Sendable {
@@ -22,10 +23,12 @@ final class KeychainSession: SessionStore, @unchecked Sendable {
         kSecAttrAccount: "session",
     ]
 
+    @MainActor
     init() {
-        // the keychain outlives the app: a session from before it was deleted must not come back
+        // the keychain outlives the app: a session from before it was deleted must not come back.
+        // After a restart the settings read as empty until the passcode is entered, so that waits.
         let installed = "session.installed"
-        if !UserDefaults.standard.bool(forKey: installed) {
+        if UIApplication.shared.isProtectedDataAvailable, !UserDefaults.standard.bool(forKey: installed) {
             SecItemDelete(query as CFDictionary)
             UserDefaults.standard.set(true, forKey: installed)
         }

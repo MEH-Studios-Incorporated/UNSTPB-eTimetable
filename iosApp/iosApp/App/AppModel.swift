@@ -98,7 +98,8 @@ final class AppModel: ObservableObject {
         )
         for path in paths.subtracting(keptPictures) {
             guard let url = URL(string: imageAddress(path)),
-                (try? await URLSession.shared.data(from: url)) != nil
+                let (_, response) = try? await URLSession.shared.data(from: url),
+                (response as? HTTPURLResponse)?.statusCode == 200
             else { continue }
             keptPictures.insert(path)
         }
@@ -136,7 +137,8 @@ final class AppModel: ObservableObject {
     private func connectionChanged(_ now: Bool) {
         let cameBack = now && !online
         online = now
-        if cameBack { refreshSoon() }
+        // also when a sync is running: it started without a connection
+        if cameBack, started { Task { await refresh() } }
     }
 }
 
